@@ -801,6 +801,10 @@ internal static class SmokeTest
             }));
         }
 
+        // Les actions restent en haut du volet, même étroit, avec l'état du brouillon à côté d'elles.
+        var sendTop = Find(pane, (Button b) => b.Name == "SendButton")!.TransformToVisual(pane).TransformPoint(default).Y;
+        Check(sendTop < 60, $"rédaction repoussée vers le bas : bouton Envoyer à {sendTop:0} pixels du haut");
+
         var typedHtml = composer.Draft!.BodyHtml ?? "(texte brut)";
         Check(typedHtml.StartsWith("<div><b>Bonjour</b> à tous</div>\n<ul>\n<li>Premier point</li>\n<li>Dernier point</li>\n</ul>\n<div>Fin<img src=\"cid:", StringComparison.Ordinal), $"mise en forme : {typedHtml.ReplaceLineEndings(" ")} ; zone de saisie : {Typed()}");
         composer.SaveLocal();

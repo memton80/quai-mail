@@ -95,7 +95,8 @@
             <TextBlock
                 Grid.Column="3"
                 Style="{StaticResource ComposerStatusStyle}"
-                Text="{x:Bind Composer.Status, Mode=OneWay}" />
+                Text="{x:Bind Composer.Status, Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind Composer.Status, Mode=OneWay}" />
             <Button
                 Grid.Column="4"
                 AutomationProperties.Name="{l:Str Key=Composer_Close}"
