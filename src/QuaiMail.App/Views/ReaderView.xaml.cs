@@ -410,11 +410,15 @@ public sealed partial class ReaderView : UserControl
 
     private void OnForwardClick(object sender, RoutedEventArgs e) => Respond(c => c.ForwardAsync(Reader.Content!, Reader.Account!));
 
+    /// <summary>
+    /// Bouton, ou son raccourci clavier : celui-ci reste actif sous la rédaction et sous une boîte de dialogue, où il ne doit
+    /// rien faire.
+    /// </summary>
     private async void Respond(Func<ComposerViewModel, Task<bool>> action)
     {
         try
         {
-            if (Reader.Content is not null && Reader.Account is not null)
+            if (Reader.Content is not null && Reader.Account is not null && !Reader.IsCovered && App.Current.Services.GetRequiredService<Services.DialogService>().Current is null)
             {
                 await action(App.Current.Services.GetRequiredService<ComposerViewModel>());
             }

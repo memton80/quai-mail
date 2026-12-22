@@ -599,6 +599,15 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Reader_Forward" xml:space="preserve">
     <value>Transférer</value>
   </data>
+  <data name="Reader_ReplyTooltip" xml:space="preserve">
+    <value>Répondre (Ctrl+R)</value>
+  </data>
+  <data name="Reader_ReplyAllTooltip" xml:space="preserve">
+    <value>Répondre à tous (Ctrl+Maj+R)</value>
+  </data>
+  <data name="Reader_ForwardTooltip" xml:space="preserve">
+    <value>Transférer (Ctrl+L)</value>
+  </data>
   <data name="Composer_Send" xml:space="preserve">
     <value>Envoyer</value>
   </data>

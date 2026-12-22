@@ -41,7 +41,10 @@
                     Click="OnReplyClick"
                     IsEnabled="{x:Bind ui:UiHelpers.IsSet(Reader.Content), Mode=OneWay}"
                     Style="{StaticResource ReaderActionButtonStyle}"
-                    ToolTipService.ToolTip="{l:Str Key=Reader_Reply}">
+                    ToolTipService.ToolTip="{l:Str Key=Reader_ReplyTooltip}">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="R" Modifiers="Control" />
+                    </Button.KeyboardAccelerators>
                     <FontIcon Glyph="&#xE8CA;" Style="{StaticResource ButtonIconStyle}" />
                 </Button>
                 <Button
@@ -49,7 +52,10 @@
                     Click="OnReplyAllClick"
                     IsEnabled="{x:Bind ui:UiHelpers.IsSet(Reader.Content), Mode=OneWay}"
                     Style="{StaticResource ReaderActionButtonStyle}"
-                    ToolTipService.ToolTip="{l:Str Key=Reader_ReplyAll}">
+                    ToolTipService.ToolTip="{l:Str Key=Reader_ReplyAllTooltip}">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="R" Modifiers="Control,Shift" />
+                    </Button.KeyboardAccelerators>
                     <FontIcon Glyph="&#xE8C2;" Style="{StaticResource ButtonIconStyle}" />
                 </Button>
                 <Button
@@ -57,7 +63,10 @@
                     Click="OnForwardClick"
                     IsEnabled="{x:Bind ui:UiHelpers.IsSet(Reader.Content), Mode=OneWay}"
                     Style="{StaticResource ReaderActionButtonStyle}"
-                    ToolTipService.ToolTip="{l:Str Key=Reader_Forward}">
+                    ToolTipService.ToolTip="{l:Str Key=Reader_ForwardTooltip}">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="L" Modifiers="Control" />
+                    </Button.KeyboardAccelerators>
                     <FontIcon Glyph="&#xE89C;" Style="{StaticResource ButtonIconStyle}" />
                 </Button>
                 <Button
