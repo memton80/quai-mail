@@ -226,8 +226,16 @@ public sealed partial class ComposerViewModel : ObservableObject
         }
 
         var account = _accounts.Find(accountId) ?? _accounts.All.FirstOrDefault();
-        _shell.OpenDraft(new Draft { AccountId = account?.Id });
+        _shell.OpenDraft(Signed(new Draft { AccountId = account?.Id }, account));
         return true;
+    }
+
+    /// <summary>Signature du compte dans un message tout juste préparé.</summary>
+    private static Draft Signed(Draft draft, Account? account)
+    {
+        draft.Body = SignatureBlock.Add(draft.Body, account?.Signature);
+        draft.Signature = account?.Signature;
+        return draft;
     }
 
     /// <summary>Un message vient d'être fermé (envoyé, gardé, supprimé), copie du serveur comprise : les listes de brouillons suivent.</summary>
@@ -342,7 +350,7 @@ public sealed partial class ComposerViewModel : ObservableObject
         }
 
         var account = _accounts.Find(accountId) ?? _accounts.All.FirstOrDefault();
-        _shell.OpenDraft(link.ToDraft(account?.Id));
+        _shell.OpenDraft(Signed(link.ToDraft(account?.Id), account));
         MarkDirty();
         SaveLocal();
         return true;
@@ -356,7 +364,7 @@ public sealed partial class ComposerViewModel : ObservableObject
             return false;
         }
 
-        var draft = ReplyBuilder.Reply(original, account, all);
+        var draft = Signed(ReplyBuilder.Reply(original, account, all), account);
         _shell.OpenDraft(draft);
         MarkDirty();
         SaveLocal();
@@ -371,7 +379,7 @@ public sealed partial class ComposerViewModel : ObservableObject
             return false;
         }
 
-        var draft = ReplyBuilder.Forward(original, account);
+        var draft = Signed(ReplyBuilder.Forward(original, account), account);
         foreach (var attachment in original.Attachments)
         {
             await _drafts.AddAttachmentAsync(draft, attachment.FileName, (stream, ct) => original.WriteAttachmentAsync(attachment.Index, stream, ct));
@@ -680,7 +688,10 @@ public sealed partial class ComposerViewModel : ObservableObject
     {
         if (!_loading && Draft is { } draft && value >= 0 && value < Accounts.Count)
         {
+            var signature = Accounts[value].Signature;
             draft.AccountId = Accounts[value].Id;
+            Body = SignatureBlock.Change(draft.Body, draft.Signature, signature);
+            draft.Signature = signature;
             MarkDirty();
             UpdateSigningKey();
         }

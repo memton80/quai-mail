@@ -66,6 +66,10 @@ public sealed record Account
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public AccountAuth Auth { get; init; } = AccountAuth.Password;
 
+    /// <summary>Signature de texte ajoutée aux messages écrits depuis ce compte (<c>null</c> : aucune).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Signature { get; init; }
+
     [JsonIgnore]
     public string Title => string.IsNullOrWhiteSpace(DisplayName) ? Address : DisplayName;
 }

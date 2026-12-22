@@ -59,6 +59,12 @@ public sealed partial class AccountEditorViewModel : ObservableObject
     [ObservableProperty]
     public partial string DisplayName { get; set; }
 
+    /// <summary>Signature de texte ajoutée aux messages écrits depuis ce compte.</summary>
+    [ObservableProperty]
+    public partial string? Signature { get; set; }
+
+    private string? CleanSignature => string.IsNullOrWhiteSpace(Signature) ? null : Compose.MessageComposer.Normalize(Signature).Trim('\n').TrimEnd();
+
     /// <summary>Mot de passe (ou mot de passe d'application) ; effacé de la mémoire du formulaire une fois enregistré.</summary>
     [ObservableProperty]
     public partial string Password { get; set; }
@@ -136,6 +142,7 @@ public sealed partial class AccountEditorViewModel : ObservableObject
         _detectedFor = account.Address;
         Address = account.Address;
         DisplayName = account.DisplayName;
+        Signature = account.Signature;
         UserName = account.UserName;
         ImapHost = account.Imap.Host;
         ImapPort = account.Imap.Port;
@@ -193,7 +200,7 @@ public sealed partial class AccountEditorViewModel : ObservableObject
             : new MailServer { Host = "smtp.office365.com", Port = 587, Security = MailSecurity.StartTls });
         var account = !string.IsNullOrWhiteSpace(ImapHost) && BuildAccount(address) is { } form
             ? form with { UserName = address, Auth = auth }
-            : new Account { Address = address, DisplayName = DisplayName.Trim(), UserName = address, Imap = imap, Smtp = smtp, Auth = auth };
+            : new Account { Address = address, DisplayName = DisplayName.Trim(), Signature = CleanSignature, UserName = address, Imap = imap, Smtp = smtp, Auth = auth };
         if (_accounts.All.Any(a => string.Equals(a.Address, address, StringComparison.OrdinalIgnoreCase) && a.Imap.Host == account.Imap.Host))
         {
             ErrorMessage = _strings.Get("AccountEditor_AlreadyAdded");
@@ -396,7 +403,7 @@ public sealed partial class AccountEditorViewModel : ObservableObject
     /// </summary>
     private async Task<Account?> SaveEditedAsync(Account before, CancellationToken cancellationToken)
     {
-        var after = CanEditServers ? BuildAccount(before.Address, before) : before with { DisplayName = DisplayName.Trim() };
+        var after = CanEditServers ? BuildAccount(before.Address, before) : before with { DisplayName = DisplayName.Trim(), Signature = CleanSignature };
         if (after is null)
         {
             ShowServerSettings = true;
@@ -508,7 +515,7 @@ public sealed partial class AccountEditorViewModel : ObservableObject
         var imap = new MailServer { Host = imapHost, Port = (int)ImapPort, Security = ImapSecurityIndex == 1 ? MailSecurity.StartTls : MailSecurity.SslOnConnect };
         var smtp = new MailServer { Host = smtpHost, Port = (int)SmtpPort, Security = SmtpSecurityIndex == 1 ? MailSecurity.StartTls : MailSecurity.SslOnConnect };
         return (basis ?? new Account { Address = address, UserName = userName, Imap = imap, Smtp = smtp })
-            with { DisplayName = DisplayName.Trim(), UserName = userName, Imap = imap, Smtp = smtp };
+            with { DisplayName = DisplayName.Trim(), Signature = CleanSignature, UserName = userName, Imap = imap, Smtp = smtp };
     }
 
     private static bool IsPort(double value) => !double.IsNaN(value) && value is >= 1 and <= 65535 && value == Math.Floor(value);

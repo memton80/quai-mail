@@ -414,6 +414,12 @@
   <data name="AccountDialog_ServersHint" xml:space="preserve">
     <value>« Ajouter » se connecte pour vérifier ces réglages, sans rien envoyer.</value>
   </data>
+  <data name="AccountDialog_Signature" xml:space="preserve">
+    <value>Signature (facultative)</value>
+  </data>
+  <data name="AccountDialog_SignaturePlaceholder" xml:space="preserve">
+    <value>Ajoutée en bas de vos messages</value>
+  </data>
   <data name="Toolbar_AddAccount" xml:space="preserve">
     <value>Ajouter un compte</value>
   </data>

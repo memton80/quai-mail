@@ -319,6 +319,7 @@ internal static class SmokeTest
         var edited = ((AccountDialog)dialogs.Current!).Editor;
         Check(edited is { Address: "camille@example.org", DisplayName: "Camille", Password: "" } && edited.ImapHost == account.Imap.Host, "formulaire de modification non rempli");
         edited.DisplayName = "Camille Martin";
+        edited.Signature = "Camille Martin\r06 00 00 00 00";
         await Task.Delay(800);
         await CaptureAsync(hwnd, directory, "7-modifier-compte.png", report);
         Check(await WithTimeout(edited.SaveAsync(), "compte modifié") is not null, $"modification refusée : {edited.ErrorMessage}");
@@ -554,6 +555,7 @@ internal static class SmokeTest
         Check(await WithTimeout(composer.ReplyAsync(reader.Content!, account, all: false), "réponse"), "réponse non préparée");
         Check(composer is { IsOpen: true, To: "Service client <contact1@example.org>", Subject: "Re: Votre facture de novembre" }, $"réponse : « {composer.To} » / « {composer.Subject} »");
         Check(composer.Body.Contains("> Votre facture de novembre.", StringComparison.Ordinal), "citation du mail d'origine");
+        Check(composer.Draft!.Body.StartsWith("\n\n-- \nCamille Martin\n06 00 00 00 00\n\nLe ", StringComparison.Ordinal), $"signature du compte : « {composer.Draft.Body[..Math.Min(60, composer.Draft.Body.Length)]} »");
         await Task.Delay(800);
         await CaptureAsync(hwnd, directory, "13-reponse.png", report);
 
@@ -880,7 +882,7 @@ internal static class SmokeTest
         var sent = mail.Sent.Count;
         Check(Core.Compose.MailtoLink.TryParse("mailto:lea@example.org?subject=Depuis%20un%20lien&body=Bonjour", out var link), "lien mailto illisible");
         Check(await WithTimeout(composer.NewFromLinkAsync(link, account.Id), "lien mailto"), "lien mailto non ouvert");
-        Check(composer is { IsOpen: true, To: "lea@example.org", Subject: "Depuis un lien", Body: "Bonjour" }, "brouillon du lien mailto");
+        Check(composer is { IsOpen: true, To: "lea@example.org", Subject: "Depuis un lien" } && composer.Draft!.Body.StartsWith("Bonjour\n\n-- \n", StringComparison.Ordinal), "brouillon du lien mailto");
         await DiscardAsync(composer, dialogs);
 
         // Le même lien cliqué dans un mail : la rédaction de Quai Mail, pas une autre messagerie.

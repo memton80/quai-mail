@@ -98,7 +98,10 @@ public sealed partial class AccountEditorViewModelTests
 
         Assert.False(editor.CanEditServers);
         editor.DisplayName = "Alice (perso)";
-        Assert.Equal(google with { DisplayName = "Alice (perso)" }, await editor.SaveAsync(TestContext.Current.CancellationToken));
+        editor.Signature = "Alice\r\n\r\n";
+        Assert.Equal(google with { DisplayName = "Alice (perso)", Signature = "Alice" }, await editor.SaveAsync(TestContext.Current.CancellationToken));
+        editor.Signature = "  ";
+        Assert.Null((await editor.SaveAsync(TestContext.Current.CancellationToken))!.Signature);
     }
 
     private async Task<Account> AddedAsync()

@@ -62,6 +62,10 @@ public sealed class Draft
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public QuotedMail? Quoted { get; set; }
 
+    /// <summary>Signature de texte placée dans le corps (celle du compte d'envoi), pour la remplacer s'il change.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Signature { get; set; }
+
     /// <summary>Signer avec OpenPGP à l'envoi ; <c>null</c> = selon qu'une clé existe pour l'adresse d'envoi.</summary>
     public bool? Sign { get; set; }
 
@@ -80,14 +84,14 @@ public sealed class Draft
     /// <summary>Dernier enregistrement local.</summary>
     public DateTimeOffset UpdatedAt { get; set; }
 
-    /// <summary>Rien n'a été écrit ni joint : il n'y a rien à garder.</summary>
+    /// <summary>Rien n'a été écrit (à part la signature du compte) ni joint : il n'y a rien à garder.</summary>
     [JsonIgnore]
     public bool IsEmpty =>
         string.IsNullOrWhiteSpace(To)
         && string.IsNullOrWhiteSpace(Cc)
         && string.IsNullOrWhiteSpace(Bcc)
         && string.IsNullOrWhiteSpace(Subject)
-        && string.IsNullOrWhiteSpace(Body)
+        && Compose.SignatureBlock.IsBlank(Body, Signature)
         && Quoted is null
         && Attachments.Count == 0;
 

@@ -501,6 +501,15 @@
         <Setter Property="ColumnSpacing" Value="8" />
     </Style>
 
+    <Style x:Key="SignatureBoxStyle" TargetType="TextBox">
+        <Setter Property="AcceptsReturn" Value="True" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="IsSpellCheckEnabled" Value="True" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="MinHeight" Value="72" />
+        <Setter Property="MaxHeight" Value="160" />
+    </Style>
+
     <Style x:Key="PortBoxStyle" TargetType="NumberBox">
         <Setter Property="Width" Value="96" />
         <Setter Property="Minimum" Value="1" />
