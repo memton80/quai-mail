@@ -47,6 +47,29 @@ public sealed partial class MailKitMailServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_cut_during_the_transfer_may_have_sent_the_mail_a_server_that_does_not_answer_has_not()
+    {
+        var account = Account();
+        _credentials.SetPassword(account.Id, _imap.Password);
+        _smtp.AcceptMail = true;
+        _smtp.CutAfterData = true;
+        MimeKit.MimeMessage Message() => new([new MimeKit.MailboxAddress("Alice", "alice@example.org")], [new MimeKit.MailboxAddress("Léa", "lea@example.org")], "Objet", new MimeKit.TextPart("plain") { Text = "Texte" });
+
+        var cut = await Assert.ThrowsAsync<MailConnectionException>(() => _service.SendAsync(account, Message(), TestContext.Current.CancellationToken));
+        Assert.True(cut.MayHaveBeenSent);
+        Assert.False(cut.IsUnreachable);
+        Assert.Single(_smtp.Received);
+
+        // Serveur arrêté : plus personne sur ce port.
+        var stopped = new FakeSmtpServer();
+        var gone = account with { Smtp = stopped.Endpoint };
+        await stopped.DisposeAsync();
+        var unreachable = await Assert.ThrowsAsync<MailConnectionException>(() => _service.SendAsync(gone, Message(), TestContext.Current.CancellationToken));
+        Assert.True(unreachable.IsUnreachable);
+        Assert.False(unreachable.MayHaveBeenSent);
+    }
+
+    [Fact]
     public async Task Verify_works_with_starttls_too()
     {
         await using var imap = new FakeImapServer(MailSecurity.StartTls);

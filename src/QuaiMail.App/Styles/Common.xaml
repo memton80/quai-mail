@@ -285,6 +285,14 @@
         <Setter Property="TextWrapping" Value="NoWrap" />
     </Style>
 
+    <!-- Boîte d'envoi : la raison de l'attente se lit en entier. -->
+    <Style
+        x:Key="FlyoutWrappedDetailsStyle"
+        BasedOn="{StaticResource FlyoutDetailsStyle}"
+        TargetType="TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
     <!-- Liste des mails. -->
     <Style x:Key="SearchBoxStyle" TargetType="AutoSuggestBox">
         <Setter Property="Margin" Value="12,12,12,0" />

@@ -9,6 +9,7 @@ using QuaiMail.Core.Compose;
 using QuaiMail.Core.Drafts;
 using QuaiMail.Core.Localization;
 using QuaiMail.Core.Mail;
+using QuaiMail.Core.Outbox;
 using QuaiMail.Core.Pgp;
 using QuaiMail.Core.Reading;
 using QuaiMail.Core.Services;
@@ -36,6 +37,7 @@ public sealed partial class ComposerViewModel : ObservableObject
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly PgpKeyStore? _pgp;
+    private readonly OutboxStore? _outbox;
     private bool _loading;
     private bool _dirty;
     private bool _needsServerSync;
@@ -52,9 +54,11 @@ public sealed partial class ComposerViewModel : ObservableObject
         IStrings strings,
         TimeProvider? time = null,
         ILogger<ComposerViewModel>? logger = null,
-        PgpKeyStore? pgp = null)
+        PgpKeyStore? pgp = null,
+        OutboxStore? outbox = null)
     {
         _pgp = pgp;
+        _outbox = outbox;
         _accounts = accounts;
         _drafts = drafts;
         _mail = mail;
@@ -180,8 +184,14 @@ public sealed partial class ComposerViewModel : ObservableObject
     /// <summary>Un message vient d'être fermé (envoyé, gardé, supprimé), copie du serveur comprise : les listes de brouillons suivent.</summary>
     public event EventHandler? Closed;
 
-    /// <summary>Reprend un brouillon gardé sur cet ordinateur (le message ouvert est d'abord proposé à « Garder »).</summary>
-    /// <returns><c>false</c> si l'utilisateur garde le message ouvert, ou si le brouillon n'existe plus.</returns>
+    /// <summary>Un message est entré dans la boîte d'envoi, ou en a été repris.</summary>
+    public event EventHandler? QueueChanged;
+
+    /// <summary>
+    /// Reprend un brouillon gardé sur cet ordinateur, ou un message de la boîte d'envoi (le message ouvert est d'abord
+    /// proposé à « Garder »).
+    /// </summary>
+    /// <returns><c>false</c> si l'utilisateur garde le message ouvert, si le brouillon n'existe plus, ou s'il est en train de partir.</returns>
     public async Task<bool> ResumeAsync(string draftId)
     {
         if (Draft?.Id == draftId)
@@ -190,12 +200,35 @@ public sealed partial class ComposerViewModel : ObservableObject
             return true;
         }
 
-        if (!await CloseCurrentAsync() || _drafts.Load(draftId) is not { } draft)
+        if (!await CloseCurrentAsync() || _drafts.Load(draftId) is not { } draft || !TakeBack(draft))
         {
             return false;
         }
 
         _shell.OpenDraft(draft);
+        return true;
+    }
+
+    /// <summary>
+    /// Message de la boîte d'envoi repris dans la rédaction : retiré de la boîte d'envoi d'abord, il ne partira pas sans un
+    /// nouveau clic sur Envoyer. Refusé s'il est en train d'être remis au serveur.
+    /// </summary>
+    private bool TakeBack(Draft draft)
+    {
+        if (!draft.IsQueued)
+        {
+            return true;
+        }
+
+        if (_outbox?.Load(draft.Id) is { State: OutboxState.Sending })
+        {
+            return false;
+        }
+
+        _outbox?.Remove(draft.Id);
+        draft.IsQueued = false;
+        _drafts.Save(draft);
+        QueueChanged?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
@@ -236,6 +269,11 @@ public sealed partial class ComposerViewModel : ObservableObject
                 _drafts.Delete(draft.Id);
             }
 
+            return false;
+        }
+
+        if (!TakeBack(draft))
+        {
             return false;
         }
 
@@ -387,7 +425,8 @@ public sealed partial class ComposerViewModel : ObservableObject
 
     /// <summary>
     /// <b>Le seul chemin d'envoi</b> (bouton Envoyer) : destinataires vérifiés, envoi SMTP, copie dans Envoyés, puis le
-    /// brouillon est retiré (local et serveur). En cas d'échec, rien n'est perdu : le brouillon reste ouvert.
+    /// brouillon est retiré (local et serveur). Serveur injoignable : le message, déjà prêt et signé, passe dans la boîte
+    /// d'envoi et partira dès qu'il répondra. Tout autre échec laisse le brouillon ouvert : rien n'est perdu.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanSend))]
     public async Task SendAsync()
@@ -435,9 +474,14 @@ public sealed partial class ComposerViewModel : ObservableObject
         {
             outcome = await _mail.SendAsync(account, message);
         }
+        catch (MailConnectionException ex) when (_outbox is not null && ex.IsUnreachable)
+        {
+            await QueueAsync(draft, message, OutboxReason.Offline, _time.GetUtcNow() + TimeSpan.FromSeconds(30), "Composer_Queued");
+            return;
+        }
         catch (MailConnectionException ex)
         {
-            ErrorMessage = MailErrors.Describe(_strings, ex);
+            ErrorMessage = ex.MayHaveBeenSent ? _strings.Get("Composer_MayHaveBeenSent") : MailErrors.Describe(_strings, ex);
             return;
         }
         finally
@@ -446,6 +490,58 @@ public sealed partial class ComposerViewModel : ObservableObject
         }
 
         _logger.LogInformation("Brouillon {Id} envoyé", draft.Id);
+        await ForgetSentAsync(account, draft);
+        SentMessage = outcome.SentCopy is null && !outcome.ServerKeepsCopy
+            ? _strings.Get("Composer_SentNoCopy")
+            : _strings.Get("Composer_Sent");
+        _shell.CurrentDraft = null;
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Le message prêt à partir passe dans la boîte d'envoi, et la rédaction se ferme.</summary>
+    private async Task QueueAsync(Draft draft, MimeKit.MimeMessage message, OutboxReason reason, DateTimeOffset sendAt, string notice)
+    {
+        try
+        {
+            await _outbox!.AddAsync(
+                new OutboxMessage
+                {
+                    Id = draft.Id,
+                    AccountId = draft.AccountId,
+                    Subject = draft.Subject,
+                    To = string.Join(", ", new[] { draft.To, draft.Cc, draft.Bcc }.Where(r => !string.IsNullOrWhiteSpace(r)).Select(r => r.Trim())),
+                    Reason = reason,
+                    QueuedAt = _time.GetUtcNow(),
+                    SendAt = sendAt,
+                },
+                message);
+            draft.IsQueued = true;
+            _drafts.Save(draft);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Rien ne doit partir d'un message resté ouvert.
+            _logger.LogWarning("Message {Id} non gardé dans la boîte d'envoi ({Error})", draft.Id, ex.GetType().Name);
+            _outbox!.Remove(draft.Id);
+            draft.IsQueued = false;
+            ErrorMessage = _strings.Get("Composer_QueueFailed");
+            return;
+        }
+
+        _logger.LogInformation("Message {Id} gardé dans la boîte d'envoi", draft.Id);
+        SentMessage = _strings.Get(notice);
+        _shell.CurrentDraft = null;
+        QueueChanged?.Invoke(this, EventArgs.Empty);
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Message parti de la boîte d'envoi : son brouillon ne sert plus.</summary>
+    internal Task ForgetSentAsync(Account account, string draftId) =>
+        _drafts.Load(draftId) is { } draft ? ForgetSentAsync(account, draft) : Task.CompletedTask;
+
+    /// <summary>Message parti : son brouillon est effacé, sur le serveur et sur cet ordinateur.</summary>
+    private async Task ForgetSentAsync(Account account, Draft draft)
+    {
         await DeleteServerCopyAsync(account, draft);
         try
         {
@@ -455,12 +551,6 @@ public sealed partial class ComposerViewModel : ObservableObject
         {
             _logger.LogWarning("Brouillon {Id} envoyé mais non effacé ({Error})", draft.Id, ex.GetType().Name);
         }
-
-        SentMessage = outcome.SentCopy is null && !outcome.ServerKeepsCopy
-            ? _strings.Get("Composer_SentNoCopy")
-            : _strings.Get("Composer_Sent");
-        _shell.CurrentDraft = null;
-        Closed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>

@@ -46,6 +46,7 @@ public sealed partial class MainWindow : Window
         Mailbox = _services.GetRequiredService<MailboxViewModel>();
         Composer = _services.GetRequiredService<ComposerViewModel>();
         Drafts = _services.GetRequiredService<DraftsViewModel>();
+        Outbox = _services.GetRequiredService<OutboxViewModel>();
         _settings = _services.GetRequiredService<SettingsViewModel>();
         _dialogs = _services.GetRequiredService<DialogService>();
         _logger = _services.GetRequiredService<ILogger<MainWindow>>();
@@ -72,17 +73,8 @@ public sealed partial class MainWindow : Window
             }
         };
         ApplyPaneMode();
-        Composer.Closed += async (_, _) =>
-        {
-            try
-            {
-                await Mailbox.OnMessageClosedAsync();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Dossier non relu après la fermeture d'un message");
-            }
-        };
+        Composer.Closed += OnMessageClosed;
+        Outbox.Sent += OnMessageClosed;
 
         Title = AppInfo.DisplayName;
         ExtendsContentIntoTitleBar = true;
@@ -114,13 +106,30 @@ public sealed partial class MainWindow : Window
                 {
                     await Composer.AutoSaveAsync();
                 }
+
+                // Boîte d'envoi : ce qui est dû part (essais espacés si le serveur ne répond pas).
+                if (Outbox.HasItems)
+                {
+                    await Outbox.ProcessAsync();
+                }
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Enregistrement automatique du brouillon interrompu");
+                _logger.LogWarning(ex, "Enregistrement automatique ou boîte d'envoi interrompus");
             }
         };
         _autoSave.Start();
+
+        // Connexion revenue : la boîte d'envoi n'attend pas son prochain essai.
+        System.Net.NetworkInformation.NetworkAvailabilityChangedEventHandler networkChanged = (_, e) =>
+        {
+            if (e.IsAvailable)
+            {
+                DispatcherQueue.TryEnqueue(() => _ = SynchronizeAsync(Outbox.OnNetworkBackAsync));
+            }
+        };
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += networkChanged;
+        Closed += (_, _) => System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= networkChanged;
 
         // Réception en direct : nouveaux mails dans la liste, les compteurs, et une notification si la fenêtre n'est pas au premier plan.
         _watcher = _services.GetRequiredService<IMailWatcher>();
@@ -188,6 +197,9 @@ public sealed partial class MainWindow : Window
 
     /// <summary>Brouillons gardés sur cet ordinateur.</summary>
     public DraftsViewModel Drafts { get; }
+
+    /// <summary>Messages en attente d'envoi.</summary>
+    public OutboxViewModel Outbox { get; }
 
     /// <summary>Liste des mails du dossier choisi.</summary>
     public MessageListViewModel Messages => Mailbox.Messages;
@@ -308,10 +320,26 @@ public sealed partial class MainWindow : Window
         return true;
     }
 
-    /// <summary>Fermeture de la fenêtre (bouton, Alt+F4) : propose de garder le brouillon en cours.</summary>
+    /// <summary>Message fermé, envoyé, ou parti de la boîte d'envoi : Envoyés ou Brouillons, s'il est affiché, est relu.</summary>
+    private async void OnMessageClosed(object? sender, EventArgs e)
+    {
+        try
+        {
+            await Mailbox.OnMessageClosedAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Dossier non relu après la fermeture d'un message");
+        }
+    }
+
+    /// <summary>
+    /// Fermeture de la fenêtre (bouton, Alt+F4) : propose de garder le brouillon en cours, et prévient si des messages
+    /// attendent dans la boîte d'envoi.
+    /// </summary>
     private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (_closeAllowed || !Shell.HasDraft)
+        if (_closeAllowed || !(Shell.HasDraft || Outbox.HasItems))
         {
             return;
         }
@@ -325,7 +353,7 @@ public sealed partial class MainWindow : Window
         _closeRequested = true;
         try
         {
-            if (!await Shell.ConfirmCloseDraftAsync())
+            if (!await Outbox.ConfirmCloseAsync() || !await Shell.ConfirmCloseDraftAsync())
             {
                 return;
             }
@@ -832,6 +860,38 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             _logger.LogError(ex, "Brouillon non supprimé");
+        }
+    }
+
+    private async void OnSendQueuedClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if ((sender as FrameworkElement)?.Tag is OutboxItem item)
+            {
+                OutboxFlyout.Hide();
+                await Outbox.SendNowAsync(item);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Message de la boîte d'envoi non envoyé");
+        }
+    }
+
+    private async void OnEditQueuedClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if ((sender as FrameworkElement)?.Tag is OutboxItem item)
+            {
+                OutboxFlyout.Hide();
+                await Outbox.EditAsync(item);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Message de la boîte d'envoi non repris");
         }
     }
 

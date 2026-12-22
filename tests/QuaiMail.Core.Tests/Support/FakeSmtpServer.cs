@@ -21,6 +21,9 @@ public sealed class FakeSmtpServer(MailSecurity security = MailSecurity.SslOnCon
     /// <summary>Accepter les envois (tests de l'envoi) : le mail est gardé dans <see cref="Received"/>, jamais acheminé.</summary>
     public bool AcceptMail { get; set; }
 
+    /// <summary>Le mail est reçu en entier, puis la connexion est coupée avant la réponse : le client ne sait pas s'il est parti.</summary>
+    public bool CutAfterData { get; set; }
+
     /// <summary>Mails reçus (expéditeur d'enveloppe, destinataires, contenu brut).</summary>
     public List<(string From, List<string> To, byte[] Data)> Received { get; } = [];
 
@@ -95,6 +98,11 @@ public sealed class FakeSmtpServer(MailSecurity security = MailSecurity.SslOnCon
                     lock (Received)
                     {
                         Received.Add((from, [.. to], data.ToArray()));
+                    }
+
+                    if (CutAfterData)
+                    {
+                        return;
                     }
 
                     from = null;

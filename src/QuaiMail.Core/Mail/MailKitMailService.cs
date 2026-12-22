@@ -262,7 +262,11 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             catch (Exception ex) when (Classify(ex) is { } error)
             {
                 _logger.LogWarning("SMTP {Server} : envoi refusé ({Error}, {Type})", Describe(account.Smtp), error, ex.GetType().Name);
-                throw new MailConnectionException(error, Describe(account.Smtp), "SMTP", ex);
+                throw new MailConnectionException(error, Describe(account.Smtp), "SMTP", ex)
+                {
+                    // Seule une réponse de refus prouve que rien n'est parti ; coupure ou silence : on ne sait pas.
+                    MayHaveBeenSent = ex is not (SmtpCommandException or ServiceNotConnectedException or ServiceNotAuthenticatedException),
+                };
             }
             finally
             {

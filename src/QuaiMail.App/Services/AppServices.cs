@@ -9,6 +9,7 @@ using QuaiMail.Core.Cache;
 using QuaiMail.Core.Drafts;
 using QuaiMail.Core.Localization;
 using QuaiMail.Core.Mail;
+using QuaiMail.Core.Outbox;
 using QuaiMail.Core.Pgp;
 using QuaiMail.Core.Reading;
 using QuaiMail.Core.Safety;
@@ -48,6 +49,7 @@ internal static class AppServices
         services.AddSingleton<ISettingsService, JsonSettingsService>();
         services.AddSingleton(provider => new DraftStore(paths, provider.GetService<ILogger<DraftStore>>()));
         services.AddSingleton(provider => new WindowStateStore(paths, provider.GetService<ILogger<WindowStateStore>>()));
+        services.AddSingleton(provider => new OutboxStore(paths, provider.GetService<ILogger<OutboxStore>>()));
 
         // Interface
         services.AddSingleton<IStrings, ReswStrings>();
@@ -173,7 +175,9 @@ internal static class AppServices
             provider.GetRequiredService<IStrings>(),
             TimeProvider.System,
             provider.GetService<ILogger<ComposerViewModel>>(),
-            provider.GetRequiredService<PgpKeyStore>()));
+            provider.GetRequiredService<PgpKeyStore>(),
+            provider.GetRequiredService<OutboxStore>()));
+        services.AddSingleton<OutboxViewModel>();
         services.AddSingleton<DraftsViewModel>();
         services.AddTransient<AccountEditorViewModel>();
 

@@ -2,7 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using QuaiMail.Core.Accounts;
 using QuaiMail.Core.Drafts;
+using QuaiMail.Core.Mail;
 using QuaiMail.Core.Models;
+using QuaiMail.Core.Outbox;
 
 namespace QuaiMail.Core.Storage;
 
@@ -16,11 +18,13 @@ namespace QuaiMail.Core.Storage;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     ReadCommentHandling = JsonCommentHandling.Skip,
     AllowTrailingCommas = true,
-    Converters = [typeof(CamelCaseEnumConverter<AppTheme>), typeof(CamelCaseEnumConverter<MailSecurity>), typeof(CamelCaseEnumConverter<DraftKind>), typeof(CamelCaseEnumConverter<AccountAuth>)])]
+    Converters = [typeof(CamelCaseEnumConverter<AppTheme>), typeof(CamelCaseEnumConverter<MailSecurity>), typeof(CamelCaseEnumConverter<DraftKind>), typeof(CamelCaseEnumConverter<AccountAuth>),
+        typeof(CamelCaseEnumConverter<OutboxReason>), typeof(CamelCaseEnumConverter<OutboxState>), typeof(CamelCaseEnumConverter<MailError>)])]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(WindowState))]
 [JsonSerializable(typeof(Draft))]
 [JsonSerializable(typeof(AccountList))]
+[JsonSerializable(typeof(OutboxMessage))]
 [JsonSerializable(typeof(Safety.TrustedSenderList))]
 internal sealed partial class QuaiMailJsonContext : JsonSerializerContext;
 

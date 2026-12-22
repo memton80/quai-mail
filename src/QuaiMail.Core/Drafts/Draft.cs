@@ -56,6 +56,12 @@ public sealed class Draft
     /// <summary>Dossier Brouillons où se trouve <see cref="ServerUid"/>.</summary>
     public string? ServerFolder { get; set; }
 
+    /// <summary>
+    /// Dans la boîte d'envoi (l'utilisateur a cliqué sur Envoyer) : ni proposé parmi les brouillons, ni rouvert au démarrage.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsQueued { get; set; }
+
     /// <summary>Dernier enregistrement local.</summary>
     public DateTimeOffset UpdatedAt { get; set; }
 

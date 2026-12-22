@@ -49,4 +49,13 @@ public sealed class MailConnectionException : Exception
 
     /// <summary>« IMAP » ou « SMTP ».</summary>
     public string Protocol { get; }
+
+    /// <summary>
+    /// Connexion coupée pendant la remise d'un mail au serveur d'envoi : il est peut-être parti. Le renvoyer tout seul
+    /// risquerait de le faire arriver deux fois.
+    /// </summary>
+    public bool MayHaveBeenSent { get; init; }
+
+    /// <summary>Le serveur n'a pas pu être joint (pas de réseau, serveur arrêté) : rien n'a été remis, réessayer est sûr.</summary>
+    public bool IsUnreachable => !MayHaveBeenSent && Error is MailError.HostNotFound or MailError.ConnectionFailed or MailError.Timeout;
 }

@@ -758,6 +758,15 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Composer_SignNoKey" xml:space="preserve">
     <value>Pas de clé OpenPGP pour cette adresse : importez la vôtre dans les Réglages, « Signature des mails ».</value>
   </data>
+  <data name="Composer_Queued" xml:space="preserve">
+    <value>Pas de connexion : message gardé dans la boîte d'envoi, il partira dès que le serveur répondra (Quai Mail doit rester ouvert).</value>
+  </data>
+  <data name="Composer_QueueFailed" xml:space="preserve">
+    <value>Message non gardé dans la boîte d'envoi (disque plein ou protégé) : il reste ouvert, rien n'est perdu.</value>
+  </data>
+  <data name="Composer_MayHaveBeenSent" xml:space="preserve">
+    <value>La connexion a été coupée pendant l'envoi : ce message est peut-être parti. Regardez dans Envoyés, ou demandez à votre correspondant, avant de l'envoyer de nouveau.</value>
+  </data>
   <data name="Passphrase_Title" xml:space="preserve">
     <value>Phrase de passe OpenPGP</value>
   </data>
@@ -1022,5 +1031,50 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="Trusted_Remove" xml:space="preserve">
     <value>Retirer {0} des expéditeurs sûrs</value>
+  </data>
+  <data name="Outbox_Title" xml:space="preserve">
+    <value>Boîte d'envoi ({0})</value>
+  </data>
+  <data name="Outbox_Offline" xml:space="preserve">
+    <value>en attente du serveur, prochain essai à {0}</value>
+  </data>
+  <data name="Outbox_Sending" xml:space="preserve">
+    <value>envoi en cours…</value>
+  </data>
+  <data name="Outbox_Uncertain" xml:space="preserve">
+    <value>connexion coupée pendant l'envoi : peut-être déjà parti, à vérifier avant de le renvoyer</value>
+  </data>
+  <data name="Outbox_Failed" xml:space="preserve">
+    <value>non envoyé : {0}</value>
+  </data>
+  <data name="Outbox_NoAccount" xml:space="preserve">
+    <value>non envoyé : son compte n'est plus dans Quai Mail (« Modifier » pour en choisir un autre)</value>
+  </data>
+  <data name="Outbox_Unreadable" xml:space="preserve">
+    <value>non envoyé : message illisible sur cet ordinateur (« Modifier » pour le reprendre)</value>
+  </data>
+  <data name="Outbox_SendName" xml:space="preserve">
+    <value>Envoyer maintenant « {0} »</value>
+  </data>
+  <data name="Outbox_EditName" xml:space="preserve">
+    <value>Modifier « {0} » (il ne partira plus tout seul)</value>
+  </data>
+  <data name="Outbox_ResendTitle" xml:space="preserve">
+    <value>Renvoyer ce message ?</value>
+  </data>
+  <data name="Outbox_ResendMessage" xml:space="preserve">
+    <value>La connexion a été coupée pendant son envoi : « {0} » est peut-être déjà parti. Regardez d'abord dans Envoyés : le renvoyer pourrait le faire arriver deux fois.</value>
+  </data>
+  <data name="Outbox_Resend" xml:space="preserve">
+    <value>Renvoyer</value>
+  </data>
+  <data name="Outbox_CloseTitle" xml:space="preserve">
+    <value>Des messages ne sont pas encore partis</value>
+  </data>
+  <data name="Outbox_CloseMessage" xml:space="preserve">
+    <value>{0} message(s) attendent dans la boîte d'envoi. Ils sont gardés sur cet ordinateur et partiront à la prochaine ouverture de Quai Mail.</value>
+  </data>
+  <data name="Outbox_Close" xml:space="preserve">
+    <value>Quitter</value>
   </data>
 </root>

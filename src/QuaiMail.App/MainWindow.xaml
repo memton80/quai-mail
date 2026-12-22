@@ -172,6 +172,57 @@
                             </Flyout>
                         </DropDownButton.Flyout>
                     </DropDownButton>
+
+                    <!-- Boîte d'envoi : messages en attente (serveur injoignable), envoyés dès que possible, ou repris. -->
+                    <DropDownButton
+                        Content="{x:Bind Outbox.Title, Mode=OneWay}"
+                        Style="{StaticResource PaneDropDownStyle}"
+                        Visibility="{x:Bind ui:UiHelpers.VisibleIfBoth(Outbox.HasItems, Mailbox.IsPaneExpanded), Mode=OneWay}">
+                        <DropDownButton.Flyout>
+                            <Flyout x:Name="OutboxFlyout" Placement="BottomEdgeAlignedLeft">
+                                <ListView
+                                    AutomationProperties.Name="{x:Bind Outbox.Title, Mode=OneWay}"
+                                    ItemsSource="{x:Bind Outbox.Items}"
+                                    Style="{StaticResource FlyoutListStyle}">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:OutboxItem">
+                                            <Grid Style="{StaticResource FlyoutRowStyle}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Style="{StaticResource FlyoutTitleStyle}" Text="{x:Bind Subject}" />
+                                                    <TextBlock Style="{StaticResource FlyoutWrappedDetailsStyle}" Text="{x:Bind Details}" />
+                                                </StackPanel>
+                                                <Button
+                                                    Grid.Column="1"
+                                                    AutomationProperties.Name="{x:Bind SendName}"
+                                                    Click="OnSendQueuedClick"
+                                                    IsEnabled="{x:Bind CanAct}"
+                                                    Style="{StaticResource ReaderActionButtonStyle}"
+                                                    Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="{x:Bind SendName}">
+                                                    <FontIcon Glyph="&#xE724;" Style="{StaticResource ButtonIconStyle}" />
+                                                </Button>
+                                                <Button
+                                                    Grid.Column="2"
+                                                    AutomationProperties.Name="{x:Bind EditName}"
+                                                    Click="OnEditQueuedClick"
+                                                    IsEnabled="{x:Bind CanAct}"
+                                                    Style="{StaticResource ReaderActionButtonStyle}"
+                                                    Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="{x:Bind EditName}">
+                                                    <FontIcon Glyph="&#xE70F;" Style="{StaticResource ButtonIconStyle}" />
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </Flyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
                 </StackPanel>
 
                 <!-- Erreur de connexion : bandeau dans le volet déployé, icône avec info-bulle dans le rail. -->

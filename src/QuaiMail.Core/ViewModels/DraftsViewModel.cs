@@ -63,7 +63,7 @@ public sealed partial class DraftsViewModel : ObservableObject
     {
         var now = _time.GetUtcNow();
         Items.Clear();
-        foreach (var draft in _store.List().Where(d => !d.IsEmpty && d.Id != _shell.CurrentDraft?.Id))
+        foreach (var draft in _store.List().Where(d => d is { IsEmpty: false, IsQueued: false } && d.Id != _shell.CurrentDraft?.Id))
         {
             var subject = string.IsNullOrWhiteSpace(draft.Subject) ? _strings.Get("Draft_NoSubject") : draft.Subject.Trim();
             var to = string.IsNullOrWhiteSpace(draft.To) ? _strings.Get("Draft_NoRecipient") : draft.To.Trim();

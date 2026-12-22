@@ -594,6 +594,22 @@ internal static class SmokeTest
         composer.ShowSent = false;
         report.Add("Nouveau message : brouillon enregistré (local et Brouillons), destinataire invalide refusé, envoyé par le bouton Envoyer, brouillon effacé");
 
+        // Serveur injoignable : le message attend dans la boîte d'envoi, puis part dès qu'il répond.
+        mail.Offline = true;
+        Check(await WithTimeout(composer.NewAsync(account.Id), "message hors connexion"), "nouveau message non ouvert");
+        composer.To = "destinataire@example.org";
+        composer.Subject = "Écrit sans connexion";
+        composer.Body = "Bonjour";
+        await WithTimeout(composer.SendCommand.ExecuteAsync(null), "envoi hors connexion");
+        Check(!composer.IsOpen && window.Outbox is { HasItems: true, Items.Count: 1 } && !window.Drafts.HasDrafts && mail.Sent.Count == 1, "message non gardé dans la boîte d'envoi");
+        await Task.Delay(600);
+        await CaptureAsync(hwnd, directory, "15-boite-d-envoi.png", report);
+        mail.Offline = false;
+        await WithTimeout(window.Outbox.SendNowAsync(window.Outbox.Items[0]), "envoi depuis la boîte d'envoi");
+        Check(!window.Outbox.HasItems && mail.Sent.Count == 2 && mail.Sent[1].Subject == "Écrit sans connexion", "message de la boîte d'envoi non parti");
+        composer.ShowSent = false;
+        report.Add("Boîte d'envoi : message gardé sans connexion, parti dès que le serveur répond");
+
         // Brouillon gardé : il apparaît dans « Brouillons gardés », et se reprend de là.
         Check(await WithTimeout(composer.NewAsync(account.Id), "message à garder"), "nouveau message non ouvert");
         composer.Subject = "À finir plus tard";

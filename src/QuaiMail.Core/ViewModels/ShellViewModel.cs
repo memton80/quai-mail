@@ -224,7 +224,7 @@ public sealed partial class ShellViewModel : ObservableObject
     /// <returns><c>true</c> si un brouillon a été rouvert.</returns>
     public bool ReopenKeptDraft()
     {
-        if (CurrentDraft is not null || _drafts.List().FirstOrDefault(d => !d.IsEmpty) is not { } draft)
+        if (CurrentDraft is not null || _drafts.List().FirstOrDefault(d => d is { IsEmpty: false, IsQueued: false }) is not { } draft)
         {
             return false;
         }

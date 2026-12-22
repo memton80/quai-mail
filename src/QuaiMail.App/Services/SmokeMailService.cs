@@ -137,7 +137,7 @@ internal sealed class SmokeMailService : IMailService
     /// <summary>Adresse de l'expéditeur du mail signé (celle que porte la clé du correspondant).</summary>
     public const string SignerAddress = "contact1@example.org";
 
-    /// <summary>Serveur « injoignable » pour les mails complets (relecture hors connexion).</summary>
+    /// <summary>Serveur « injoignable » pour les mails complets et l'envoi (relecture hors connexion, boîte d'envoi).</summary>
     public bool Offline { get; set; }
 
     public Task<MessageContent> GetMessageAsync(Account account, string folder, uint uid, CancellationToken cancellationToken = default)
@@ -177,6 +177,11 @@ internal sealed class SmokeMailService : IMailService
 
     public Task<SendOutcome> SendAsync(Account account, MimeMessage message, CancellationToken cancellationToken = default)
     {
+        if (Offline)
+        {
+            return Task.FromException<SendOutcome>(new MailConnectionException(MailError.HostNotFound, $"{account.Smtp.Host}:{account.Smtp.Port}", "SMTP"));
+        }
+
         Sent.Add(message);
         return Task.FromResult(new SendOutcome("Envoyés"));
     }

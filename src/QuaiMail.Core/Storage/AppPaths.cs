@@ -41,6 +41,9 @@ public sealed class AppPaths
     /// <summary>Brouillons enregistrés sur cet ordinateur (un fichier par brouillon).</summary>
     public string DraftsDirectory => Path.Combine(Root, "drafts");
 
+    /// <summary>Boîte d'envoi : messages en attente d'une connexion (à part du cache, qui peut être vidé).</summary>
+    public string OutboxDirectory => Path.Combine(Root, "outbox");
+
     /// <summary>Trousseau OpenPGP de Quai Mail (clés secrètes importées, protégées par leur phrase de passe).</summary>
     public string PgpDirectory => Path.Combine(Root, "pgp");
 
