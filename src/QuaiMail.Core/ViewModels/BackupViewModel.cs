@@ -2,7 +2,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using QuaiMail.Core.Backup;
 using QuaiMail.Core.Localization;
 using QuaiMail.Core.Services;
 using QuaiMail.Core.Storage;

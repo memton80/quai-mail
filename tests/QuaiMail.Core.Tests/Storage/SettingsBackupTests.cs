@@ -1,6 +1,5 @@
 using MimeKit;
 using QuaiMail.Core.Accounts;
-using QuaiMail.Core.Backup;
 using QuaiMail.Core.Contacts;
 using QuaiMail.Core.Models;
 using QuaiMail.Core.Rules;

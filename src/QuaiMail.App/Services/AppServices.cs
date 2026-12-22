@@ -125,7 +125,7 @@ internal static class AppServices
         services.AddSingleton<BlockedSendersViewModel>();
         services.AddSingleton(provider => new Core.Rules.RuleStore(paths, provider.GetService<ILogger<Core.Rules.RuleStore>>()));
         services.AddSingleton<RulesViewModel>();
-        services.AddSingleton<Core.Backup.SettingsBackup>();
+        services.AddSingleton<Core.Storage.SettingsBackup>();
         services.AddSingleton<BackupViewModel>();
         services.AddSingleton<IAttachmentSafety>(provider => provider.GetRequiredService<AttachmentSafety>());
         services.AddSingleton(new ReaderTemplate(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets", "Mail", "reader.html"))));
