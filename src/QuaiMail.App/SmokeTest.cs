@@ -946,6 +946,10 @@ internal static class SmokeTest
         mail.CreatedFolders.Clear();
         report.Add("Dossiers : créé, renommé, supprimé après confirmation");
 
+        // Le volet vient d'être reconstruit : la ligne affichée de la boîte de réception est une autre.
+        inbox = mailbox.Items.First(i => i.AccountId == account.Id && i.Role == FolderRole.Inbox);
+        Check(mailbox.SelectedItem == inbox, "boîte de réception plus choisie après un changement de dossiers");
+
         // Archiver sans dossier Archives sur le serveur : sa création est proposée ; refusée, rien ne bouge.
         var archiving = mailbox.ArchiveAsync([messages.Messages[0]]);
         await WaitForAsync(() => dialogs.Current is not null, "création du dossier Archives proposée");
