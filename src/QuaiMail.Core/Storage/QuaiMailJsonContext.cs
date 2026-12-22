@@ -26,6 +26,7 @@ namespace QuaiMail.Core.Storage;
 [JsonSerializable(typeof(AccountList))]
 [JsonSerializable(typeof(OutboxMessage))]
 [JsonSerializable(typeof(Safety.TrustedSenderList))]
+[JsonSerializable(typeof(Contacts.ContactList))]
 internal sealed partial class QuaiMailJsonContext : JsonSerializerContext;
 
 /// <summary>Énumération écrite en texte camelCase (<c>"dark"</c>) ; les nombres restent acceptés en lecture.</summary>

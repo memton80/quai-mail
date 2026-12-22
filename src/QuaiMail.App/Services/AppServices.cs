@@ -50,6 +50,7 @@ internal static class AppServices
         services.AddSingleton(provider => new DraftStore(paths, provider.GetService<ILogger<DraftStore>>()));
         services.AddSingleton(provider => new WindowStateStore(paths, provider.GetService<ILogger<WindowStateStore>>()));
         services.AddSingleton(provider => new OutboxStore(paths, provider.GetService<ILogger<OutboxStore>>()));
+        services.AddSingleton(provider => new Core.Contacts.ContactBook(paths, TimeProvider.System, provider.GetService<ILogger<Core.Contacts.ContactBook>>()));
 
         // Interface
         services.AddSingleton<IStrings, ReswStrings>();
@@ -178,7 +179,10 @@ internal static class AppServices
             provider.GetService<ILogger<ComposerViewModel>>(),
             provider.GetRequiredService<PgpKeyStore>(),
             provider.GetRequiredService<OutboxStore>(),
-            provider.GetRequiredService<ISettingsService>()));
+            provider.GetRequiredService<ISettingsService>(),
+            provider.GetRequiredService<Core.Contacts.ContactBook>(),
+            provider.GetRequiredService<MailCache>()));
+        services.AddSingleton<ContactsViewModel>();
         services.AddSingleton<OutboxViewModel>();
         services.AddSingleton<DraftsViewModel>();
         services.AddTransient<AccountEditorViewModel>();

@@ -68,6 +68,68 @@
                 <TextBlock Style="{StaticResource DialogHintStyle}" Text="{l:Str Key=Settings_ClearCacheDescription}" />
             </StackPanel>
 
+            <!-- Carnet d'adresses : complété en écrivant, ou ici. -->
+            <StackPanel Style="{StaticResource PgpSectionStyle}">
+                <TextBlock Style="{StaticResource DialogSectionStyle}" Text="{l:Str Key=Contacts_Section}" />
+                <TextBlock Style="{StaticResource DialogHintStyle}" Text="{l:Str Key=Contacts_Intro}" />
+                <ToggleSwitch Header="{l:Str Key=Contacts_Remember}" IsOn="{x:Bind Settings.RememberRecipients, Mode=TwoWay}" />
+                <Grid Style="{StaticResource ServerRowStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        AutomationProperties.Name="{l:Str Key=Contacts_AddLabel}"
+                        KeyDown="OnContactEntryKeyDown"
+                        PlaceholderText="{l:Str Key=Contacts_AddPlaceholder}"
+                        Text="{x:Bind Contacts.NewEntry, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button
+                        Grid.Column="1"
+                        Command="{x:Bind Contacts.AddCommand}"
+                        Content="{l:Str Key=Trusted_Add}" />
+                </Grid>
+                <InfoBar
+                    IsClosable="False"
+                    IsOpen="{x:Bind Contacts.HasError, Mode=OneWay}"
+                    Message="{x:Bind Contacts.ErrorMessage, Mode=OneWay}"
+                    Severity="Warning" />
+                <Expander
+                    Header="{l:Str Key=Contacts_List}"
+                    Style="{StaticResource DialogExpanderStyle}"
+                    Visibility="{x:Bind ui:UiHelpers.VisibleIf(Contacts.HasItems), Mode=OneWay}">
+                    <ScrollViewer Style="{StaticResource ContactsScrollerStyle}">
+                        <ItemsRepeater x:Name="ContactsRepeater" ItemsSource="{x:Bind Contacts.Items}">
+                            <ItemsRepeater.Layout>
+                                <StackLayout Spacing="4" />
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ContactItem">
+                                    <Grid Style="{StaticResource TrustedRowStyle}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource TrustedNameStyle}" Text="{x:Bind Title}" />
+                                            <TextBlock Style="{StaticResource FlyoutDetailsStyle}" Text="{x:Bind Details}" />
+                                        </StackPanel>
+                                        <Button
+                                            Grid.Column="1"
+                                            AutomationProperties.Name="{x:Bind RemoveName}"
+                                            Click="OnRemoveContactClick"
+                                            Style="{StaticResource ReaderActionButtonStyle}"
+                                            Tag="{x:Bind}"
+                                            ToolTipService.ToolTip="{x:Bind RemoveName}">
+                                            <FontIcon Glyph="&#xE711;" Style="{StaticResource ButtonIconStyle}" />
+                                        </Button>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                    </ScrollViewer>
+                </Expander>
+            </StackPanel>
+
             <!-- Expéditeurs sûrs : ajoutés depuis la lecture d'un mail (« Faire confiance ») ou ici, retirés ici. -->
             <StackPanel Style="{StaticResource PgpSectionStyle}">
                 <TextBlock Style="{StaticResource DialogSectionStyle}" Text="{l:Str Key=Trusted_Section}" />

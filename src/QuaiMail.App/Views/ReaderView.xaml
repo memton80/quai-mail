@@ -100,6 +100,13 @@
                         <FontIcon Glyph="{x:Bind ui:UiHelpers.FlagGlyph(Reader.IsFlagged), Mode=OneWay}" />
                     </AppBarButton.Icon>
                 </AppBarButton>
+                <CommandBar.SecondaryCommands>
+                    <AppBarButton Command="{x:Bind Reader.AddSenderToContactsCommand}" Label="{l:Str Key=Contacts_AddSender}">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE8FA;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                </CommandBar.SecondaryCommands>
             </CommandBar>
 
             <!-- En-têtes du mail : natifs (pas dans la page web), sélectionnables. -->
@@ -205,7 +212,7 @@
         </InfoBar>
 
         <!-- Pièces jointes : enregistrées sur demande, jamais ouvertes. -->
-        <Grid Grid.Row="6" Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.HasAttachments), Mode=OneWay}">
+        <Grid Grid.Row="6">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -226,7 +233,7 @@
                 Style="{StaticResource SaveStatusStyle}"
                 Text="{x:Bind Reader.SaveStatus, Mode=OneWay}"
                 Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.HasSaveStatus), Mode=OneWay}" />
-            <ScrollViewer Style="{StaticResource AttachmentsScrollerStyle}">
+            <ScrollViewer Style="{StaticResource AttachmentsScrollerStyle}" Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.HasAttachments), Mode=OneWay}">
                 <ItemsRepeater ItemsSource="{x:Bind Reader.Attachments}">
                     <ItemsRepeater.Layout>
                         <StackLayout Orientation="Horizontal" Spacing="8" />

@@ -77,6 +77,7 @@ public sealed partial class MainWindow : Window
         };
         ApplyPaneMode();
         Mailbox.Reader.Compose = Composer.NewFromLinkAsync;
+        Mailbox.Reader.Contacts = _services.GetRequiredService<Core.Contacts.ContactBook>();
         Composer.Closed += OnMessageClosed;
         Outbox.Sent += OnMessageClosed;
 
@@ -317,7 +318,7 @@ public sealed partial class MainWindow : Window
 
     /// <summary>Ouvre les réglages (bouton du volet de gauche, test de fumée).</summary>
     internal Task ShowSettingsAsync() => _dialogs.ShowSettingsAsync(
-        _settings, Mailbox, _services.GetRequiredService<PgpKeysViewModel>(), _services.GetRequiredService<TrustedSendersViewModel>());
+        _settings, Mailbox, _services.GetRequiredService<PgpKeysViewModel>(), _services.GetRequiredService<TrustedSendersViewModel>(), _services.GetRequiredService<ContactsViewModel>());
 
     /// <summary>Démarre la réception en direct (après le premier chargement des comptes), et ouvre le mail d'une notification qui attendait.</summary>
     internal void StartWatching()

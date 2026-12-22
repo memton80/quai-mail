@@ -90,11 +90,11 @@ internal sealed class DialogService : IDialogService
             return passphrase;
         });
 
-    /// <summary>Réglages (thème, mises à jour, images distantes, cache, clés OpenPGP).</summary>
-    public Task ShowSettingsAsync(SettingsViewModel settings, MailboxViewModel mailbox, PgpKeysViewModel keys, TrustedSendersViewModel trusted) =>
+    /// <summary>Réglages (thème, mises à jour, images distantes, cache, carnet d'adresses, clés OpenPGP).</summary>
+    public Task ShowSettingsAsync(SettingsViewModel settings, MailboxViewModel mailbox, PgpKeysViewModel keys, TrustedSendersViewModel trusted, ContactsViewModel contacts) =>
         OnUiAsync(async () =>
         {
-            await ShowAsync(new SettingsDialog(settings, mailbox, keys, trusted));
+            await ShowAsync(new SettingsDialog(settings, mailbox, keys, trusted, contacts));
             return true;
         });
 

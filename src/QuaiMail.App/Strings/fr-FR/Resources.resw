@@ -1284,4 +1284,37 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="CreateFolder_Confirm" xml:space="preserve">
     <value>Créer</value>
   </data>
+  <data name="Contacts_Section" xml:space="preserve">
+    <value>Carnet d'adresses</value>
+  </data>
+  <data name="Contacts_Intro" xml:space="preserve">
+    <value>Proposées pendant que vous tapez un destinataire. Le carnet reste sur cet ordinateur.</value>
+  </data>
+  <data name="Contacts_Remember" xml:space="preserve">
+    <value>Retenir les adresses à qui j'écris</value>
+  </data>
+  <data name="Contacts_AddLabel" xml:space="preserve">
+    <value>Contact à ajouter</value>
+  </data>
+  <data name="Contacts_AddPlaceholder" xml:space="preserve">
+    <value>Nom &lt;adresse@exemple.fr&gt;</value>
+  </data>
+  <data name="Contacts_List" xml:space="preserve">
+    <value>Contacts</value>
+  </data>
+  <data name="Contacts_Remove" xml:space="preserve">
+    <value>Retirer {0} du carnet d'adresses</value>
+  </data>
+  <data name="Contacts_Invalid" xml:space="preserve">
+    <value>« {0} » n'est pas une adresse (exemple : Léa Dubois &lt;lea@exemple.fr&gt;).</value>
+  </data>
+  <data name="Contacts_AddSender" xml:space="preserve">
+    <value>Ajouter l'expéditeur au carnet d'adresses</value>
+  </data>
+  <data name="Contacts_Added" xml:space="preserve">
+    <value>{0} est dans votre carnet d'adresses.</value>
+  </data>
+  <data name="Contacts_Already" xml:space="preserve">
+    <value>{0} est déjà dans votre carnet d'adresses.</value>
+  </data>
 </root>

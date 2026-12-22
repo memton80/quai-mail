@@ -4,9 +4,20 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:accounts="using:QuaiMail.Core.Accounts"
+    xmlns:contacts="using:QuaiMail.Core.Contacts"
     xmlns:drafts="using:QuaiMail.Core.Drafts"
     xmlns:l="using:QuaiMail.App.Localization"
     xmlns:ui="using:QuaiMail.App">
+
+    <UserControl.Resources>
+        <!-- Destinataire proposé : nom, puis adresse. -->
+        <DataTemplate x:Key="RecipientTemplate" x:DataType="contacts:RecipientSuggestion">
+            <StackPanel Style="{StaticResource RecipientRowStyle}">
+                <TextBlock Style="{StaticResource FlyoutTitleStyle}" Text="{x:Bind Name}" />
+                <TextBlock Style="{StaticResource FlyoutDetailsStyle}" Text="{x:Bind Address}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
 
     <Grid Style="{StaticResource ComposerStyle}">
         <Grid.RowDefinitions>
@@ -103,27 +114,33 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox
+                <AutoSuggestBox
                     x:Name="ToBox"
                     Header="{l:Str Key=Composer_To}"
-                    InputScope="EmailSmtpAddress"
+                    ItemTemplate="{StaticResource RecipientTemplate}"
                     PlaceholderText="{l:Str Key=Composer_ToPlaceholder}"
-                    Text="{x:Bind Composer.To, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    Text="{x:Bind Composer.To, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    TextChanged="OnRecipientTextChanged"
+                    TextMemberPath="Result" />
                 <ToggleButton
                     Grid.Column="1"
                     Content="{l:Str Key=Composer_Copies}"
                     IsChecked="{x:Bind Composer.ShowCopies, Mode=TwoWay}"
                     Style="{StaticResource ComposerCopiesToggleStyle}" />
             </Grid>
-            <TextBox
+            <AutoSuggestBox
                 Header="{l:Str Key=Composer_Cc}"
-                InputScope="EmailSmtpAddress"
+                ItemTemplate="{StaticResource RecipientTemplate}"
                 Text="{x:Bind Composer.Cc, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                TextChanged="OnRecipientTextChanged"
+                TextMemberPath="Result"
                 Visibility="{x:Bind ui:UiHelpers.VisibleIf(Composer.ShowCopies), Mode=OneWay}" />
-            <TextBox
+            <AutoSuggestBox
                 Header="{l:Str Key=Composer_Bcc}"
-                InputScope="EmailSmtpAddress"
+                ItemTemplate="{StaticResource RecipientTemplate}"
                 Text="{x:Bind Composer.Bcc, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                TextChanged="OnRecipientTextChanged"
+                TextMemberPath="Result"
                 Visibility="{x:Bind ui:UiHelpers.VisibleIf(Composer.ShowCopies), Mode=OneWay}" />
             <TextBox Header="{l:Str Key=Composer_Subject}" Text="{x:Bind Composer.Subject, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         </StackPanel>

@@ -474,6 +474,43 @@ public sealed class MailCache
     }
 
     /// <summary>
+    /// Expéditeurs déjà reçus dont le nom ou l'adresse contient ces débuts de mots, les plus fréquents d'abord (complétion des
+    /// destinataires). Indésirables et corbeille exclus.
+    /// </summary>
+    public IReadOnlyList<(string Name, string Address)> FindSenders(string text, int limit)
+    {
+        var query = FtsQuery(new MailSearch { From = text });
+        if (query.Length == 0)
+        {
+            return [];
+        }
+
+        return Query(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT MAX(m.from_name), lower(m.from_address) AS address FROM search
+                JOIN messages m ON m.rowid = search.rowid
+                LEFT JOIN folders f ON f.account = m.account AND f.full_name = m.folder
+                WHERE search MATCH $query AND m.from_address <> '' AND COALESCE(f.role, 0) NOT IN ($junk, $trash)
+                GROUP BY address ORDER BY COUNT(*) DESC, MAX(m.date) DESC LIMIT $limit
+                """;
+            command.Parameters.AddWithValue("$query", query);
+            command.Parameters.AddWithValue("$junk", (int)FolderRole.Junk);
+            command.Parameters.AddWithValue("$trash", (int)FolderRole.Trash);
+            command.Parameters.AddWithValue("$limit", limit);
+            using var reader = command.ExecuteReader();
+            var senders = new List<(string, string)>();
+            while (reader.Read())
+            {
+                senders.Add((reader.GetString(0), reader.GetString(1)));
+            }
+
+            return (IReadOnlyList<(string, string)>)senders;
+        }) ?? [];
+    }
+
+    /// <summary>
     /// Requête FTS5 sûre : chaque mot entre guillemets (aucune syntaxe de l'utilisateur interprétée), en début de mot ; ceux
     /// de l'expéditeur dans sa colonne seulement.
     /// </summary>

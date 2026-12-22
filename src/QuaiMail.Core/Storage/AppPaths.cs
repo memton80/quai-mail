@@ -28,6 +28,9 @@ public sealed class AppPaths
     /// <summary>Expéditeurs sûrs (adresses et domaines), sur cet ordinateur seulement.</summary>
     public string TrustedSendersFile => Path.Combine(Root, "trusted-senders.json");
 
+    /// <summary>Carnet d'adresses, sur cet ordinateur seulement.</summary>
+    public string ContactsFile => Path.Combine(Root, "contacts.json");
+
     /// <summary>Cache local (dossiers, en-têtes) : peut être effacé à tout moment, il se reconstruit depuis les serveurs.</summary>
     public string CacheDirectory => Path.Combine(Root, "cache");
 

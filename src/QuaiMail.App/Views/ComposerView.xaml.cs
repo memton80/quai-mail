@@ -34,6 +34,24 @@ public sealed partial class ComposerView : UserControl
 
     public ComposerViewModel Composer { get; }
 
+    /// <summary>Frappe dans À, Cc ou Cci : destinataires proposés (carnet d'adresses, expéditeurs déjà reçus).</summary>
+    private void OnRecipientTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput)
+        {
+            return;
+        }
+
+        try
+        {
+            sender.ItemsSource = Composer.SuggestRecipients(sender.Text);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Destinataires non proposés ({Error})", ex.GetType().Name);
+        }
+    }
+
     private void OnRemoveAttachmentClick(object sender, RoutedEventArgs e)
     {
         try

@@ -42,6 +42,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowNotifications { get; set; }
 
+    /// <summary>Retenir dans le carnet d'adresses celles à qui l'on écrit.</summary>
+    [ObservableProperty]
+    public partial bool RememberRecipients { get; set; }
+
+    partial void OnRememberRecipientsChanged(bool value)
+    {
+        if (!_loading)
+        {
+            _settings.Update(s => s.RememberRecipients = value);
+        }
+    }
+
     /// <summary>Début du texte de chaque mail dans la liste.</summary>
     [ObservableProperty]
     public partial bool ShowPreviews { get; set; }
@@ -192,6 +204,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             ShowUnreadBadge = current.ShowUnreadBadge;
             LookUpPgpKeys = current.LookUpPgpKeys;
             ShowPreviews = current.ShowPreviews;
+            RememberRecipients = current.RememberRecipients;
             UndoSendIndex = Array.FindLastIndex(UndoDelays, d => d <= current.UndoSendSeconds);
             BackgroundAgent = current.BackgroundAgent;
             AgentAutoStart = _agent?.IsAutoStartEnabled == true;

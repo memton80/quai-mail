@@ -49,6 +49,9 @@ public sealed class AppSettings
     /// <summary>Volet de gauche réduit en rail d'icônes (bouton « menu » en haut du volet). Déplié par défaut.</summary>
     public bool NavPaneCompact { get; set; }
 
+    /// <summary>Retenir dans le carnet d'adresses celles à qui l'on écrit. Vrai par défaut.</summary>
+    public bool RememberRecipients { get; set; } = true;
+
     /// <summary>Début du texte de chaque mail dans la liste. Vrai par défaut.</summary>
     public bool ShowPreviews { get; set; } = true;
 

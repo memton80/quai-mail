@@ -652,6 +652,22 @@ public sealed partial class ReaderViewModel : ObservableObject
         SaveStatus = null;
     }
 
+    /// <summary>« Ajouter au carnet d'adresses » : l'expéditeur du mail affiché (posé par la fenêtre).</summary>
+    public Contacts.ContactBook? Contacts { get; set; }
+
+    [RelayCommand]
+    public void AddSenderToContacts()
+    {
+        if (Content is { } content && Contacts?.Add(content.FromName, content.FromAddress) == true)
+        {
+            SaveStatus = _strings.Format("Contacts_Added", content.From);
+        }
+        else if (Content is { } known)
+        {
+            SaveStatus = _strings.Format("Contacts_Already", known.From);
+        }
+    }
+
     /// <summary>Plus aucun mail ouvert (autre dossier, compte retiré).</summary>
     public void Clear()
     {

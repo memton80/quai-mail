@@ -39,6 +39,8 @@ public sealed partial class ComposerViewModel : ObservableObject
     private readonly PgpKeyStore? _pgp;
     private readonly OutboxStore? _outbox;
     private readonly Storage.ISettingsService? _settings;
+    private readonly Contacts.ContactBook? _contacts;
+    private readonly Contacts.RecipientSuggestions? _suggestions;
     private bool _loading;
     private bool _dirty;
     private bool _needsServerSync;
@@ -57,11 +59,15 @@ public sealed partial class ComposerViewModel : ObservableObject
         ILogger<ComposerViewModel>? logger = null,
         PgpKeyStore? pgp = null,
         OutboxStore? outbox = null,
-        Storage.ISettingsService? settings = null)
+        Storage.ISettingsService? settings = null,
+        Contacts.ContactBook? contacts = null,
+        Cache.MailCache? cache = null)
     {
         _pgp = pgp;
         _outbox = outbox;
         _settings = settings;
+        _contacts = contacts;
+        _suggestions = contacts is null ? null : new Contacts.RecipientSuggestions(contacts, cache);
         _accounts = accounts;
         _drafts = drafts;
         _mail = mail;
@@ -176,6 +182,9 @@ public sealed partial class ComposerViewModel : ObservableObject
         var from = draft?.Quoted?.Header.Split('\n')[0] ?? string.Empty;
         QuotedTitle = HasQuoted ? _strings.Format("Composer_Quoted", from) : string.Empty;
     }
+
+    /// <summary>Destinataires proposés pour ce champ (À, Cc ou Cci) pendant la frappe.</summary>
+    public IReadOnlyList<Contacts.RecipientSuggestion> SuggestRecipients(string? field) => _suggestions?.For(field) ?? [];
 
     /// <summary>Champs Cc et Cci affichés.</summary>
     [ObservableProperty]
@@ -539,6 +548,11 @@ public sealed partial class ComposerViewModel : ObservableObject
         if (!await ConfirmOmissionsAsync(draft) || (Sign && !await SignAsync(message)))
         {
             return;
+        }
+
+        if (_settings?.Current.RememberRecipients != false)
+        {
+            _contacts?.Remember(message.To.Mailboxes.Concat(message.Cc.Mailboxes).Concat(message.Bcc.Mailboxes));
         }
 
         if (_outbox is not null && _settings?.Current.UndoSendSeconds is > 0 and var delay)

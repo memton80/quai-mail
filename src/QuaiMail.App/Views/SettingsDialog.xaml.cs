@@ -13,8 +13,9 @@ public sealed partial class SettingsDialog : ContentDialog
 {
     private readonly MailboxViewModel _mailbox;
 
-    public SettingsDialog(SettingsViewModel settings, MailboxViewModel mailbox, PgpKeysViewModel keys, TrustedSendersViewModel trusted)
+    public SettingsDialog(SettingsViewModel settings, MailboxViewModel mailbox, PgpKeysViewModel keys, TrustedSendersViewModel trusted, ContactsViewModel contacts)
     {
+        Contacts = contacts;
         Settings = settings;
         Keys = keys;
         Trusted = trusted;
@@ -28,6 +29,7 @@ public sealed partial class SettingsDialog : ContentDialog
             KeysRepeater.ItemsSource = null;
             GnuPgRepeater.ItemsSource = null;
             TrustedRepeater.ItemsSource = null;
+            ContactsRepeater.ItemsSource = null;
             Bindings.StopTracking();
         };
 
@@ -55,6 +57,27 @@ public sealed partial class SettingsDialog : ContentDialog
 
     /// <summary>Expéditeurs sûrs (lus sans le mode méfiant).</summary>
     public TrustedSendersViewModel Trusted { get; }
+
+    /// <summary>Carnet d'adresses.</summary>
+    public ContactsViewModel Contacts { get; }
+
+    private void OnRemoveContactClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is ContactItem item)
+        {
+            Contacts.Remove(item);
+        }
+    }
+
+    /// <summary>Entrée dans le champ d'un contact : l'ajoute, au lieu de fermer les Réglages.</summary>
+    private void OnContactEntryKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            e.Handled = true;
+            Contacts.AddCommand.Execute(null);
+        }
+    }
 
     /// <summary>Entrée dans le champ « expéditeur sûr » : l'ajoute, au lieu de fermer les Réglages.</summary>
     private void OnTrustedEntryKeyDown(object sender, KeyRoutedEventArgs e)

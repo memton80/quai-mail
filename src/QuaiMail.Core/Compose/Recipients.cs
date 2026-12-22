@@ -30,6 +30,34 @@ public static class Recipients
         return valid;
     }
 
+    /// <summary>Ce qui est déjà saisi (sans la dernière virgule), et le destinataire en cours de frappe.</summary>
+    public static (string Before, string Typed) SplitLast(string text)
+    {
+        var at = -1;
+        var quoted = false;
+        var angle = false;
+        for (var i = 0; i < text.Length; i++)
+        {
+            switch (text[i])
+            {
+                case '"':
+                    quoted = !quoted;
+                    break;
+                case '<' when !quoted:
+                    angle = true;
+                    break;
+                case '>' when !quoted:
+                    angle = false;
+                    break;
+                case ',' or ';' when !quoted && !angle:
+                    at = i;
+                    break;
+            }
+        }
+
+        return (at < 0 ? string.Empty : text[..at].TrimEnd(' ', ',', ';'), text[(at + 1)..].Trim());
+    }
+
     /// <summary>Écrit une liste d'adresses lisible et relisible (« Nom &lt;adresse&gt;, … »).</summary>
     public static string Format(IEnumerable<MailboxAddress> addresses) =>
         string.Join(", ", addresses.Select(a => string.IsNullOrWhiteSpace(a.Name) ? a.Address : $"{Name(a.Name.Trim())} <{a.Address}>"));
