@@ -487,6 +487,11 @@ internal static class SmokeTest
         Check(mail.FlagChanges.Contains((SmokeMailService.TrappedUid, null, true)) && mail.FlagChanges.Contains((SmokeMailService.TrappedUid, false, null)), "drapeaux envoyés au serveur");
         report.Add("Lu / non lu et étoile : OK");
 
+        // Le mail entier dans un fichier .eml.
+        var eml = await WithTimeout(reader.ExportAsync(), "mail enregistré en .eml");
+        Check(eml is not null && File.ReadAllText(eml).Contains("Authentication-Results: mx.example.org", StringComparison.Ordinal), $"mail non enregistré : {eml}");
+        report.Add("Mail enregistré en .eml, tel que reçu");
+
         // Expéditeur sûr : « Faire confiance » depuis un mail ordinaire, puis retiré dans les Réglages.
         var trusted = services.GetRequiredService<TrustedSenders>();
         var ordinary = messages.Messages.First(m => m.Uid != SmokeMailService.TrappedUid);

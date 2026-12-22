@@ -493,11 +493,42 @@ public sealed partial class ReaderViewModel : ObservableObject
             return null;
         }
 
+        return await SaveAsync(attachment.FileName, attachment.Size, (stream, ct) => content.WriteAttachmentAsync(attachment.Index, stream, ct));
+    }
+
+    /// <summary>
+    /// « Enregistrer le mail… » : le mail entier, tel que reçu (pièces jointes comprises), dans un fichier .eml que les autres
+    /// logiciels de mail savent lire.
+    /// </summary>
+    [RelayCommand]
+    public async Task<string?> ExportAsync()
+    {
+        if (Content is not { } content)
+        {
+            return null;
+        }
+
+        var subject = string.IsNullOrWhiteSpace(content.Subject) ? _strings.Get("Reader_ExportName") : content.Subject.Trim();
+        var name = AttachmentRules.SafeFileName(Agent.NewMailSummary.Clip(subject.Replace('/', '-').Replace('\\', '-'), 80).TrimEnd('…', '.', ' ') + ".eml");
+        SaveStatus = null;
+        var path = await SaveAsync(name, null, content.WriteMessageAsync);
+        if (path is not null && ReferenceEquals(Content, content))
+        {
+            SaveStatus = _strings.Format("Reader_Exported", path);
+        }
+
+        return path;
+    }
+
+    /// <summary>Demande où enregistrer un fichier, puis l'écrit. Un échec est toujours dit ; un fichier bloqué par Windows est retiré.</summary>
+    /// <returns>Le chemin du fichier, <c>null</c> s'il n'a pas été enregistré.</returns>
+    private async Task<string?> SaveAsync(string fileName, long? size, Func<Stream, CancellationToken, Task> write)
+    {
         // Le sélecteur de Windows peut échouer (COMException) : jamais en silence, l'utilisateur doit le savoir.
         string? path;
         try
         {
-            path = await _files.PickSaveLocationAsync(attachment.FileName);
+            path = await _files.PickSaveLocationAsync(fileName);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -508,11 +539,11 @@ public sealed partial class ReaderViewModel : ObservableObject
 
         if (path is null)
         {
-            _logger.LogInformation("Enregistrement de pièce jointe annulé (aucun emplacement choisi)");
+            _logger.LogInformation("Enregistrement annulé (aucun emplacement choisi)");
             return null;
         }
 
-        switch (await WriteAttachmentAsync(content, attachment, path))
+        switch (await WriteFileAsync(path, size, write))
         {
             case SaveResult.Saved:
                 return path;
@@ -573,7 +604,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         var refused = new List<string>();
         foreach (var attachment in all)
         {
-            if (await WriteAttachmentAsync(content, attachment, AttachmentRules.FreePath(directory, attachment.FileName)) == SaveResult.Saved)
+            if (await WriteFileAsync(AttachmentRules.FreePath(directory, attachment.FileName), attachment.Size, (stream, ct) => content.WriteAttachmentAsync(attachment.Index, stream, ct)) == SaveResult.Saved)
             {
                 saved++;
             }
@@ -604,18 +635,18 @@ public sealed partial class ReaderViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Écrit une pièce jointe d'un bloc puis la fait marquer « venue d'Internet » par Windows ; bloquée par l'antivirus, elle
-    /// est retirée.
+    /// Écrit une pièce jointe (ou le mail entier) d'un bloc puis la fait marquer « venue d'Internet » par Windows ; bloquée par
+    /// l'antivirus, elle est retirée.
     /// </summary>
-    private async Task<SaveResult> WriteAttachmentAsync(MessageContent content, AttachmentInfo attachment, string path)
+    private async Task<SaveResult> WriteFileAsync(string path, long? size, Func<Stream, CancellationToken, Task> write)
     {
         try
         {
-            await AtomicFile.WriteAsync(path, (stream, ct) => content.WriteAttachmentAsync(attachment.Index, stream, ct));
+            await AtomicFile.WriteAsync(path, write);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning("Pièce jointe non enregistrée ({Error}, 0x{Code:X8})", ex.GetType().Name, ex.HResult);
+            _logger.LogWarning("Fichier non enregistré ({Error}, 0x{Code:X8})", ex.GetType().Name, ex.HResult);
             return SaveResult.Failed;
         }
 
@@ -640,7 +671,7 @@ public sealed partial class ReaderViewModel : ObservableObject
             _logger.LogWarning("Pièce jointe enregistrée sans marque du web (volume sans flux NTFS ?)");
         }
 
-        _logger.LogInformation("Pièce jointe enregistrée ({Size} octets)", attachment.Size);
+        _logger.LogInformation("Fichier enregistré ({Size} octets)", size?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?");
         return SaveResult.Saved;
     }
 

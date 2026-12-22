@@ -101,6 +101,11 @@
                     </AppBarButton.Icon>
                 </AppBarButton>
                 <CommandBar.SecondaryCommands>
+                    <AppBarButton Command="{x:Bind Reader.ExportCommand}" Label="{l:Str Key=Reader_Export}">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE792;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
                     <AppBarButton Command="{x:Bind Reader.AddSenderToContactsCommand}" Label="{l:Str Key=Contacts_AddSender}">
                         <AppBarButton.Icon>
                             <FontIcon Glyph="&#xE8FA;" />

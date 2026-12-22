@@ -635,6 +635,15 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Reader_Actions" xml:space="preserve">
     <value>Actions sur le mail</value>
   </data>
+  <data name="Reader_Export" xml:space="preserve">
+    <value>Enregistrer le mail (.eml)…</value>
+  </data>
+  <data name="Reader_ExportName" xml:space="preserve">
+    <value>Mail sans objet</value>
+  </data>
+  <data name="Reader_Exported" xml:space="preserve">
+    <value>Mail enregistré : {0}</value>
+  </data>
   <data name="Composer_Send" xml:space="preserve">
     <value>Envoyer</value>
   </data>
@@ -1420,6 +1429,6 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
     <value>Les plus gros d'abord</value>
   </data>
   <data name="Sort_Partial" xml:space="preserve">
-    <value>Tri des {0} mails les plus récents de ce dossier. « Afficher plus de mails » ajoute les suivants.</value>
+    <value>Tri des {0} mails les plus récents de ce dossier. « Afficher les mails plus anciens » ajoute les suivants.</value>
   </data>
 </root>
