@@ -517,48 +517,12 @@ public sealed partial class ComposerViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSend))]
     public async Task SendAsync()
     {
-        if (Draft is not { } draft)
+        if (await PrepareAsync() is not { } ready)
         {
             return;
         }
 
-        ErrorMessage = null;
-        MarkDirty();
-        SaveLocal();
-        if (_sync is { } pending)
-        {
-            await pending;
-        }
-
-        if (_accounts.Find(draft.AccountId) is not { } account)
-        {
-            ErrorMessage = _strings.Get("Composer_NoAccount");
-            return;
-        }
-
-        MimeKit.MimeMessage message;
-        try
-        {
-            message = MessageComposer.Build(account, draft, _drafts, forSending: true);
-        }
-        catch (InvalidRecipientsException ex)
-        {
-            ErrorMessage = ex.Invalid.Count == 0
-                ? _strings.Get("Composer_NoRecipient")
-                : _strings.Format("Composer_InvalidRecipients", string.Join(", ", ex.Invalid));
-            return;
-        }
-
-        if (!await ConfirmOmissionsAsync(draft) || (Sign && !await SignAsync(message)))
-        {
-            return;
-        }
-
-        if (_settings?.Current.RememberRecipients != false)
-        {
-            _contacts?.Remember(message.To.Mailboxes.Concat(message.Cc.Mailboxes).Concat(message.Bcc.Mailboxes));
-        }
-
+        var (draft, account, message) = ready;
         if (_outbox is not null && _settings?.Current.UndoSendSeconds is > 0 and var delay)
         {
             // Le message attend quelques secondes dans la boîte d'envoi : « Annuler » le rend.
@@ -574,7 +538,7 @@ public sealed partial class ComposerViewModel : ObservableObject
         }
         catch (MailConnectionException ex) when (_outbox is not null && ex.IsUnreachable)
         {
-            await QueueAsync(draft, message, OutboxReason.Offline, _time.GetUtcNow() + TimeSpan.FromSeconds(30), "Composer_Queued");
+            await QueueAsync(draft, message, OutboxReason.Offline, _time.GetUtcNow() + TimeSpan.FromSeconds(30), _strings.Get("Composer_Queued"));
             return;
         }
         catch (MailConnectionException ex)
@@ -592,6 +556,81 @@ public sealed partial class ComposerViewModel : ObservableObject
         ShowSentNotice(outcome);
         _shell.CurrentDraft = null;
         Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// « Envoyer plus tard » : le même geste et les mêmes vérifications qu'Envoyer, mais le message attend ce moment dans la
+    /// boîte d'envoi. Quai Mail doit être ouvert ; sinon il part à sa prochaine ouverture (c'est dit).
+    /// </summary>
+    /// <returns><c>false</c> si le message reste ouvert.</returns>
+    public async Task<bool> SendLaterAsync(DateTimeOffset at)
+    {
+        if (_outbox is null || !CanSend())
+        {
+            return false;
+        }
+
+        if (at <= _time.GetUtcNow())
+        {
+            ErrorMessage = _strings.Get("Composer_ScheduledPast");
+            return false;
+        }
+
+        if (await PrepareAsync() is not var (draft, _, message))
+        {
+            return false;
+        }
+
+        await QueueAsync(draft, message, OutboxReason.Scheduled, at, _strings.Format("Composer_Scheduled", at.ToLocalTime().ToString("f", CultureInfo.CurrentCulture)));
+        return !IsOpen;
+    }
+
+    /// <summary>Message prêt à partir : destinataires vérifiés, oublis signalés, signé s'il doit l'être ; <c>null</c> s'il reste ouvert.</summary>
+    private async Task<(Draft Draft, Account Account, MimeKit.MimeMessage Message)?> PrepareAsync()
+    {
+        if (Draft is not { } draft)
+        {
+            return null;
+        }
+
+        ErrorMessage = null;
+        MarkDirty();
+        SaveLocal();
+        if (_sync is { } pending)
+        {
+            await pending;
+        }
+
+        if (_accounts.Find(draft.AccountId) is not { } account)
+        {
+            ErrorMessage = _strings.Get("Composer_NoAccount");
+            return null;
+        }
+
+        MimeKit.MimeMessage message;
+        try
+        {
+            message = MessageComposer.Build(account, draft, _drafts, forSending: true);
+        }
+        catch (InvalidRecipientsException ex)
+        {
+            ErrorMessage = ex.Invalid.Count == 0
+                ? _strings.Get("Composer_NoRecipient")
+                : _strings.Format("Composer_InvalidRecipients", string.Join(", ", ex.Invalid));
+            return null;
+        }
+
+        if (!await ConfirmOmissionsAsync(draft) || (Sign && !await SignAsync(message)))
+        {
+            return null;
+        }
+
+        if (_settings?.Current.RememberRecipients != false)
+        {
+            _contacts?.Remember(message.To.Mailboxes.Concat(message.Cc.Mailboxes).Concat(message.Bcc.Mailboxes));
+        }
+
+        return (draft, account, message);
     }
 
     /// <summary>Pas d'objet, ou une pièce jointe annoncée mais absente : une seule question, « Annuler » n'envoie rien.</summary>
@@ -643,7 +682,7 @@ public sealed partial class ComposerViewModel : ObservableObject
         }
 
         _logger.LogInformation("Message {Id} gardé dans la boîte d'envoi", draft.Id);
-        SentMessage = notice is null ? null : _strings.Get(notice);
+        SentMessage = notice;
         _shell.CurrentDraft = null;
         QueueChanged?.Invoke(this, EventArgs.Empty);
         Closed?.Invoke(this, EventArgs.Empty);

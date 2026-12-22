@@ -10,6 +10,9 @@ public enum OutboxReason
 
     /// <summary>Quelques secondes pour changer d'avis (« Annuler ») : il part ensuite tout seul.</summary>
     Undo,
+
+    /// <summary>« Envoyer plus tard » : il part au moment choisi, ou à la prochaine ouverture de Quai Mail.</summary>
+    Scheduled,
 }
 
 /// <summary>Où en est un message de la boîte d'envoi.</summary>

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using QuaiMail.App.Localization;
+using QuaiMail.Core.Compose;
 using QuaiMail.Core.Drafts;
 using QuaiMail.Core.ViewModels;
 using Windows.ApplicationModel.DataTransfer;
@@ -40,6 +41,53 @@ public sealed partial class ComposerView : UserControl
     }
 
     public ComposerViewModel Composer { get; }
+
+    private void OnLaterMenuOpening(object? sender, object e)
+    {
+        // Le dernier élément (« Choisir… ») reste ; les moments proposés dépendent de l'heure.
+        while (LaterMenu.Items.Count > 1)
+        {
+            LaterMenu.Items.RemoveAt(0);
+        }
+
+        var at = 0;
+        foreach (var (key, when) in SendTimes.Suggest(DateTimeOffset.Now, TimeZoneInfo.Local))
+        {
+            var item = new MenuFlyoutItem { Text = Loc.Format(key, when.ToString("t", System.Globalization.CultureInfo.CurrentCulture)) };
+            item.Click += async (_, _) => await SendLaterAsync(when);
+            LaterMenu.Items.Insert(at++, item);
+        }
+
+        LaterMenu.Items.Insert(at, new MenuFlyoutSeparator());
+    }
+
+    private async void OnChooseSendTimeClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (await App.Current.Services.GetRequiredService<Services.DialogService>().AskSendTimeAsync(DateTimeOffset.Now.Date.AddDays(1).AddHours(8)) is { } when)
+            {
+                await SendLaterAsync(when);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Moment d'envoi non choisi");
+        }
+    }
+
+    /// <summary>« Envoyer plus tard », au moment choisi (menu, test de fumée).</summary>
+    internal async Task SendLaterAsync(DateTimeOffset when)
+    {
+        try
+        {
+            await Composer.SendLaterAsync(when);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Message non programmé");
+        }
+    }
 
     private void OnFilesDragOver(object sender, DragEventArgs e)
     {

@@ -1007,6 +1007,45 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Composer_AttachFolder" xml:space="preserve">
     <value>« {0} » est un dossier : compressez-le (clic droit, Compresser) pour le joindre.</value>
   </data>
+  <data name="Composer_Later" xml:space="preserve">
+    <value>Envoyer plus tard</value>
+  </data>
+  <data name="Composer_LaterHour" xml:space="preserve">
+    <value>Dans une heure ({0})</value>
+  </data>
+  <data name="Composer_LaterTonight" xml:space="preserve">
+    <value>Ce soir ({0})</value>
+  </data>
+  <data name="Composer_LaterTomorrow" xml:space="preserve">
+    <value>Demain matin ({0})</value>
+  </data>
+  <data name="Composer_LaterMonday" xml:space="preserve">
+    <value>Lundi matin ({0})</value>
+  </data>
+  <data name="Composer_LaterChoose" xml:space="preserve">
+    <value>Choisir le jour et l'heure…</value>
+  </data>
+  <data name="Composer_LaterTitle" xml:space="preserve">
+    <value>Envoyer plus tard</value>
+  </data>
+  <data name="Composer_LaterDay" xml:space="preserve">
+    <value>Jour</value>
+  </data>
+  <data name="Composer_LaterTime" xml:space="preserve">
+    <value>Heure</value>
+  </data>
+  <data name="Composer_LaterHint" xml:space="preserve">
+    <value>Quai Mail doit être ouvert à ce moment-là. Sinon, le message partira à sa prochaine ouverture.</value>
+  </data>
+  <data name="Composer_LaterConfirm" xml:space="preserve">
+    <value>Programmer</value>
+  </data>
+  <data name="Composer_Scheduled" xml:space="preserve">
+    <value>Message programmé : {0}. Quai Mail doit être ouvert à ce moment-là, sinon il partira à sa prochaine ouverture. D'ici là, il est dans la boîte d'envoi.</value>
+  </data>
+  <data name="Composer_ScheduledPast" xml:space="preserve">
+    <value>Ce moment est déjà passé : choisissez-en un autre.</value>
+  </data>
   <data name="Passphrase_Title" xml:space="preserve">
     <value>Phrase de passe OpenPGP</value>
   </data>
@@ -1367,6 +1406,15 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="Outbox_NotSent" xml:space="preserve">
     <value>« {0} » n'est pas parti (il attend dans la boîte d'envoi). {1}</value>
+  </data>
+  <data name="Outbox_Scheduled" xml:space="preserve">
+    <value>programmé pour le {0}</value>
+  </data>
+  <data name="Outbox_CloseScheduledTitle" xml:space="preserve">
+    <value>Un message est programmé</value>
+  </data>
+  <data name="Outbox_CloseScheduled" xml:space="preserve">
+    <value>Un message doit partir le {0}. Il ne partira à l'heure que si Quai Mail est ouvert à ce moment-là ; sinon, à sa prochaine ouverture.</value>
   </data>
   <data name="CreateFolder_Title" xml:space="preserve">
     <value>Créer le dossier « {0} » ?</value>

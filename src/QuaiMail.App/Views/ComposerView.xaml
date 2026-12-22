@@ -38,17 +38,34 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button
-                x:Name="SendButton"
-                AutomationProperties.Name="{l:Str Key=Composer_Send}"
-                Command="{x:Bind Composer.SendCommand}"
-                Style="{StaticResource ComposerSendButtonStyle}"
-                ToolTipService.ToolTip="{l:Str Key=Composer_SendTooltip}">
-                <StackPanel Style="{StaticResource ButtonContentStyle}">
-                    <FontIcon Glyph="&#xE724;" Style="{StaticResource ButtonIconStyle}" />
-                    <TextBlock Text="{l:Str Key=Composer_Send}" />
-                </StackPanel>
-            </Button>
+            <StackPanel Style="{StaticResource ComposerSendPanelStyle}">
+                <Button
+                    x:Name="SendButton"
+                    AutomationProperties.Name="{l:Str Key=Composer_Send}"
+                    Command="{x:Bind Composer.SendCommand}"
+                    Style="{StaticResource ComposerSendButtonStyle}"
+                    ToolTipService.ToolTip="{l:Str Key=Composer_SendTooltip}">
+                    <StackPanel Style="{StaticResource ButtonContentStyle}">
+                        <FontIcon Glyph="&#xE724;" Style="{StaticResource ButtonIconStyle}" />
+                        <TextBlock Text="{l:Str Key=Composer_Send}" />
+                    </StackPanel>
+                </Button>
+                <!-- Envoyer plus tard : moments proposés, complétés à l'ouverture du menu. -->
+                <DropDownButton
+                    AutomationProperties.Name="{l:Str Key=Composer_Later}"
+                    Style="{StaticResource ComposerLaterButtonStyle}"
+                    ToolTipService.ToolTip="{l:Str Key=Composer_Later}">
+                    <FontIcon Glyph="&#xE823;" Style="{StaticResource ButtonIconStyle}" />
+                    <DropDownButton.Flyout>
+                        <MenuFlyout
+                            x:Name="LaterMenu"
+                            Opening="OnLaterMenuOpening"
+                            Placement="BottomEdgeAlignedLeft">
+                            <MenuFlyoutItem Click="OnChooseSendTimeClick" Text="{l:Str Key=Composer_LaterChoose}" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+            </StackPanel>
             <Button
                 Grid.Column="1"
                 AutomationProperties.Name="{l:Str Key=Composer_Attach}"

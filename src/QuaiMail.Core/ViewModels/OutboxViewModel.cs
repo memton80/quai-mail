@@ -186,10 +186,24 @@ public sealed partial class OutboxViewModel : ObservableObject
         return _composer.ResumeAsync(row.Id);
     }
 
-    /// <summary>Quitter alors que des messages attendent : l'utilisateur doit savoir qu'ils ne sont pas partis.</summary>
+    /// <summary>
+    /// Quitter alors que des messages attendent : l'utilisateur doit savoir qu'ils ne sont pas partis. Un message programmé
+    /// n'est rappelé que s'il devait partir dans la journée.
+    /// </summary>
     /// <returns><c>false</c> s'il préfère rester.</returns>
-    public async Task<bool> ConfirmCloseAsync() =>
-        !HasItems || await _dialogs.ConfirmAsync(_strings.Get("Outbox_CloseTitle"), _strings.Format("Outbox_CloseMessage", Items.Count), _strings.Get("Outbox_Close"));
+    public async Task<bool> ConfirmCloseAsync()
+    {
+        static bool IsScheduled(OutboxMessage item) => item is { Reason: OutboxReason.Scheduled, State: OutboxState.Waiting };
+        var waiting = _store.List().Where(i => i.Reason != OutboxReason.Undo || i.State == OutboxState.Failed).ToList();
+        if (waiting.Count(i => !IsScheduled(i)) is var stuck and > 0)
+        {
+            return await _dialogs.ConfirmAsync(_strings.Get("Outbox_CloseTitle"), _strings.Format("Outbox_CloseMessage", stuck), _strings.Get("Outbox_Close"));
+        }
+
+        var next = waiting.Where(IsScheduled).Select(i => (DateTimeOffset?)i.SendAt).Min();
+        return next is not { } at || at - _time.GetUtcNow() > TimeSpan.FromHours(24)
+            || await _dialogs.ConfirmAsync(_strings.Get("Outbox_CloseScheduledTitle"), _strings.Format("Outbox_CloseScheduled", at.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)), _strings.Get("Outbox_Close"));
+    }
 
     /// <summary>
     /// Au démarrage : une remise interrompue (arrêt brutal) est peut-être arrivée au serveur, elle n'est pas refaite toute
@@ -327,6 +341,7 @@ public sealed partial class OutboxViewModel : ObservableObject
         { MayHaveBeenSent: true } => _strings.Get("Outbox_Uncertain"),
         { State: OutboxState.Failed, Error: { } error } => _strings.Format("Outbox_Failed", _strings.Get("MailError_" + error)),
         { State: OutboxState.Failed } => _strings.Get(_accounts.Find(item.AccountId) is null ? "Outbox_NoAccount" : "Outbox_Unreadable"),
+        { Reason: OutboxReason.Scheduled } => _strings.Format("Outbox_Scheduled", item.SendAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)),
         _ => _strings.Format("Outbox_Offline", item.SendAt.ToLocalTime().ToString("t", CultureInfo.CurrentCulture)),
     };
 

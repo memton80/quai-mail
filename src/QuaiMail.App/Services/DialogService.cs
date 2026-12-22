@@ -111,6 +111,34 @@ internal sealed class DialogService : IDialogService
             return true;
         });
 
+    /// <summary>« Envoyer plus tard » : un jour et une heure, <c>null</c> si l'utilisateur annule.</summary>
+    public Task<DateTimeOffset?> AskSendTimeAsync(DateTimeOffset initial) =>
+        OnUiAsync<DateTimeOffset?>(async () =>
+        {
+            var date = new CalendarDatePicker
+            {
+                Header = Loc.Get("Composer_LaterDay"),
+                Date = initial,
+                MinDate = DateTimeOffset.Now.Date,
+                Style = (Style)Application.Current.Resources["SearchDateStyle"],
+            };
+            var time = new TimePicker { Header = Loc.Get("Composer_LaterTime"), Time = initial.TimeOfDay, MinuteIncrement = 5 };
+            var form = new StackPanel { Style = (Style)Application.Current.Resources["DialogFormStyle"] };
+            form.Children.Add(date);
+            form.Children.Add(time);
+            form.Children.Add(new TextBlock { Text = Loc.Get("Composer_LaterHint"), Style = (Style)Application.Current.Resources["DialogHintStyle"] });
+            var dialog = new ContentDialog
+            {
+                Title = Loc.Get("Composer_LaterTitle"),
+                Content = form,
+                PrimaryButtonText = Loc.Get("Composer_LaterConfirm"),
+                CloseButtonText = Loc.Get("Common_Cancel"),
+                DefaultButton = ContentDialogButton.Primary,
+            };
+            date.DateChanged += (_, _) => dialog.IsPrimaryButtonEnabled = date.Date is not null;
+            return await ShowAsync(dialog) == ContentDialogResult.Primary && date.Date is { } day ? new DateTimeOffset(day.Date + time.Time) : null;
+        });
+
     public Task<string?> AskTextAsync(string title, string label, string initial, string confirmText) =>
         OnUiAsync(async () =>
         {

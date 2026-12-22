@@ -738,6 +738,19 @@ internal static class SmokeTest
         composer.ShowSent = false;
         report.Add("Annulation d'envoi : « Annuler » rend le message, sinon il part après le délai");
 
+        // Envoi programmé : le message attend dans la boîte d'envoi, repris puis jeté (rien ne part).
+        var already = mail.Sent.Count;
+        await composer.NewAsync(account.Id);
+        (composer.To, composer.Subject, composer.Body) = ("destinataire@example.org", "Pour demain", "Bonjour");
+        Check(await WithTimeout(composer.SendLaterAsync(DateTimeOffset.Now.AddDays(2)), "envoi programmé"), $"message non programmé : {composer.ErrorMessage}");
+        Check(window.Outbox is { HasItems: true, Items.Count: 1 } && !composer.IsOpen && mail.Sent.Count == already, "message programmé absent de la boîte d'envoi, ou déjà parti");
+        await Task.Delay(500);
+        await CaptureAsync(hwnd, directory, "15-envoi-programme.png", report);
+        Check(await WithTimeout(window.Outbox.EditAsync(window.Outbox.Items[0]), "message programmé repris") && composer.Subject == "Pour demain" && !window.Outbox.HasItems, "message programmé non repris");
+        await DiscardAsync(composer, dialogs);
+        composer.SentMessage = null;
+        report.Add("Envoi programmé : attend dans la boîte d'envoi, repris sans partir");
+
         // Brouillon gardé : il apparaît dans « Brouillons gardés », et se reprend de là.
         Check(await WithTimeout(composer.NewAsync(account.Id), "message à garder"), "nouveau message non ouvert");
         composer.Subject = "À finir plus tard";
