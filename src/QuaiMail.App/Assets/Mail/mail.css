@@ -38,7 +38,7 @@ body {
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -142,5 +142,4 @@ pre {
 
 table {
   max-width: 100%;
-  border-collapse: collapse;
 }

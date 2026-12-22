@@ -393,8 +393,9 @@ public sealed partial class ReaderView : UserControl
         core.Profile.PreferredTrackingPreventionLevel = CoreWebView2TrackingPreventionLevel.Strict;
         ApplyTheme();
 
-        // Feuille de style du gabarit (Assets/Mail), servie par un nom d'hôte virtuel.
-        core.SetVirtualHostNameToFolderMapping(ReaderHost, Path.Combine(AppContext.BaseDirectory, "Assets", "Mail"), CoreWebView2HostResourceAccessKind.Deny);
+        // Feuille de style du gabarit (Assets/Mail), servie par un nom d'hôte virtuel. La page vient d'une autre origine :
+        // « Deny » refuserait aussi la feuille de style ; « DenyCors » ne laisse passer que ce genre de ressource.
+        core.SetVirtualHostNameToFolderMapping(ReaderHost, Path.Combine(AppContext.BaseDirectory, "Assets", "Mail"), CoreWebView2HostResourceAccessKind.DenyCors);
 
         // Toutes les requêtes passent par ici : la page et les images jointes sont servies depuis la mémoire, le reste
         // est refusé (seconde barrière après la politique CSP du gabarit).

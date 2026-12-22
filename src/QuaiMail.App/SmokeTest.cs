@@ -519,6 +519,12 @@ internal static class SmokeTest
         await Task.Delay(500);
         await CaptureAsync(hwnd, directory, "12-recherche-dans-le-mail.png", report);
         var matches = view.FindMatches;
+
+        // L'en-tête réservé au papier (expéditeur, date…) est caché par mail.css : introuvable à l'écran, sinon la feuille
+        // de style n'est pas appliquée.
+        await view.FindAsync("contact1@example.org");
+        await Task.Delay(800);
+        Check(view.FindMatches == 0, "feuille de style des mails (mail.css) non appliquée : l'en-tête d'impression se voit à l'écran");
         await view.FindAsync("introuvable");
         await WaitForAsync(() => view.FindMatches == 0, "mot absent du mail");
         view.CloseFind();
