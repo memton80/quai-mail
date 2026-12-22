@@ -38,6 +38,7 @@ public sealed partial class ComposerViewModel : ObservableObject
     private readonly ILogger _logger;
     private readonly PgpKeyStore? _pgp;
     private readonly OutboxStore? _outbox;
+    private readonly Storage.ISettingsService? _settings;
     private bool _loading;
     private bool _dirty;
     private bool _needsServerSync;
@@ -55,10 +56,12 @@ public sealed partial class ComposerViewModel : ObservableObject
         TimeProvider? time = null,
         ILogger<ComposerViewModel>? logger = null,
         PgpKeyStore? pgp = null,
-        OutboxStore? outbox = null)
+        OutboxStore? outbox = null,
+        Storage.ISettingsService? settings = null)
     {
         _pgp = pgp;
         _outbox = outbox;
+        _settings = settings;
         _accounts = accounts;
         _drafts = drafts;
         _mail = mail;
@@ -538,6 +541,13 @@ public sealed partial class ComposerViewModel : ObservableObject
             return;
         }
 
+        if (_outbox is not null && _settings?.Current.UndoSendSeconds is > 0 and var delay)
+        {
+            // Le message attend quelques secondes dans la boîte d'envoi : « Annuler » le rend.
+            await QueueAsync(draft, message, OutboxReason.Undo, _time.GetUtcNow() + TimeSpan.FromSeconds(delay), notice: null);
+            return;
+        }
+
         IsSending = true;
         SendOutcome outcome;
         try
@@ -561,9 +571,7 @@ public sealed partial class ComposerViewModel : ObservableObject
 
         _logger.LogInformation("Brouillon {Id} envoyé", draft.Id);
         await ForgetSentAsync(account, draft);
-        SentMessage = outcome.SentCopy is null && !outcome.ServerKeepsCopy
-            ? _strings.Get("Composer_SentNoCopy")
-            : _strings.Get("Composer_Sent");
+        ShowSentNotice(outcome);
         _shell.CurrentDraft = null;
         Closed?.Invoke(this, EventArgs.Empty);
     }
@@ -587,7 +595,7 @@ public sealed partial class ComposerViewModel : ObservableObject
     }
 
     /// <summary>Le message prêt à partir passe dans la boîte d'envoi, et la rédaction se ferme.</summary>
-    private async Task QueueAsync(Draft draft, MimeKit.MimeMessage message, OutboxReason reason, DateTimeOffset sendAt, string notice)
+    private async Task QueueAsync(Draft draft, MimeKit.MimeMessage message, OutboxReason reason, DateTimeOffset sendAt, string? notice)
     {
         try
         {
@@ -617,10 +625,17 @@ public sealed partial class ComposerViewModel : ObservableObject
         }
 
         _logger.LogInformation("Message {Id} gardé dans la boîte d'envoi", draft.Id);
-        SentMessage = _strings.Get(notice);
+        SentMessage = notice is null ? null : _strings.Get(notice);
         _shell.CurrentDraft = null;
         QueueChanged?.Invoke(this, EventArgs.Empty);
         Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>« Mail envoyé », et si sa copie n'a pas pu être rangée dans Envoyés.</summary>
+    internal void ShowSentNotice(SendOutcome outcome)
+    {
+        SentMessage = null;
+        SentMessage = _strings.Get(outcome.SentCopy is null && !outcome.ServerKeepsCopy ? "Composer_SentNoCopy" : "Composer_Sent");
     }
 
     /// <summary>Message parti de la boîte d'envoi : son brouillon ne sert plus.</summary>

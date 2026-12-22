@@ -29,6 +29,16 @@
                 <ToggleSwitch Header="{l:Str Key=Settings_UnreadBadge}" IsOn="{x:Bind Settings.ShowUnreadBadge, Mode=TwoWay}" />
                 <TextBlock Style="{StaticResource DialogHintStyle}" Text="{l:Str Key=Settings_UnreadBadgeDescription}" />
             </StackPanel>
+            <StackPanel>
+                <ComboBox Header="{l:Str Key=Settings_UndoSend}" SelectedIndex="{x:Bind Settings.UndoSendIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="{l:Str Key=Settings_UndoSendOff}" />
+                    <ComboBoxItem Content="{l:Str Key=Settings_UndoSend5}" />
+                    <ComboBoxItem Content="{l:Str Key=Settings_UndoSend10}" />
+                    <ComboBoxItem Content="{l:Str Key=Settings_UndoSend20}" />
+                    <ComboBoxItem Content="{l:Str Key=Settings_UndoSend30}" />
+                </ComboBox>
+                <TextBlock Style="{StaticResource DialogHintStyle}" Text="{l:Str Key=Settings_UndoSendDescription}" />
+            </StackPanel>
             <!-- Agent de notification : nouveaux mails annoncés quand Quai Mail est fermé (icône dans les icônes cachées). -->
             <StackPanel Visibility="{x:Bind ui:UiHelpers.VisibleIf(Settings.AgentAvailable)}">
                 <ToggleSwitch

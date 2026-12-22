@@ -89,6 +89,7 @@ public sealed class JsonSettingsService : ISettingsService
         && a.NavPaneCompact == b.NavPaneCompact
         && a.BackgroundAgent == b.BackgroundAgent
         && a.Window == b.Window
+        && a.UndoSendSeconds == b.UndoSendSeconds
         && a.NavPaneWidth == b.NavPaneWidth
         && a.ListPaneWidth == b.ListPaneWidth
         && a.CollapsedAccounts.SequenceEqual(b.CollapsedAccounts, StringComparer.Ordinal);

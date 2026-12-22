@@ -963,6 +963,27 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Settings_LookUpKeysDescription" xml:space="preserve">
     <value>Mail signé avec une clé inconnue (ni à vous, ni dans Kleopatra) : Quai Mail la demande à keys.openpgp.org pour vérifier la signature. Seule l'empreinte de la clé est envoyée, rien du mail. Désactivé : bouton « Chercher » dans le bandeau du mail.</value>
   </data>
+  <data name="Settings_UndoSend" xml:space="preserve">
+    <value>Annuler un envoi</value>
+  </data>
+  <data name="Settings_UndoSendOff" xml:space="preserve">
+    <value>Désactivé : le mail part tout de suite</value>
+  </data>
+  <data name="Settings_UndoSend5" xml:space="preserve">
+    <value>Pendant 5 secondes</value>
+  </data>
+  <data name="Settings_UndoSend10" xml:space="preserve">
+    <value>Pendant 10 secondes</value>
+  </data>
+  <data name="Settings_UndoSend20" xml:space="preserve">
+    <value>Pendant 20 secondes</value>
+  </data>
+  <data name="Settings_UndoSend30" xml:space="preserve">
+    <value>Pendant 30 secondes</value>
+  </data>
+  <data name="Settings_UndoSendDescription" xml:space="preserve">
+    <value>Après un clic sur Envoyer, un bandeau permet de reprendre le message pendant ce délai.</value>
+  </data>
   <data name="Signature_Title" xml:space="preserve">
     <value>Mail signé (OpenPGP)</value>
   </data>
@@ -1214,5 +1235,11 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="Outbox_Close" xml:space="preserve">
     <value>Quitter</value>
+  </data>
+  <data name="Outbox_Undo" xml:space="preserve">
+    <value>Envoi de « {0} » dans {1} s…</value>
+  </data>
+  <data name="Outbox_NotSent" xml:space="preserve">
+    <value>« {0} » n'est pas parti (il attend dans la boîte d'envoi). {1}</value>
   </data>
 </root>

@@ -124,6 +124,31 @@ public sealed partial class MainWindow : Window
         };
         _autoSave.Start();
 
+        // Envoi annulable : compte à rebours chaque seconde, seulement pendant qu'il y en a un.
+        var undo = DispatcherQueue.CreateTimer();
+        undo.Interval = TimeSpan.FromSeconds(1);
+        undo.Tick += (_, _) => _ = SynchronizeAsync(Outbox.TickAsync);
+        void FollowUndo()
+        {
+            if (Outbox.CanUndo)
+            {
+                undo.Start();
+            }
+            else
+            {
+                undo.Stop();
+            }
+        }
+
+        Outbox.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(OutboxViewModel.CanUndo))
+            {
+                FollowUndo();
+            }
+        };
+        FollowUndo();
+
         // Connexion revenue : la boîte d'envoi n'attend pas son prochain essai.
         System.Net.NetworkInformation.NetworkAvailabilityChangedEventHandler networkChanged = (_, e) =>
         {
@@ -458,7 +483,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (_closeAllowed || !(Shell.HasDraft || Outbox.HasItems))
+        if (_closeAllowed || !(Shell.HasDraft || Outbox.HasItems || Outbox.CanUndo))
         {
             return;
         }
@@ -472,6 +497,12 @@ public sealed partial class MainWindow : Window
         _closeRequested = true;
         try
         {
+            // Envoi encore annulable : l'utilisateur a cliqué sur Envoyer, il part maintenant (sinon à la prochaine ouverture).
+            if (Outbox.CanUndo)
+            {
+                await Task.WhenAny(Outbox.FlushAsync(), Task.Delay(TimeSpan.FromSeconds(20)));
+            }
+
             if (!await Outbox.ConfirmCloseAsync() || !await Shell.ConfirmCloseDraftAsync())
             {
                 return;

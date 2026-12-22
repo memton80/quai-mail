@@ -42,6 +42,21 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowNotifications { get; set; }
 
+    /// <summary>Délais proposés pour annuler un envoi, en secondes (dans l'ordre de la liste des Réglages).</summary>
+    public static readonly int[] UndoDelays = [0, 5, 10, 20, 30];
+
+    /// <summary>Index dans <see cref="UndoDelays"/>.</summary>
+    [ObservableProperty]
+    public partial int UndoSendIndex { get; set; }
+
+    partial void OnUndoSendIndexChanged(int value)
+    {
+        if (!_loading && value >= 0 && value < UndoDelays.Length)
+        {
+            _settings.Update(s => s.UndoSendSeconds = UndoDelays[value]);
+        }
+    }
+
     /// <summary>Pastille des non lus sur l'icône de la barre des tâches.</summary>
     [ObservableProperty]
     public partial bool ShowUnreadBadge { get; set; }
@@ -164,6 +179,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             ShowNotifications = current.ShowNotifications;
             ShowUnreadBadge = current.ShowUnreadBadge;
             LookUpPgpKeys = current.LookUpPgpKeys;
+            UndoSendIndex = Array.FindLastIndex(UndoDelays, d => d <= current.UndoSendSeconds);
             BackgroundAgent = current.BackgroundAgent;
             AgentAutoStart = _agent?.IsAutoStartEnabled == true;
         }

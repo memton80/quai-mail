@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using QuaiMail.Core.Accounts;
@@ -75,10 +76,70 @@ public sealed partial class OutboxViewModel : ObservableObject
     [ObservableProperty]
     public partial string Title { get; private set; }
 
+    /// <summary>« Envoi de « Devis » dans 8 s… » (bandeau avec « Annuler »), <c>null</c> sinon.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUndo))]
+    public partial string? UndoText { get; private set; }
+
+    public bool CanUndo => UndoText is not null;
+
+    /// <summary>Un message n'est pas parti alors que la rédaction était fermée ou occupée : pourquoi (bandeau, à fermer).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotice))]
+    public partial string? Notice { get; set; }
+
+    public bool HasNotice
+    {
+        get => Notice is not null;
+        set
+        {
+            if (!value)
+            {
+                Notice = null;
+            }
+        }
+    }
+
+    private OutboxMessage? _undoable;
+
+    /// <summary>Chaque seconde tant que <see cref="CanUndo"/> : le compte à rebours avance, puis le message part.</summary>
+    public async Task TickAsync()
+    {
+        ShowUndo(_undoable);
+        await ProcessAsync();
+    }
+
+    /// <summary>« Annuler » : le dernier message envoyé revient dans la rédaction, tel quel.</summary>
+    [RelayCommand]
+    public async Task UndoAsync()
+    {
+        if (_undoable is { } item)
+        {
+            await _composer.ResumeAsync(item.Id);
+        }
+    }
+
+    /// <summary>Quai Mail se ferme : les messages encore annulables partent tout de suite.</summary>
+    public Task FlushAsync() => ProcessAsync(item => item is { State: OutboxState.Waiting, Reason: OutboxReason.Undo });
+
+    private void ShowUndo(OutboxMessage? item)
+    {
+        _undoable = item;
+        UndoText = item is null ? null
+            : _strings.Format(
+                "Outbox_Undo",
+                string.IsNullOrWhiteSpace(item.Subject) ? _strings.Get("Draft_NoSubject") : item.Subject.Trim(),
+                Math.Max(0, (int)Math.Ceiling((item.SendAt - _time.GetUtcNow()).TotalSeconds)));
+    }
+
     public void Refresh()
     {
+        var all = _store.List();
+        ShowUndo(all.LastOrDefault(i => i is { State: OutboxState.Waiting, Reason: OutboxReason.Undo }));
+
+        // Un message qui part dans quelques secondes a son bandeau : la boîte d'envoi montre ceux qui attendent vraiment.
         Items.Clear();
-        foreach (var item in _store.List())
+        foreach (var item in all.Where(i => i.Reason != OutboxReason.Undo || i.State == OutboxState.Failed))
         {
             var subject = string.IsNullOrWhiteSpace(item.Subject) ? _strings.Get("Draft_NoSubject") : item.Subject.Trim();
             Items.Add(new OutboxItem(
@@ -198,10 +259,12 @@ public sealed partial class OutboxViewModel : ObservableObject
         }
 
         Refresh();
+        var justSent = item.Reason == OutboxReason.Undo;
+        SendOutcome outcome;
         try
         {
             message.Date = _time.GetLocalNow();
-            await _mail.SendAsync(account, message);
+            outcome = await _mail.SendAsync(account, message);
         }
         catch (MailConnectionException ex)
         {
@@ -211,6 +274,11 @@ public sealed partial class OutboxViewModel : ObservableObject
             item.MayHaveBeenSent = ex.MayHaveBeenSent;
             item.SendAt = _time.GetUtcNow() + Delays[Math.Min(item.Attempts, Delays.Length) - 1];
             Save(item);
+            if (justSent)
+            {
+                await ExplainAsync(item, ex);
+            }
+
             return;
         }
         catch (Exception ex)
@@ -226,9 +294,31 @@ public sealed partial class OutboxViewModel : ObservableObject
         _store.Remove(item.Id);
         _logger.LogInformation("Message {Id} de la boîte d'envoi envoyé", item.Id);
         await _composer.ForgetSentAsync(account, item.Id);
-        _composer.SentMessage = null;
-        _composer.SentMessage = _strings.Get("Composer_Sent");
+        _composer.ShowSentNotice(outcome);
         Sent?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// L'utilisateur vient de cliquer sur Envoyer et croit le message parti : hors connexion, il est prévenu ; refusé, le
+    /// message se rouvre avec l'explication (ou un bandeau, si un autre est déjà ouvert).
+    /// </summary>
+    private async Task ExplainAsync(OutboxMessage item, MailConnectionException error)
+    {
+        if (error.IsUnreachable)
+        {
+            _composer.SentMessage = _strings.Get("Composer_Queued");
+            return;
+        }
+
+        var why = error.MayHaveBeenSent ? _strings.Get("Composer_MayHaveBeenSent") : MailErrors.Describe(_strings, error);
+        if (!_composer.IsOpen && await _composer.ResumeAsync(item.Id))
+        {
+            _composer.ErrorMessage = why;
+        }
+        else
+        {
+            Notice = _strings.Format("Outbox_NotSent", string.IsNullOrWhiteSpace(item.Subject) ? _strings.Get("Draft_NoSubject") : item.Subject.Trim(), why);
+        }
     }
 
     private string Describe(OutboxMessage item) => item switch

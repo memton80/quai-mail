@@ -9,7 +9,7 @@ using QuaiMail.Core.ViewModels;
 namespace QuaiMail.Core.Tests.ViewModels;
 
 /// <summary>Boîte d'envoi : un message envoyé sans connexion attend, part une seule fois, et peut être repris.</summary>
-public sealed class OutboxTests : IDisposable
+public sealed partial class OutboxTests : IDisposable
 {
     private static readonly MailConnectionException Unreachable = new(MailError.HostNotFound, "smtp.example.org:465", "SMTP");
 

@@ -65,6 +65,27 @@
                 Severity="Success"
                 Style="{StaticResource UpdateInfoBarStyle}"
                 Visibility="{x:Bind ui:UiHelpers.VisibleIf(Composer.ShowSent), Mode=OneWay}" />
+
+            <!-- Message qui part dans quelques secondes : « Annuler » le rend, tel quel. -->
+            <InfoBar
+                IsClosable="False"
+                IsOpen="{x:Bind Outbox.CanUndo, Mode=OneWay}"
+                Message="{x:Bind Outbox.UndoText, Mode=OneWay}"
+                Severity="Informational"
+                Style="{StaticResource UndoInfoBarStyle}"
+                Visibility="{x:Bind ui:UiHelpers.VisibleIf(Outbox.CanUndo), Mode=OneWay}">
+                <InfoBar.ActionButton>
+                    <Button Command="{x:Bind Outbox.UndoCommand}" Content="{l:Str Key=Common_Cancel}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <!-- Message refusé par le serveur d'envoi après coup : il attend dans la boîte d'envoi, à reprendre. -->
+            <InfoBar
+                IsOpen="{x:Bind Outbox.HasNotice, Mode=TwoWay}"
+                Message="{x:Bind Outbox.Notice, Mode=OneWay}"
+                Severity="Error"
+                Style="{StaticResource UpdateInfoBarStyle}"
+                Visibility="{x:Bind ui:UiHelpers.VisibleIf(Outbox.HasNotice), Mode=OneWay}" />
         </StackPanel>
 
         <Grid Grid.Row="2">

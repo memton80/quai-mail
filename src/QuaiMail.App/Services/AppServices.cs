@@ -176,7 +176,8 @@ internal static class AppServices
             TimeProvider.System,
             provider.GetService<ILogger<ComposerViewModel>>(),
             provider.GetRequiredService<PgpKeyStore>(),
-            provider.GetRequiredService<OutboxStore>()));
+            provider.GetRequiredService<OutboxStore>(),
+            provider.GetRequiredService<ISettingsService>()));
         services.AddSingleton<OutboxViewModel>();
         services.AddSingleton<DraftsViewModel>();
         services.AddTransient<AccountEditorViewModel>();

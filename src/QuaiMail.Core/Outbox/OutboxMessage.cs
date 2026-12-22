@@ -7,6 +7,9 @@ public enum OutboxReason
 {
     /// <summary>Serveur injoignable au moment du clic sur Envoyer : il part dès que la connexion revient.</summary>
     Offline,
+
+    /// <summary>Quelques secondes pour changer d'avis (« Annuler ») : il part ensuite tout seul.</summary>
+    Undo,
 }
 
 /// <summary>Où en est un message de la boîte d'envoi.</summary>

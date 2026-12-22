@@ -49,6 +49,9 @@ public sealed class AppSettings
     /// <summary>Volet de gauche réduit en rail d'icônes (bouton « menu » en haut du volet). Déplié par défaut.</summary>
     public bool NavPaneCompact { get; set; }
 
+    /// <summary>Secondes laissées pour annuler un envoi (0 : le mail part tout de suite).</summary>
+    public int UndoSendSeconds { get; set; } = 10;
+
     /// <summary>Largeur du volet des comptes et dossiers (déployé).</summary>
     public int NavPaneWidth { get; set; } = PaneWidths.DefaultNav;
 
@@ -68,6 +71,7 @@ public sealed class AppSettings
             Theme = AppTheme.System;
         }
 
+        UndoSendSeconds = Math.Clamp(UndoSendSeconds, 0, 60);
         NavPaneWidth = Math.Clamp(NavPaneWidth, PaneWidths.MinNav, PaneWidths.MaxNav);
         ListPaneWidth = Math.Clamp(ListPaneWidth, PaneWidths.MinList, PaneWidths.MaxList);
         if (Window is { IsValid: false })

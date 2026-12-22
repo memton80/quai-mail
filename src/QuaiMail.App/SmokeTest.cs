@@ -107,6 +107,9 @@ internal static class SmokeTest
             settings.BackgroundAgent = true;
             report.Add("Agent de notification : réglages OK (actif par défaut, coupé = arrêté et retiré du démarrage)");
 
+            Check(services.GetRequiredService<ISettingsService>().Current.UndoSendSeconds == 10 && settings.UndoSendIndex == 2, "dix secondes pour annuler un envoi par défaut");
+            settings.UndoSendIndex = 0;
+
             settings.ThemeIndex = 2;
             await Task.Delay(1000);
             await CaptureAsync(hwnd, directory, "3-sombre.png", report);
@@ -653,6 +656,25 @@ internal static class SmokeTest
         Check(!window.Outbox.HasItems && mail.Sent.Count == 2 && mail.Sent[1].Subject == "Écrit sans connexion", "message de la boîte d'envoi non parti");
         composer.ShowSent = false;
         report.Add("Boîte d'envoi : message gardé sans connexion, parti dès que le serveur répond");
+
+        // Annulation d'envoi : le message attend quelques secondes ; « Annuler » le rend, sinon il part tout seul.
+        var appSettings = services.GetRequiredService<ISettingsService>();
+        appSettings.Update(s => s.UndoSendSeconds = 5);
+        Check(await WithTimeout(composer.NewAsync(account.Id), "message annulable"), "nouveau message non ouvert");
+        composer.To = "destinataire@example.org";
+        composer.Subject = "Envoi annulé puis refait";
+        composer.Body = "Bonjour";
+        await WithTimeout(composer.SendCommand.ExecuteAsync(null), "envoi annulable");
+        Check(!composer.IsOpen && window.Outbox.CanUndo && !window.Outbox.HasItems && mail.Sent.Count == 2, "envoi annulable : message déjà parti, ou sans bandeau");
+        await Task.Delay(600);
+        await CaptureAsync(hwnd, directory, "15-annuler-l-envoi.png", report);
+        await WithTimeout(window.Outbox.UndoCommand.ExecuteAsync(null), "annuler l'envoi");
+        Check(composer is { IsOpen: true, Subject: "Envoi annulé puis refait" } && composer.Draft!.Body == "Bonjour" && !window.Outbox.CanUndo && mail.Sent.Count == 2, "« Annuler » n'a pas rendu le message");
+        await WithTimeout(composer.SendCommand.ExecuteAsync(null), "envoi refait");
+        await WaitForAsync(() => mail.Sent.Count == 3 && !window.Outbox.CanUndo, "message parti après le délai");
+        appSettings.Update(s => s.UndoSendSeconds = 0);
+        composer.ShowSent = false;
+        report.Add("Annulation d'envoi : « Annuler » rend le message, sinon il part après le délai");
 
         // Brouillon gardé : il apparaît dans « Brouillons gardés », et se reprend de là.
         Check(await WithTimeout(composer.NewAsync(account.Id), "message à garder"), "nouveau message non ouvert");
