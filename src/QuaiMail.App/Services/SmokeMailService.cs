@@ -69,6 +69,65 @@ internal sealed class SmokeMailService : IMailService
     /// <summary>UID du mail piégé de la boîte de réception (le plus récent).</summary>
     public const uint TrappedUid = 120;
 
+    /// <summary>UID d'un mail chiffré (OpenPGP) de la boîte de réception.</summary>
+    public const uint EncryptedUid = 118;
+
+    /// <summary>UID d'un mail façon Apple Mail : PDF et photo envoyés « dans le corps ».</summary>
+    public const uint InlineUid = 117;
+
+    private static MimeMessage Encrypted() => Raw("""
+        From: Hugo Bernard <contact3@example.org>
+        To: Camille <camille@example.org>
+        Subject: Confidentiel
+        MIME-Version: 1.0
+        Content-Type: multipart/encrypted; protocol="application/pgp-encrypted"; boundary=ENC
+
+        --ENC
+        Content-Type: application/pgp-encrypted
+
+        Version: 1
+        --ENC
+        Content-Type: application/octet-stream; name="encrypted.asc"
+        Content-Disposition: inline; filename="encrypted.asc"
+
+        -----BEGIN PGP MESSAGE-----
+        -----END PGP MESSAGE-----
+        --ENC--
+        """);
+
+    private static MimeMessage Inline() => Raw("""
+        From: Léa Dubois <contact2@example.org>
+        To: Camille <camille@example.org>
+        Subject: Photos du week-end
+        MIME-Version: 1.0
+        Content-Type: multipart/mixed; boundary=MIX
+
+        --MIX
+        Content-Type: text/plain; charset=utf-8
+
+        Voici la photo et le plan.
+        --MIX
+        Content-Type: application/pdf; name=plan.pdf
+        Content-Disposition: inline; filename=plan.pdf
+        Content-Transfer-Encoding: base64
+
+        JVBERg==
+        --MIX
+        Content-Type: image/jpeg; name=IMG_0042.jpeg
+        Content-Disposition: inline; filename=IMG_0042.jpeg
+        Content-Transfer-Encoding: base64
+
+        /9j/
+        --MIX
+        Content-Type: text/plain; charset=utf-8
+
+        À bientôt !
+        --MIX--
+        """);
+
+    private static MimeMessage Raw(string text) =>
+        MimeMessage.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\r\n"))));
+
     /// <summary>Changements de drapeaux demandés (lu / non lu, étoile).</summary>
     public List<(uint Uid, bool? Seen, bool? Flagged)> FlagChanges { get; } = [];
 
@@ -81,6 +140,8 @@ internal sealed class SmokeMailService : IMailService
     public Task<MessageContent> GetMessageAsync(Account account, string folder, uint uid, CancellationToken cancellationToken = default)
     {
         var message = uid == TrappedUid && folder == "INBOX" ? Trapped()
+            : uid == EncryptedUid && folder == "INBOX" ? Encrypted()
+            : uid == InlineUid && folder == "INBOX" ? Inline()
             : folder == SignedFolder ? SmokePgp.SignedByCorrespondent(Simple(uid))
             : Simple(uid);
         return Task.FromResult(MessageContent.FromMime(uid, message));

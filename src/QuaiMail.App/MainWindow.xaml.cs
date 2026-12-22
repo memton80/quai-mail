@@ -164,6 +164,9 @@ public sealed partial class MainWindow : Window
     /// <summary>Volet de lecture (WebView2 verrouillée).</summary>
     internal Views.ReaderView Reader => ReaderPane;
 
+    /// <summary>La rédaction est devant le volet de lecture (test de fumée).</summary>
+    internal bool IsComposerShown => ComposerPane.Visibility == Visibility.Visible;
+
     /// <summary>Contenu racine de la fenêtre (test de fumée).</summary>
     public FrameworkElement Root => RootGrid;
 

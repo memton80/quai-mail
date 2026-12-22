@@ -462,6 +462,19 @@ internal static class SmokeTest
         await WithTimeout(settingsDialog, "fermeture des réglages");
         report.Add("Expéditeurs sûrs : « Faire confiance » depuis la lecture, retiré dans les Réglages ; mail piégé en mode méfiant (DMARC en échec, lien trompeur)");
 
+        // Mail chiffré : une explication, pas une page blanche. PDF et photo envoyés « dans le corps » : proposés.
+        messages.SelectedMessage = messages.Messages.First(m => m.Uid == SmokeMailService.EncryptedUid);
+        await WaitForAsync(() => reader.Content?.Uid == SmokeMailService.EncryptedUid && !reader.IsLoading, "mail chiffré ouvert");
+        Check(reader.IsEncrypted && reader.EncryptionMessage.Contains("encrypted.asc", StringComparison.Ordinal), $"mail chiffré non expliqué : « {reader.EncryptionMessage} »");
+        await Task.Delay(800);
+        await CaptureAsync(hwnd, directory, "12-mail-chiffre.png", report);
+        messages.SelectedMessage = messages.Messages.First(m => m.Uid == SmokeMailService.InlineUid);
+        await WaitForAsync(() => reader.Content?.Uid == SmokeMailService.InlineUid && !reader.IsLoading, "mail avec pièces jointes dans le corps");
+        Check(!reader.IsEncrypted && reader.Attachments.Select(a => a.FileName).SequenceEqual(["plan.pdf", "IMG_0042.jpeg"]), $"pièces jointes dans le corps : {string.Join(", ", reader.Attachments.Select(a => a.FileName))}");
+        await Task.Delay(800);
+        await CaptureAsync(hwnd, directory, "12-pieces-dans-le-corps.png", report);
+        report.Add("Mail chiffré expliqué ; PDF et photo envoyés « dans le corps » proposés en pièces jointes");
+
         // Retour au mail piégé (la suite y répond).
         messages.SelectedMessage = messages.Messages.First(m => m.Uid == SmokeMailService.TrappedUid);
         await WaitForAsync(() => reader.Content?.Uid == SmokeMailService.TrappedUid && !reader.IsLoading, "retour au mail piégé");
@@ -489,7 +502,24 @@ internal static class SmokeTest
         Check(composer.Body.Contains("> Votre facture de novembre.", StringComparison.Ordinal), "citation du mail d'origine");
         await Task.Delay(800);
         await CaptureAsync(hwnd, directory, "13-reponse.png", report);
+
+        // Un mail choisi pendant la rédaction : il se montre vraiment, le message passe de côté ; « Reprendre » y revient.
+        composer.Body = "Texte en cours\n" + composer.Body;
+        var typed = composer.Body;
+        var trapped = window.Messages.Messages.First(m => m.Uid == SmokeMailService.TrappedUid);
+        var other = window.Messages.Messages.First(m => m.Uid == SmokeMailService.TrappedUid - 1);
+        window.Messages.SelectedMessage = other;
+        await WaitForAsync(() => !window.IsComposerShown && reader.Content?.Uid == other.Uid && !reader.IsLoading, "mail choisi pendant la rédaction affiché");
+        Check(composer.IsOpen && composer.Body == typed && drafts.Load(composer.Draft!.Id)?.Body == typed, "message mis de côté non enregistré");
+        await Task.Delay(600);
+        await CaptureAsync(hwnd, directory, "13-message-de-cote.png", report);
+        window.Shell.ResumeDraftCommand.Execute(null);
+        await WaitForAsync(() => window.IsComposerShown, "« Reprendre » le message mis de côté");
+        Check(composer.Body == typed, "texte perdu en reprenant le message");
+        report.Add("Mail choisi pendant la rédaction : affiché, message en cours mis de côté puis repris sans rien perdre");
         await DiscardAsync(composer, dialogs);
+        window.Messages.SelectedMessage = trapped;
+        await WaitForAsync(() => reader.Content?.Uid == SmokeMailService.TrappedUid && !reader.IsLoading, "retour au mail piégé avant le transfert");
 
         // Transfert : les pièces jointes suivent.
         Check(await WithTimeout(composer.ForwardAsync(reader.Content!, account), "transfert"), "transfert non préparé");

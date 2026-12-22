@@ -98,7 +98,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
                 folders.Add(ToInfo(inbox, null));
             }
 
-            return (IReadOnlyList<MailFolderInfo>)FolderOrder.Sort(folders);
+            return (IReadOnlyList<MailFolderInfo>)FolderOrder.Sort(SpecialFolders.Complete(folders));
         }, cancellationToken);
 
     public Task<MessagePage> GetMessagesAsync(Account account, string folder, int skip, int take, ReadFilter filter, CancellationToken cancellationToken = default)
@@ -529,24 +529,26 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
     private static UniqueIdSet Ids(IReadOnlyList<uint> uids) =>
         new(uids.Distinct().Select(uid => new UniqueId(uid)), MailKit.Search.SortOrder.Ascending);
 
-    /// <summary>Dossier Brouillons, Envoyés ou Corbeille : annoncé par le serveur (SPECIAL-USE), sinon reconnu à son nom.</summary>
+    /// <summary>
+    /// Dossier Brouillons, Envoyés, Corbeille… : le même que celui montré à l'utilisateur (<see cref="SpecialFolders"/>),
+    /// annoncé par le serveur (SPECIAL-USE) ou reconnu à son nom.
+    /// </summary>
     private static async Task<IMailFolder?> FindSpecialAsync(ImapClient client, FolderRole role, CancellationToken cancellationToken)
     {
-        var (attribute, names) = role switch
-        {
-            FolderRole.Drafts => (FolderAttributes.Drafts, new[] { "Drafts", "Brouillons", "Draft", "Brouillon", "INBOX.Drafts", "INBOX/Drafts", "INBOX.Brouillons" }),
-            FolderRole.Sent => (FolderAttributes.Sent, ["Sent", "Envoyés", "Sent Items", "Sent Messages", "Éléments envoyés", "Messages envoyés", "INBOX.Sent", "INBOX/Sent", "INBOX.Envoyés"]),
-            _ => (FolderAttributes.Trash, ["Trash", "Corbeille", "Deleted Items", "Deleted Messages", "Éléments supprimés", "INBOX.Trash", "INBOX/Trash", "INBOX.Corbeille"]),
-        };
         var folders = new List<IMailFolder>();
+        var infos = new List<MailFolderInfo>();
         var namespaces = client.PersonalNamespaces.Count > 0 ? client.PersonalNamespaces : [new FolderNamespace('/', string.Empty)];
         foreach (var ns in namespaces)
         {
-            folders.AddRange(await client.GetFoldersAsync(ns, StatusItems.None, subscribedOnly: false, cancellationToken).ConfigureAwait(false));
+            foreach (var folder in await client.GetFoldersAsync(ns, StatusItems.None, subscribedOnly: false, cancellationToken).ConfigureAwait(false))
+            {
+                folders.Add(folder);
+                infos.Add(ToInfo(folder, ns));
+            }
         }
 
-        return folders.FirstOrDefault(f => f.Attributes.HasFlag(attribute))
-            ?? names.Select(n => folders.FirstOrDefault(f => string.Equals(f.FullName, n, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(f => f is not null);
+        var found = SpecialFolders.Complete(infos).FirstOrDefault(f => f.Role == role && f.CanSelect);
+        return found is null ? null : folders.First(f => f.FullName == found.FullName);
     }
 
     /// <summary>Gmail et Outlook.com rangent eux-mêmes une copie de chaque mail envoyé : pas de doublon.</summary>
