@@ -305,6 +305,21 @@ internal static class SmokeTest
         await Task.Delay(1000);
         await CaptureAsync(hwnd, directory, "8-boite-de-reception.png", report);
 
+        // « Modifier ce compte… » : même formulaire, rempli, mot de passe laissé vide (inchangé).
+        var editing = window.EditAccountAsync(account.Id);
+        await WaitForAsync(() => dialogs.Current is AccountDialog { Editor.IsEditing: true }, "formulaire de modification du compte");
+        var edited = ((AccountDialog)dialogs.Current!).Editor;
+        Check(edited is { Address: "camille@example.org", DisplayName: "Camille", Password: "" } && edited.ImapHost == account.Imap.Host, "formulaire de modification non rempli");
+        edited.DisplayName = "Camille Martin";
+        await Task.Delay(800);
+        await CaptureAsync(hwnd, directory, "7-modifier-compte.png", report);
+        Check(await WithTimeout(edited.SaveAsync(), "compte modifié") is not null, $"modification refusée : {edited.ErrorMessage}");
+        dialogs.Current?.Hide();
+        account = await WithTimeout(editing, "modification du compte") ?? throw new InvalidOperationException("Compte modifié introuvable.");
+        Check(mailbox.Items[0].Title == "Camille Martin" && credentials.GetPassword(account.Id) == SmokeMailService.Password, "nom non mis à jour, ou mot de passe perdu");
+        await WaitForAsync(() => !messages.IsLoading && messages.Messages.Count == MessageListViewModel.PageSize, "liste après la modification du compte");
+        report.Add("Modifier un compte : formulaire rempli, nom changé, mot de passe gardé");
+
         await ReadingAsync(window, services, dialogs, hwnd, directory, report);
         await ComposeAsync(window, services, dialogs, hwnd, directory, report);
         await SignedMailAsync(window, services, dialogs, account, hwnd, directory, report);

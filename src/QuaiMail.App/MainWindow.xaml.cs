@@ -220,6 +220,25 @@ public sealed partial class MainWindow : Window
         return null;
     }
 
+    /// <summary>« Modifier ce compte… » : le même formulaire, rempli ; vérifié puis appliqué tout de suite.</summary>
+    internal async Task<Account?> EditAccountAsync(string accountId)
+    {
+        if (_services.GetRequiredService<AccountStore>().Find(accountId) is not { } before)
+        {
+            return null;
+        }
+
+        var editor = _services.GetRequiredService<AccountEditorViewModel>();
+        editor.Edit(before);
+        if (await _dialogs.ShowAccountDialogAsync(editor) is not { } after)
+        {
+            return null;
+        }
+
+        await Mailbox.OnAccountEditedAsync(before, after);
+        return after;
+    }
+
     /// <summary>
     /// « Se reconnecter » (compte Gmail ou Outlook.com dont l'autorisation a expiré) : page de connexion dans le
     /// navigateur, puis le compte reprend (dossiers, réception en direct).
@@ -365,6 +384,21 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             _logger.LogError(ex, "Reconnexion du compte interrompue");
+        }
+    }
+
+    private async void OnEditAccountClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if ((sender as FrameworkElement)?.DataContext is NavItemViewModel item)
+            {
+                await EditAccountAsync(item.AccountId);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Modification du compte interrompue");
         }
     }
 

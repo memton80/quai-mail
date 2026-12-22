@@ -178,6 +178,11 @@
                                                 <FontIcon Glyph="&#xE8D7;" />
                                             </MenuFlyoutItem.Icon>
                                         </MenuFlyoutItem>
+                                        <MenuFlyoutItem Click="OnEditAccountClick" Text="{l:Str Key=Mailbox_EditAccount}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE70F;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
                                         <MenuFlyoutItem Click="OnRemoveAccountClick" Text="{l:Str Key=Mailbox_RemoveAccount}">
                                             <MenuFlyoutItem.Icon>
                                                 <FontIcon Glyph="&#xE74D;" />

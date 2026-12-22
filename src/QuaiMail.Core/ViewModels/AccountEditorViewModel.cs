@@ -9,9 +9,9 @@ using QuaiMail.Core.Mail;
 namespace QuaiMail.Core.ViewModels;
 
 /// <summary>
-/// Ajout d'un compte : adresse et mot de passe, réglages détectés (fournisseur connu ou autoconfiguration publiée par
-/// le fournisseur), modifiables à la main, vérifiés par une vraie connexion IMAP et SMTP (aucun mail envoyé) avant
-/// d'être enregistrés. Le mot de passe va dans le coffre de Windows, jamais dans un fichier.
+/// Ajout ou modification d'un compte : adresse et mot de passe, réglages détectés (fournisseur connu ou autoconfiguration
+/// publiée par le fournisseur), modifiables à la main, vérifiés par une vraie connexion IMAP et SMTP (aucun mail envoyé)
+/// avant d'être enregistrés. Le mot de passe va dans le coffre de Windows, jamais dans un fichier.
 /// </summary>
 public sealed partial class AccountEditorViewModel : ObservableObject
 {
@@ -113,6 +113,37 @@ public sealed partial class AccountEditorViewModel : ObservableObject
 
     /// <summary>Compte enregistré par le dernier <see cref="SaveAsync"/> réussi.</summary>
     public Account? SavedAccount { get; private set; }
+
+    /// <summary>Compte en cours de modification ; <c>null</c> pour un ajout.</summary>
+    public Account? Editing { get; private set; }
+
+    public bool IsEditing => Editing is not null;
+
+    /// <summary>Serveurs et mot de passe modifiables : pas pour un compte connecté par le navigateur.</summary>
+    public bool CanEditServers => Editing is null or { Auth: AccountAuth.Password };
+
+    /// <summary>Sous le mot de passe : où il est gardé, ou « vide = inchangé » pour une modification.</summary>
+    public string PasswordHint => _strings.Get(IsEditing ? "AccountDialog_PasswordUnchanged" : "AccountDialog_PasswordHint");
+
+    /// <summary>
+    /// « Modifier ce compte » : le formulaire reprend ses réglages, sauf le mot de passe (jamais relu ni montré ; laissé
+    /// vide, il ne change pas). L'adresse, elle, ne change pas : une autre adresse est un autre compte.
+    /// </summary>
+    public void Edit(Account account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        Editing = account;
+        _detectedFor = account.Address;
+        Address = account.Address;
+        DisplayName = account.DisplayName;
+        UserName = account.UserName;
+        ImapHost = account.Imap.Host;
+        ImapPort = account.Imap.Port;
+        ImapSecurityIndex = account.Imap.Security == MailSecurity.StartTls ? 1 : 0;
+        SmtpHost = account.Smtp.Host;
+        SmtpPort = account.Smtp.Port;
+        SmtpSecurityIndex = account.Smtp.Security == MailSecurity.StartTls ? 1 : 0;
+    }
 
     /// <summary>Connexion par le navigateur possible avec Google (Quai Mail inscrit chez Google).</summary>
     public bool CanSignInWithGoogle => _flow is not null && _tokens?.Clients.For(AccountAuth.Google) is not null;
@@ -299,6 +330,11 @@ public sealed partial class AccountEditorViewModel : ObservableObject
     public async Task<Account?> SaveAsync(CancellationToken cancellationToken = default)
     {
         ErrorMessage = null;
+        if (Editing is { } editing)
+        {
+            return await SaveEditedAsync(editing, cancellationToken);
+        }
+
         var address = Address.Trim();
         if (!MailAddressRules.IsValidAddress(address))
         {
@@ -354,6 +390,66 @@ public sealed partial class AccountEditorViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Compte modifié : même identifiant interne (mot de passe, cache et brouillons le suivent). Un changement de serveur,
+    /// d'identifiant ou de mot de passe est vérifié par une vraie connexion ; en cas d'échec, rien ne change.
+    /// </summary>
+    private async Task<Account?> SaveEditedAsync(Account before, CancellationToken cancellationToken)
+    {
+        var after = CanEditServers ? BuildAccount(before.Address, before) : before with { DisplayName = DisplayName.Trim() };
+        if (after is null)
+        {
+            ShowServerSettings = true;
+            ErrorMessage = _strings.Get("AccountEditor_InvalidServer");
+            return null;
+        }
+
+        if (_accounts.All.Any(a => a.Id != after.Id && string.Equals(a.Address, after.Address, StringComparison.OrdinalIgnoreCase)
+                                   && string.Equals(a.Imap.Host, after.Imap.Host, StringComparison.OrdinalIgnoreCase)))
+        {
+            ErrorMessage = _strings.Get("AccountEditor_AlreadyAdded");
+            return null;
+        }
+
+        var newPassword = string.IsNullOrEmpty(Password) ? null : Password;
+        if (newPassword is not null || after.Imap != before.Imap || after.Smtp != before.Smtp || after.UserName != before.UserName)
+        {
+            if ((newPassword ?? _credentials.GetPassword(before.Id)) is not { } password)
+            {
+                ErrorMessage = _strings.Get("AccountEditor_MissingPassword");
+                return null;
+            }
+
+            IsBusy = true;
+            try
+            {
+                await _mail.VerifyAsync(after, password, cancellationToken);
+            }
+            catch (MailConnectionException ex)
+            {
+                ShowServerSettings = true;
+                ErrorMessage = MailErrors.Describe(_strings, ex);
+                return null;
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        if (newPassword is not null)
+        {
+            _credentials.SetPassword(after.Id, newPassword);
+            Password = string.Empty;
+        }
+
+        _accounts.Save(after);
+        Editing = after;
+        SavedAccount = after;
+        _logger.LogInformation("Compte {Id} modifié", after.Id);
+        return after;
+    }
+
     partial void OnAddressChanged(string value)
     {
         // Identifiant suivi de l'adresse tant qu'il n'a pas été changé à la main.
@@ -398,7 +494,8 @@ public sealed partial class AccountEditorViewModel : ObservableObject
         Hint = source + extra;
     }
 
-    private Account? BuildAccount(string address)
+    /// <param name="basis">Compte modifié : ce que le formulaire ne montre pas est gardé.</param>
+    private Account? BuildAccount(string address, Account? basis = null)
     {
         if (!MailAddressRules.TryNormalizeHost(ImapHost, out var imapHost)
             || !MailAddressRules.TryNormalizeHost(SmtpHost, out var smtpHost)
@@ -407,14 +504,11 @@ public sealed partial class AccountEditorViewModel : ObservableObject
             return null;
         }
 
-        return new Account
-        {
-            Address = address,
-            DisplayName = DisplayName.Trim(),
-            UserName = string.IsNullOrWhiteSpace(UserName) ? address : UserName.Trim(),
-            Imap = new MailServer { Host = imapHost, Port = (int)ImapPort, Security = ImapSecurityIndex == 1 ? MailSecurity.StartTls : MailSecurity.SslOnConnect },
-            Smtp = new MailServer { Host = smtpHost, Port = (int)SmtpPort, Security = SmtpSecurityIndex == 1 ? MailSecurity.StartTls : MailSecurity.SslOnConnect },
-        };
+        var userName = string.IsNullOrWhiteSpace(UserName) ? address : UserName.Trim();
+        var imap = new MailServer { Host = imapHost, Port = (int)ImapPort, Security = ImapSecurityIndex == 1 ? MailSecurity.StartTls : MailSecurity.SslOnConnect };
+        var smtp = new MailServer { Host = smtpHost, Port = (int)SmtpPort, Security = SmtpSecurityIndex == 1 ? MailSecurity.StartTls : MailSecurity.SslOnConnect };
+        return (basis ?? new Account { Address = address, UserName = userName, Imap = imap, Smtp = smtp })
+            with { DisplayName = DisplayName.Trim(), UserName = userName, Imap = imap, Smtp = smtp };
     }
 
     private static bool IsPort(double value) => !double.IsNaN(value) && value is >= 1 and <= 65535 && value == Math.Floor(value);

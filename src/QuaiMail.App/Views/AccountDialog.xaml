@@ -18,18 +18,26 @@
                 x:Name="AddressBox"
                 Header="{l:Str Key=AccountDialog_Address}"
                 InputScope="EmailSmtpAddress"
+                IsReadOnly="{x:Bind Editor.IsEditing}"
                 LostFocus="OnAddressLostFocus"
                 PlaceholderText="{l:Str Key=AccountDialog_AddressPlaceholder}"
                 Text="{x:Bind Editor.Address, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <TextBox
+                x:Name="NameBox"
                 Header="{l:Str Key=AccountDialog_Name}"
                 PlaceholderText="{l:Str Key=AccountDialog_NamePlaceholder}"
                 Text="{x:Bind Editor.DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            <PasswordBox Header="{l:Str Key=AccountDialog_Password}" Password="{x:Bind Editor.Password, Mode=TwoWay}" />
-            <TextBlock Style="{StaticResource DialogHintStyle}" Text="{l:Str Key=AccountDialog_PasswordHint}" />
+            <PasswordBox
+                Header="{l:Str Key=AccountDialog_Password}"
+                Password="{x:Bind Editor.Password, Mode=TwoWay}"
+                Visibility="{x:Bind ui:UiHelpers.VisibleIf(Editor.CanEditServers)}" />
+            <TextBlock
+                Style="{StaticResource DialogHintStyle}"
+                Text="{x:Bind Editor.PasswordHint}"
+                Visibility="{x:Bind ui:UiHelpers.VisibleIf(Editor.CanEditServers)}" />
 
             <!-- Gmail et Outlook.com par le navigateur : grisés « à venir » tant que la connexion n'est pas proposée. -->
-            <StackPanel Style="{StaticResource SignInPanelStyle}">
+            <StackPanel Style="{StaticResource SignInPanelStyle}" Visibility="{x:Bind ui:UiHelpers.CollapsedIf(Editor.IsEditing)}">
                 <Button
                     x:Name="GoogleButton"
                     Click="OnSignInGoogleClick"
@@ -65,7 +73,11 @@
                 Style="{StaticResource BusyBarStyle}"
                 Visibility="{x:Bind ui:UiHelpers.VisibleIf(Editor.IsBusy), Mode=OneWay}" />
 
-            <Expander Header="{l:Str Key=AccountDialog_Servers}" IsExpanded="{x:Bind Editor.ShowServerSettings, Mode=TwoWay}" Style="{StaticResource DialogExpanderStyle}">
+            <Expander
+                Header="{l:Str Key=AccountDialog_Servers}"
+                IsExpanded="{x:Bind Editor.ShowServerSettings, Mode=TwoWay}"
+                Style="{StaticResource DialogExpanderStyle}"
+                Visibility="{x:Bind ui:UiHelpers.VisibleIf(Editor.CanEditServers)}">
                 <StackPanel Style="{StaticResource DialogFormStyle}">
                     <TextBlock Style="{StaticResource DialogSectionStyle}" Text="{l:Str Key=AccountDialog_Incoming}" />
                     <Grid Style="{StaticResource ServerRowStyle}">

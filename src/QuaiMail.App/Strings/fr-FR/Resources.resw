@@ -204,6 +204,18 @@
   <data name="Mailbox_RefreshTooltip" xml:space="preserve">
     <value>Actualiser les dossiers et les mails affichés (F5)</value>
   </data>
+  <data name="Mailbox_EditAccount" xml:space="preserve">
+    <value>Modifier ce compte…</value>
+  </data>
+  <data name="AccountDialog_EditTitle" xml:space="preserve">
+    <value>Modifier le compte</value>
+  </data>
+  <data name="AccountDialog_Save" xml:space="preserve">
+    <value>Enregistrer</value>
+  </data>
+  <data name="AccountDialog_PasswordUnchanged" xml:space="preserve">
+    <value>Laissez vide pour garder le mot de passe actuel. Un changement de mot de passe ou de serveur est vérifié par une vraie connexion, sans rien envoyer.</value>
+  </data>
   <data name="Mailbox_RemoveAccount" xml:space="preserve">
     <value>Retirer ce compte de Quai Mail…</value>
   </data>
@@ -232,7 +244,7 @@
     <value>réponse inattendue du serveur.</value>
   </data>
   <data name="MailError_MissingPassword" xml:space="preserve">
-    <value>aucun mot de passe enregistré pour ce compte : retirez-le puis ajoutez-le de nouveau.</value>
+    <value>aucun mot de passe enregistré pour ce compte : clic droit sur le compte, « Modifier ce compte… », pour le saisir.</value>
   </data>
   <data name="RemoveAccount_Title" xml:space="preserve">
     <value>Retirer ce compte ?</value>

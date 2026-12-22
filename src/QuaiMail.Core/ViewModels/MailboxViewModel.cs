@@ -223,6 +223,31 @@ public sealed partial class MailboxViewModel : ObservableObject
         SelectedItem = InboxOf(account.Id) ?? SelectedItem;
     }
 
+    /// <summary>
+    /// Compte modifié (« Modifier ce compte ») : connexion refaite avec ses nouveaux réglages, volet et liste à jour. Une
+    /// autre boîte (serveur de réception ou identifiant changé) : ce que le cache gardait de l'ancienne est oublié.
+    /// </summary>
+    public async Task OnAccountEditedAsync(Account before, Account after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        await _mail.DisconnectAsync(after.Id);
+        Messages.UseAccount(after);
+        Reader.UseAccount(after);
+        if (!string.Equals(before.Imap.Host, after.Imap.Host, StringComparison.OrdinalIgnoreCase) || before.UserName != after.UserName)
+        {
+            _cache.RemoveAccount(after.Id);
+            if (Reader.Account?.Id == after.Id)
+            {
+                Reader.Clear();
+                _shell.OpenMessageId = null;
+            }
+        }
+
+        Rebuild();
+        await RefreshAsync();
+    }
+
     /// <summary>Supprime un compte de Quai Mail (après confirmation) : réglages, mot de passe et cache. Rien n'est touché sur le serveur.</summary>
     public async Task<bool> RemoveAccountAsync(string accountId)
     {

@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using QuaiMail.App.Localization;
 using QuaiMail.Core.Accounts;
 using QuaiMail.Core.ViewModels;
 
@@ -20,7 +21,13 @@ public sealed partial class AccountDialog : ContentDialog
     {
         Editor = editor;
         InitializeComponent();
-        Opened += (_, _) => AddressBox.Focus(FocusState.Programmatic);
+        if (editor.IsEditing)
+        {
+            Title = Loc.Get("AccountDialog_EditTitle");
+            PrimaryButtonText = Loc.Get("AccountDialog_Save");
+        }
+
+        Opened += (_, _) => (editor.IsEditing ? NameBox : AddressBox).Focus(FocusState.Programmatic);
         Closing += (_, _) => _signIn?.Cancel();
     }
 
@@ -79,7 +86,7 @@ public sealed partial class AccountDialog : ContentDialog
     {
         try
         {
-            if (MailAddressRules.IsValidAddress(Editor.Address))
+            if (!Editor.IsEditing && MailAddressRules.IsValidAddress(Editor.Address))
             {
                 await Editor.DetectAsync();
             }

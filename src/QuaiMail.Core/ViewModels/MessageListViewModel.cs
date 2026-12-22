@@ -206,6 +206,17 @@ public sealed partial class MessageListViewModel : ObservableObject
         }
     }
 
+    /// <summary>Compte modifié : la vue affichée utilise ses nouveaux réglages.</summary>
+    internal void UseAccount(Account account)
+    {
+        if (_account?.Id == account.Id)
+        {
+            _account = account;
+        }
+
+        _unified = [.. _unified.Select(a => a.Id == account.Id ? account : a)];
+    }
+
     public string? AccountId => _account?.Id;
 
     public string? FolderName => _folder?.FullName;

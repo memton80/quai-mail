@@ -117,6 +117,15 @@ public sealed partial class ReaderViewModel : ObservableObject
     /// <summary>Compte du mail affiché (pour y répondre).</summary>
     public Account? Account => _account;
 
+    /// <summary>Compte modifié : le mail affiché utilise ses nouveaux réglages.</summary>
+    internal void UseAccount(Account account)
+    {
+        if (_account?.Id == account.Id)
+        {
+            _account = account;
+        }
+    }
+
     /// <summary>Dossier du mail affiché.</summary>
     public string? Folder => _folder;
 

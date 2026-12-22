@@ -7,7 +7,7 @@ using QuaiMail.Core.ViewModels;
 namespace QuaiMail.Core.Tests.ViewModels;
 
 /// <summary>Ajout d'un compte de bout en bout : formulaire, vraie vérification MailKit contre les faux serveurs, coffre, fichier.</summary>
-public sealed class AccountEditorViewModelTests : IAsyncLifetime
+public sealed partial class AccountEditorViewModelTests : IAsyncLifetime
 {
     private readonly TempDirectory _temp = new();
     private readonly FakeImapServer _imap = new();
