@@ -111,7 +111,7 @@ Général et docs
 | 2 | `96b3872` | [51058256842](https://github.com/memton80/quai-mail/actions/runs/51058256842) (push), [51058266078](https://github.com/memton80/quai-mail/actions/runs/51058266078) (PR) | vert |
 | 3 | `f233968` | [51066881386](https://github.com/memton80/quai-mail/actions/runs/51066881386) (push) | rouge : arrêt de Quai Mail en fermant sa fenêtre, corrigé (`3a8e139`) et vert au lot 4 |
 | 4 | `58176e5` | [51069059159](https://github.com/memton80/quai-mail/actions/runs/51069059159) (push) | vert |
-| 5 | CI_LOT5 |
+| 5 | `1a50b13` | [51089482792](https://github.com/memton80/quai-mail/actions/runs/51089482792) (push), [51089503127](https://github.com/memton80/quai-mail/actions/runs/51089503127) (PR) | vert ; les derniers commits sont vérifiés sur la [pull request](https://github.com/memton80/quai-mail/pull/1/checks) |
 
 ## Décisions
 
@@ -168,7 +168,8 @@ Choix faits seul, l'option la plus sûre et la plus simple à chaque fois (les c
 - La feuille de style des mails (`mail.css`) n'était **jamais appliquée**, depuis les premières versions : mails en Times, citations sans barre. Trouvé en regardant les captures du CI ; le test de fumée le vérifie maintenant.
 - Deux mails affichés coup sur coup (flèche bas maintenue) pouvaient faire demander « Ouvrir ce lien ? » avec une adresse interne de Quai Mail. C'était déjà le cas en 0.14.
 - L'état du brouillon, dans un volet étroit, repoussait toute la rédaction vers le bas.
-- Les aperçus ne revenaient pas après « Vider le cache » (défaut de mon point 4.4).
+- Les aperçus de la liste ne revenaient pas après « Vider le cache », ni pour les mails anciens quand on revenait dans leur dossier (défauts de mon point 4.4).
+- Une image placée dans un message réservait sa place sans se dessiner (défaut de mon point 5.1), trouvé sur les captures du CI ; le test de fumée compte maintenant ses pixels.
 - « En-têtes complets » n'affichait que la première ligne, et la fermeture de la fenêtre arrêtait Quai Mail en erreur (défauts de mes points 5.10 et 3.14), trouvés par le test de fumée avant toute livraison.
 - **Pas corrigé, à décider** : en thème sombre, un mail dont l'auteur a choisi un texte noir sans choisir de fond est illisible. C'était déjà le cas ; le corriger veut dire afficher ces mails sur fond blanc.
 
