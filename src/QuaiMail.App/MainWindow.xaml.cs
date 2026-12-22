@@ -696,6 +696,9 @@ public sealed partial class MainWindow : Window
         {
             switch (entry.Tag)
             {
+                case "MarkAllRead":
+                    entry.Visibility = UiHelpers.VisibleIf(item.CanSelect);
+                    break;
                 case "NewFolder":
                     entry.Text = Loc.Get(item.IsAccount ? "Nav_NewFolder" : "Nav_NewSubfolder");
                     entry.Visibility = UiHelpers.CollapsedIf(item.IsUnified);
@@ -722,6 +725,8 @@ public sealed partial class MainWindow : Window
     private async void OnRenameFolderClick(object sender, RoutedEventArgs e) => await OnNavTargetAsync(Mailbox.RenameFolderAsync, "Dossier non renommé");
 
     private async void OnDeleteFolderClick(object sender, RoutedEventArgs e) => await OnNavTargetAsync(Mailbox.DeleteFolderAsync, "Dossier non supprimé");
+
+    private async void OnMarkAllReadClick(object sender, RoutedEventArgs e) => await OnNavTargetAsync(Mailbox.MarkAllReadAsync, "Dossier non marqué lu");
 
     private async void OnEmptyFolderClick(object sender, RoutedEventArgs e) => await OnNavTargetAsync(Mailbox.EmptyFolderAsync, "Dossier non vidé");
 

@@ -63,6 +63,9 @@
   <data name="Nav_EmptyJunk" xml:space="preserve">
     <value>Vider les indésirables…</value>
   </data>
+  <data name="Nav_MarkAllRead" xml:space="preserve">
+    <value>Tout marquer comme lu</value>
+  </data>
   <data name="Pane_NoAccountTitle" xml:space="preserve">
     <value>Aucun compte</value>
   </data>

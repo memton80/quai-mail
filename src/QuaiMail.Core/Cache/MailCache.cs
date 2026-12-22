@@ -241,6 +241,20 @@ public sealed class MailCache
         return gone;
     }
 
+    /// <summary>Mails d'un dossier marqués lus d'un coup (affichés ou non).</summary>
+    public void MarkRead(string accountId, string folder, IReadOnlyCollection<uint> uids) =>
+        Run(connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            Execute(
+                connection,
+                transaction,
+                $"UPDATE messages SET is_read = 1 WHERE account = $account AND folder = $folder AND is_read = 0 AND uid IN ({string.Join(',', uids)})",
+                ("$account", accountId),
+                ("$folder", folder));
+            transaction.Commit();
+        });
+
     /// <summary>Aperçu et pièces jointes de mails déjà en cache (lus après leur en-tête).</summary>
     public void SaveDetails(string accountId, string folder, IReadOnlyList<MessageDetails> details) =>
         Run(connection =>

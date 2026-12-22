@@ -286,6 +286,14 @@
                                     <!-- Selon la ligne : un dossier, un compte ou la boîte unifiée (voir OnNavMenuOpening). -->
                                     <MenuFlyout Opening="OnNavMenuOpening">
                                         <MenuFlyoutItem
+                                            Click="OnMarkAllReadClick"
+                                            Tag="MarkAllRead"
+                                            Text="{l:Str Key=Nav_MarkAllRead}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE8C3;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem
                                             Click="OnNewFolderClick"
                                             Tag="NewFolder"
                                             Text="{l:Str Key=Nav_NewFolder}">

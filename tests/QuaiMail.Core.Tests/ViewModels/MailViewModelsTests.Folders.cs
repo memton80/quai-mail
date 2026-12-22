@@ -92,6 +92,32 @@ public sealed partial class MailViewModelsTests
     }
 
     [Fact]
+    public async Task Everything_is_marked_read_even_what_is_not_shown()
+    {
+        var (mailbox, accountId) = await OpenWithFoldersAsync();
+        var bob = AddAccount("bob@example.org");
+        _mail.Folders[bob.Id] = [new MailFolderInfo("INBOX", "INBOX", 0, FolderRole.Inbox, true, 2, 4)];
+        _cache.SaveMessages(accountId, "Projets", 1, [Header(11), Header(12)]);
+        await mailbox.RefreshAsync();
+        mailbox.Messages.SelectedMessage = mailbox.Messages.Messages.First(m => !m.IsRead);
+        await WaitForAsync(() => mailbox.Reader.Content is not null && !mailbox.Reader.IsLoading);
+
+        // Un dossier qui n'est pas affiché : le serveur, le cache et le compteur suivent.
+        Assert.Equal(1, await mailbox.MarkAllReadAsync(FolderLine(mailbox, "Projets")));
+        Assert.Equal("flags Projets 11", _mail.Batches[^1]);
+        Assert.All(_cache.GetMessages(accountId, "Projets", 0, 10), m => Assert.True(m.IsRead));
+        Assert.Equal(0, FolderLine(mailbox, "Projets").Unread);
+
+        // La boîte unifiée : la boîte de réception de chaque compte.
+        Assert.Equal(4, await mailbox.MarkAllReadAsync(mailbox.Items.Single(i => i.IsUnified)));
+        Assert.Equal(["flags INBOX 1,3", "flags INBOX 1,3"], _mail.Batches[^2..]);
+        Assert.All(mailbox.Messages.Messages, m => Assert.True(m.IsRead));
+        Assert.True(mailbox.Reader.IsRead);
+        Assert.Equal(0, mailbox.InboxUnread);
+        Assert.Equal(0, await mailbox.MarkAllReadAsync(mailbox.Items.First(i => i.IsAccount)));
+    }
+
+    [Fact]
     public async Task Emptying_the_trash_asks_first_and_only_touches_the_counted_mails()
     {
         var (mailbox, accountId) = await OpenWithFoldersAsync();

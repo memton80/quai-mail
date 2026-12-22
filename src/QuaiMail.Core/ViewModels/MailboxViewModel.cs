@@ -1073,6 +1073,57 @@ public sealed partial class MailboxViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>« Tout marquer comme lu » : tout le dossier, pas seulement les mails affichés ; ou toutes les boîtes de réception.</summary>
+    /// <returns>Le nombre de mails marqués lus.</returns>
+    public async Task<int> MarkAllReadAsync(NavItemViewModel item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (!item.CanSelect)
+        {
+            return 0;
+        }
+
+        var marked = 0;
+        var places = _all.Where(i => item.IsUnified ? !i.IsUnified && i.Role == FolderRole.Inbox && i.CanSelect : ReferenceEquals(i, item) || (i.AccountId == item.AccountId && i.Folder == item.Folder)).ToList();
+        foreach (var place in places)
+        {
+            if (_accounts.Find(place.AccountId) is not { } account)
+            {
+                continue;
+            }
+
+            var folder = place.Folder!.FullName;
+            try
+            {
+                var uids = await _mail.GetUidsAsync(account, folder, ReadFilter.Unread);
+                if (uids.Count == 0)
+                {
+                    SetUnread(account.Id, folder, 0);
+                    continue;
+                }
+
+                await _mail.SetFlagsAsync(account, folder, uids, seen: true, flagged: null);
+                _cache.MarkRead(account.Id, folder, uids);
+                var read = uids.ToHashSet();
+                var headers = Messages.Messages.Where(m => m.AccountId == account.Id && m.Folder == folder && read.Contains(m.Uid)).Select(m => m.Header with { IsRead = true }).ToList();
+                Messages.UpdateHeaders(account.Id, folder, headers);
+                foreach (var header in headers)
+                {
+                    Reader.SyncHeader(account.Id, folder, header);
+                }
+
+                SetUnread(account.Id, folder, 0);
+                marked += uids.Count;
+            }
+            catch (MailConnectionException ex)
+            {
+                ShowError(account, ex);
+            }
+        }
+
+        return marked;
+    }
+
     /// <summary>« Vider » n'est proposé que pour la corbeille et les indésirables.</summary>
     public static bool CanEmpty(NavItemViewModel item)
     {
