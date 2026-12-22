@@ -763,6 +763,51 @@ public sealed class MailViewModelsTests : IDisposable
     }
 
     [Fact]
+    public async Task Choosing_a_mail_while_writing_really_shows_it_and_keeps_the_draft_aside()
+    {
+        var (mailbox, _) = await OpenInboxAsync();
+        var draft = new Draft { Subject = "En cours", Body = "Texte pas fini" };
+        _shell.OpenDraft(draft);
+        var message = mailbox.Messages.Messages.First(m => !m.IsRead);
+
+        mailbox.Messages.SetSelection([message]);
+        await WaitForAsync(() => mailbox.Reader.Content?.Uid == message.Uid && message.IsRead);
+
+        // Marqué lu : il doit donc être visible, pas caché derrière la rédaction.
+        Assert.False(_shell.ShowsDraft);
+        Assert.Same(draft, _shell.CurrentDraft);
+        Assert.Equal("Texte pas fini", _shell.CurrentDraft!.Body);
+
+        _shell.ResumeDraftCommand.Execute(null);
+        Assert.True(_shell.ShowsDraft);
+        Assert.Same(draft, _shell.CurrentDraft);
+    }
+
+    [Fact]
+    public async Task A_mail_reopened_behind_a_restored_draft_is_marked_read_only_once_visible()
+    {
+        // Après une mise à jour : le brouillon revient devant, le mail d'avant dessous (UID 3 : non lu).
+        var account = AddAccount("alice@example.org");
+        _mail.Folders[account.Id] = [new MailFolderInfo("INBOX", "INBOX", 0, FolderRole.Inbox, true, 2, 3)];
+        _mail.Messages["INBOX"] = [Header(1), Header(2), Header(3)];
+        _shell.SelectedAccountId = account.Id;
+        _shell.SelectedFolderPath = "INBOX";
+        _shell.OpenMessageId = "3";
+        _shell.OpenDraft(new Draft { Body = "Brouillon restauré" });
+        var mailbox = Mailbox();
+
+        await mailbox.LoadAsync();
+        await WaitForAsync(() => mailbox.Reader.Content is { Uid: 3 } && !mailbox.Reader.IsLoading);
+        await Task.Delay(50, TestContext.Current.CancellationToken);
+
+        Assert.True(_shell.ShowsDraft);
+        Assert.Empty(_mail.FlagChanges);
+
+        _shell.CurrentDraft = null;
+        await WaitForAsync(() => _mail.FlagChanges.Contains((3u, true, null)));
+    }
+
+    [Fact]
     public async Task Another_folder_closes_the_open_message()
     {
         var (mailbox, account) = await OpenInboxAsync();

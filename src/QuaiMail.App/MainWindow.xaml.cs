@@ -51,6 +51,9 @@ public sealed partial class MainWindow : Window
 
         // Clic n'importe où sur la ligne d'un compte : replier / déplier (la liste a déjà traité le clic pour la sélection).
         NavList.AddHandler(UIElement.TappedEvent, new TappedEventHandler(OnNavTapped), true);
+
+        // Clic sur le mail déjà choisi pendant la rédaction : la sélection ne change pas, mais le mail doit se montrer.
+        MessageList.AddHandler(UIElement.TappedEvent, new TappedEventHandler(OnMessageTapped), true);
         Mailbox.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MailboxViewModel.SelectedItem))
@@ -717,6 +720,14 @@ public sealed partial class MainWindow : Window
         }
 
         return element is ListViewItem container ? NavList.ItemFromContainer(container) as NavItemViewModel : null;
+    }
+
+    private void OnMessageTapped(object sender, TappedRoutedEventArgs e)
+    {
+        if ((e.OriginalSource as FrameworkElement)?.DataContext is MessageItemViewModel message)
+        {
+            Mailbox.OnMessageTapped(message);
+        }
     }
 
     /// <summary>

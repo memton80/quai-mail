@@ -72,6 +72,9 @@
   <data name="Draft_Current" xml:space="preserve">
     <value>Brouillon en cours</value>
   </data>
+  <data name="Draft_Resume" xml:space="preserve">
+    <value>Reprendre</value>
+  </data>
   <data name="Draft_NoSubject" xml:space="preserve">
     <value>(sans objet)</value>
   </data>

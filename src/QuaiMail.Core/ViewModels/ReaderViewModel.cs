@@ -41,6 +41,7 @@ public sealed partial class ReaderViewModel : ObservableObject
     private string? _folder;
     private MessageHeader? _header;
     private bool _imagesAllowed;
+    private bool _markWhenShown;
     private MessageContent? _content;
 
     public ReaderViewModel(
@@ -92,6 +93,24 @@ public sealed partial class ReaderViewModel : ObservableObject
 
     /// <summary>Lu / non lu ou étoile changé : la liste et le cache suivent.</summary>
     public event EventHandler<MessageChange>? HeaderChanged;
+
+    /// <summary>
+    /// Volet caché par le message en cours d'écriture. Un mail ouvert dessous n'est pas marqué lu tant qu'il n'est pas
+    /// visible ; il l'est dès que la rédaction se ferme ou passe de côté.
+    /// </summary>
+    public bool IsCovered
+    {
+        get;
+        set
+        {
+            field = value;
+            if (!value && _markWhenShown)
+            {
+                _markWhenShown = false;
+                _ = SetFlagsAsync(seen: true, flagged: null);
+            }
+        }
+    }
 
     /// <summary>Compte du mail affiché (pour y répondre).</summary>
     public Account? Account => _account;
@@ -230,6 +249,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         _folder = folder;
         _header = header;
         _imagesAllowed = !_settings.Current.BlockRemoteImages;
+        _markWhenShown = false;
         Content = null;
         HasMessage = true;
         ErrorMessage = null;
@@ -306,7 +326,16 @@ public sealed partial class ReaderViewModel : ObservableObject
             }
         }
 
-        if (!header.IsRead)
+        if (header.IsRead)
+        {
+            return;
+        }
+
+        if (IsCovered)
+        {
+            _markWhenShown = true;
+        }
+        else
         {
             await SetFlagsAsync(seen: true, flagged: null);
         }
@@ -467,6 +496,7 @@ public sealed partial class ReaderViewModel : ObservableObject
     public void Clear()
     {
         _loading?.Cancel();
+        _markWhenShown = false;
         _account = null;
         _folder = null;
         _header = null;

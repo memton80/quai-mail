@@ -498,13 +498,26 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <views:ReaderView x:Name="ReaderPane" Grid.RowSpan="2" />
+                        <!-- Message en cours mis de côté pour lire un mail : « Reprendre » le remet devant, tel quel. -->
+                        <InfoBar
+                            IsOpen="{x:Bind Shell.IsDraftSetAside, Mode=OneWay}"
+                            Message="{x:Bind Shell.DraftTitle, Mode=OneWay}"
+                            Severity="Informational"
+                            Style="{StaticResource DraftAsideBarStyle}"
+                            Title="{l:Str Key=Draft_Current}"
+                            Visibility="{x:Bind ui:UiHelpers.VisibleIf(Shell.IsDraftSetAside), Mode=OneWay}">
+                            <InfoBar.ActionButton>
+                                <Button Command="{x:Bind Shell.ResumeDraftCommand}" Content="{l:Str Key=Draft_Resume}" />
+                            </InfoBar.ActionButton>
+                        </InfoBar>
+
+                        <views:ReaderView x:Name="ReaderPane" Grid.Row="1" />
 
                         <!-- Message en cours d'écriture (brouillon gardé et rouvert après une mise à jour compris). -->
                         <views:ComposerView
                             x:Name="ComposerPane"
                             Grid.RowSpan="2"
-                            Visibility="{x:Bind ui:UiHelpers.VisibleIf(Composer.IsOpen), Mode=OneWay}" />
+                            Visibility="{x:Bind ui:UiHelpers.VisibleIf(Shell.ShowsDraft), Mode=OneWay}" />
                     </Grid>
                 </Grid>
             </Border>

@@ -76,6 +76,11 @@ public sealed partial class ComposerViewModel : ObservableObject
             {
                 Load(_shell.CurrentDraft);
             }
+            else if (e.PropertyName == nameof(ShellViewModel.IsDraftSetAside) && _shell.IsDraftSetAside)
+            {
+                // Mis de côté pour lire un mail : enregistré tout de suite, sans attendre le prochain enregistrement automatique.
+                SaveLocal();
+            }
         };
         Load(_shell.CurrentDraft);
         if (_pgp is not null)

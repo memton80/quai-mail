@@ -35,6 +35,7 @@ public sealed partial class MailboxViewModel : ObservableObject
     private readonly HashSet<string> _collapsed;
     private List<NavItemViewModel> _all = [];
     private bool _rebuilding;
+    private bool _reopening;
 
     public MailboxViewModel(
         AccountStore accounts,
@@ -72,6 +73,14 @@ public sealed partial class MailboxViewModel : ObservableObject
             }
         };
         Reader.HeaderChanged += (_, change) => OnHeaderChanged(change);
+        Reader.IsCovered = _shell.ShowsDraft;
+        _shell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ShellViewModel.ShowsDraft))
+            {
+                Reader.IsCovered = _shell.ShowsDraft;
+            }
+        };
     }
 
     /// <summary>Lignes affichées : la boîte unifiée, chaque compte, et les dossiers des comptes dépliés.</summary>
@@ -365,7 +374,28 @@ public sealed partial class MailboxViewModel : ObservableObject
         if (toReopen is not null && Messages.FolderName == folder.FullName && Messages.SelectedMessage is null
             && Messages.Messages.FirstOrDefault(m => m.Uid.ToString(System.Globalization.CultureInfo.InvariantCulture) == toReopen) is { } message)
         {
-            Messages.SelectedMessage = message;
+            // Rouvert par Quai Mail, pas par l'utilisateur : un brouillon restauré reste devant.
+            _reopening = true;
+            try
+            {
+                Messages.SelectedMessage = message;
+            }
+            finally
+            {
+                _reopening = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Clic sur le mail déjà choisi (la sélection ne change pas) : s'il est caché par le message en cours d'écriture,
+    /// celui-ci passe de côté.
+    /// </summary>
+    public void OnMessageTapped(MessageItemViewModel message)
+    {
+        if (ReferenceEquals(message, Messages.SelectedMessage) && Messages.SelectedMessages.Count <= 1)
+        {
+            _shell.SetDraftAside();
         }
     }
 
@@ -379,6 +409,13 @@ public sealed partial class MailboxViewModel : ObservableObject
         if (Reader.HasMessage && Reader.Uid == message.Uid && Reader.Account?.Id == account.Id && Reader.Folder == message.Folder)
         {
             return;
+        }
+
+        // Mail choisi pendant la rédaction : il s'affiche vraiment (le message en cours passe de côté, enregistré, et
+        // « Reprendre » y revient) au lieu d'être marqué lu derrière la rédaction.
+        if (!_reopening)
+        {
+            _shell.SetDraftAside();
         }
 
         _shell.OpenMessageId = message.Uid.ToString(System.Globalization.CultureInfo.InvariantCulture);

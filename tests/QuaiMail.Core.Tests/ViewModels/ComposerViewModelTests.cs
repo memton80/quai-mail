@@ -198,6 +198,23 @@ public sealed class ComposerViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_draft_set_aside_to_read_a_mail_is_saved_at_once_and_comes_back_intact()
+    {
+        var composer = Composer();
+        await composer.NewAsync(null);
+        composer.To = "lea@example.org";
+        composer.Body = "Pas encore enregistré";
+
+        _shell.SetDraftAside();
+
+        Assert.Equal("Pas encore enregistré", _drafts.Load(composer.Draft!.Id)?.Body);
+        Assert.True(composer.IsOpen);
+        _shell.ResumeDraft();
+        Assert.Equal(("lea@example.org", "Pas encore enregistré"), (composer.To, composer.Body));
+        Assert.Empty(_dialogs.AskedDrafts);
+    }
+
+    [Fact]
     public async Task Attached_files_are_copied_and_can_be_removed()
     {
         var composer = Composer();

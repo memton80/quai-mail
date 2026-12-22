@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using QuaiMail.Core.Drafts;
@@ -52,9 +53,37 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasDraft))]
     [NotifyPropertyChangedFor(nameof(DraftTitle))]
+    [NotifyPropertyChangedFor(nameof(ShowsDraft))]
     public partial Draft? CurrentDraft { get; set; }
 
     public bool HasDraft => CurrentDraft is not null;
+
+    /// <summary>
+    /// Message en cours mis de côté pour lire un mail (clic dans la liste pendant la rédaction) : il reste ouvert et
+    /// enregistré ; « Reprendre » le remet devant.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsDraft))]
+    public partial bool IsDraftSetAside { get; private set; }
+
+    /// <summary>La rédaction est devant : elle cache le volet de lecture.</summary>
+    public bool ShowsDraft => HasDraft && !IsDraftSetAside;
+
+    /// <summary>Le volet de lecture passe devant le message en cours (rien n'est fermé ni perdu).</summary>
+    public void SetDraftAside()
+    {
+        if (HasDraft)
+        {
+            OnPropertyChanged(nameof(DraftTitle));
+            IsDraftSetAside = true;
+        }
+    }
+
+    /// <summary>« Reprendre » : le message mis de côté revient devant, tel quel.</summary>
+    [RelayCommand]
+    public void ResumeDraft() => IsDraftSetAside = false;
+
+    partial void OnCurrentDraftChanged(Draft? value) => IsDraftSetAside = false;
 
     /// <summary>Objet du brouillon en cours, ou « (sans objet) ».</summary>
     public string DraftTitle =>

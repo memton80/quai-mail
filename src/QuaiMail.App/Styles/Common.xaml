@@ -584,6 +584,12 @@
         <Setter Property="FontSize" Value="10" />
     </Style>
 
+    <!-- Message en cours mis de côté : bandeau en haut du volet de lecture. -->
+    <Style x:Key="DraftAsideBarStyle" TargetType="InfoBar">
+        <Setter Property="Margin" Value="12,12,12,0" />
+        <Setter Property="IsClosable" Value="False" />
+    </Style>
+
     <!-- Brouillon en cours, dans le volet de lecture. -->
     <Style x:Key="DraftCardStyle" TargetType="Border">
         <Setter Property="Margin" Value="16,0,16,16" />
