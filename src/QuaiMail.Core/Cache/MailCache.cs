@@ -9,15 +9,24 @@ namespace QuaiMail.Core.Cache;
 public sealed record SearchHit(string AccountId, string Folder, MessageHeader Header);
 
 /// <summary>
-/// Cache local des dossiers et des en-têtes (SQLite, <c>%LOCALAPPDATA%\QuaiMail\cache\mail.db</c>) : il permet
-/// d'afficher tout de suite ce qui était là la dernière fois. Le serveur reste la référence : le fichier peut être
-/// effacé à tout moment (<see cref="Clear"/>), il se reconstruit. Une base d'un autre format, ou illisible, est
-/// simplement recréée.
+/// Cache local des dossiers, des en-têtes et des mails déjà lus (SQLite, <c>%LOCALAPPDATA%\QuaiMail\cache\mail.db</c>) :
+/// il permet d'afficher tout de suite ce qui était là la dernière fois, et de relire un mail sans connexion. Le serveur
+/// reste la référence : le fichier peut être effacé à tout moment (<see cref="Clear"/>), il se reconstruit. Une base de
+/// la version précédente est mise à niveau sans rien perdre ; illisible, elle est simplement recréée.
 /// </summary>
 public sealed class MailCache
 {
-    /// <summary>Version du schéma (<c>PRAGMA user_version</c>) : une autre valeur fait recréer la base.</summary>
-    internal const int SchemaVersion = 2;
+    /// <summary>Version du schéma (<c>PRAGMA user_version</c>), atteinte depuis <see cref="BaseVersion"/> par <see cref="Upgrades"/>.</summary>
+    internal const int SchemaVersion = 3;
+
+    /// <summary>Plus ancien format repris (0.4.0 à 0.14.0) ; un format plus ancien, ou inconnu, fait recréer la base.</summary>
+    private const int BaseVersion = 2;
+
+    /// <summary>Un mail plus gros (grosses pièces jointes) n'est pas gardé : il est relu sur le serveur.</summary>
+    internal long MaxContentSize { get; init; } = 10L * 1024 * 1024;
+
+    /// <summary>Place maximale des mails gardés : au-delà, ceux lus il y a le plus longtemps sont oubliés.</summary>
+    internal long MaxContentTotal { get; init; } = 200L * 1024 * 1024;
 
     private readonly string _path;
     private readonly ILogger _logger;
@@ -275,6 +284,77 @@ public sealed class MailCache
             transaction.Commit();
         });
 
+    /// <summary>
+    /// Garde un mail complet (MIME, pièces jointes comprises) pour le relire sans connexion. Seulement s'il est dans le
+    /// cache : son contenu part avec son en-tête (supprimé, déplacé, dossier renuméroté).
+    /// </summary>
+    public void SaveContent(string accountId, string folder, uint uid, byte[] mime)
+    {
+        ArgumentNullException.ThrowIfNull(mime);
+        if (mime.Length == 0 || mime.Length > MaxContentSize)
+        {
+            return;
+        }
+
+        Run(connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            Execute(
+                connection,
+                transaction,
+                """
+                INSERT INTO contents (account, folder, uid, size, used, mime)
+                SELECT $account, $folder, $uid, $size, (SELECT COALESCE(MAX(used), 0) + 1 FROM contents), $mime
+                WHERE EXISTS (SELECT 1 FROM messages WHERE account = $account AND folder = $folder AND uid = $uid)
+                ON CONFLICT (account, folder, uid) DO UPDATE SET size = excluded.size, used = excluded.used, mime = excluded.mime
+                """,
+                ("$account", accountId),
+                ("$folder", folder),
+                ("$uid", (long)uid),
+                ("$size", (long)mime.Length),
+                ("$mime", mime));
+            Execute(
+                connection,
+                transaction,
+                """
+                DELETE FROM contents WHERE rowid IN (
+                    SELECT id FROM (SELECT rowid AS id, SUM(size) OVER (ORDER BY used DESC) AS total FROM contents) WHERE total > $max)
+                """,
+                ("$max", MaxContentTotal));
+            transaction.Commit();
+        });
+    }
+
+    /// <summary>Mail complet gardé par <see cref="SaveContent"/>, <c>null</c> s'il ne l'est pas (ou plus).</summary>
+    public byte[]? GetContent(string accountId, string folder, uint uid) =>
+        Query(connection =>
+        {
+            byte[]? mime;
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = "SELECT mime FROM contents WHERE account = $account AND folder = $folder AND uid = $uid";
+                command.Parameters.AddWithValue("$account", accountId);
+                command.Parameters.AddWithValue("$folder", folder);
+                command.Parameters.AddWithValue("$uid", (long)uid);
+                mime = command.ExecuteScalar() as byte[];
+            }
+
+            if (mime is not null)
+            {
+                using var transaction = connection.BeginTransaction();
+                Execute(
+                    connection,
+                    transaction,
+                    "UPDATE contents SET used = (SELECT MAX(used) + 1 FROM contents) WHERE account = $account AND folder = $folder AND uid = $uid",
+                    ("$account", accountId),
+                    ("$folder", folder),
+                    ("$uid", (long)uid));
+                transaction.Commit();
+            }
+
+            return mime;
+        });
+
     /// <summary>Retire un mail (déplacé, supprimé).</summary>
     public void RemoveMessage(string accountId, string folder, uint uid) => RemoveMessages(accountId, folder, [uid]);
 
@@ -435,7 +515,7 @@ public sealed class MailCache
 
     private string ConnectionString => new SqliteConnectionStringBuilder { DataSource = _path, Mode = SqliteOpenMode.ReadWriteCreate, Pooling = true }.ToString();
 
-    /// <summary>Crée la base, ou la recrée si elle est d'une autre version ou illisible.</summary>
+    /// <summary>Crée la base, la met à niveau, ou la recrée si elle est d'un format inconnu ou illisible.</summary>
     private void Prepare()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_path))!);
@@ -474,21 +554,63 @@ public sealed class MailCache
         {
             pragma.CommandText = "PRAGMA journal_mode = WAL;";
             pragma.ExecuteNonQuery();
-            var version = QueryVersion(connection);
-            if (version == SchemaVersion)
-            {
-                return true;
-            }
-
-            if (version != 0)
-            {
-                _logger.LogInformation("Cache local d'une autre version ({Version}), recréé", version);
-                return false;
-            }
         }
 
-        using var create = connection.CreateCommand();
-        create.CommandText = $"""
+        var version = QueryVersion(connection);
+        if (version is not 0 and (< BaseVersion or > SchemaVersion))
+        {
+            _logger.LogInformation("Cache local d'une autre version ({Version}), recréé", version);
+            return false;
+        }
+
+        if (version == 0)
+        {
+            Script(connection, BaseSchema, BaseVersion);
+            version = BaseVersion;
+        }
+        else if (version < SchemaVersion)
+        {
+            _logger.LogInformation("Cache local de la version {Version} mis à niveau, sans rien perdre", version);
+        }
+
+        while (version < SchemaVersion)
+        {
+            version++;
+            Script(connection, Upgrades[version], version);
+        }
+
+        return true;
+    }
+
+    /// <summary>Un script de schéma et son numéro de version, d'un bloc : une coupure au milieu ne laisse rien à moitié fait.</summary>
+    private static void Script(SqliteConnection connection, string sql, long version)
+    {
+        using var transaction = connection.BeginTransaction();
+        Execute(connection, transaction, sql);
+        Execute(connection, transaction, $"PRAGMA user_version = {version}");
+        transaction.Commit();
+    }
+
+    /// <summary>Ce qui mène d'une version à la suivante (clé : version atteinte). Les données déjà là restent.</summary>
+    private static readonly Dictionary<long, string> Upgrades = new()
+    {
+        // Mails déjà lus gardés entiers ; l'index de recherche ne bouge plus quand seuls les drapeaux changent.
+        [3] = """
+            CREATE TABLE contents (
+                account TEXT NOT NULL, folder TEXT NOT NULL, uid INTEGER NOT NULL, size INTEGER NOT NULL,
+                used INTEGER NOT NULL, mime BLOB NOT NULL, PRIMARY KEY (account, folder, uid));
+            CREATE TRIGGER messages_ad_content AFTER DELETE ON messages BEGIN
+                DELETE FROM contents WHERE account = old.account AND folder = old.folder AND uid = old.uid;
+            END;
+            DROP TRIGGER messages_au;
+            CREATE TRIGGER messages_au AFTER UPDATE OF subject, sender, body ON messages BEGIN
+                INSERT INTO search (search, rowid, subject, sender, body) VALUES ('delete', old.rowid, old.subject, old.sender, old.body);
+                INSERT INTO search (rowid, subject, sender, body) VALUES (new.rowid, new.subject, new.sender, new.body);
+            END;
+            """,
+    };
+
+    private const string BaseSchema = """
             CREATE TABLE folders (
                 account TEXT NOT NULL, full_name TEXT NOT NULL, name TEXT NOT NULL, depth INTEGER NOT NULL,
                 role INTEGER NOT NULL, can_select INTEGER NOT NULL, unread INTEGER NOT NULL, total INTEGER NOT NULL,
@@ -511,11 +633,7 @@ public sealed class MailCache
                 INSERT INTO search (search, rowid, subject, sender, body) VALUES ('delete', old.rowid, old.subject, old.sender, old.body);
                 INSERT INTO search (rowid, subject, sender, body) VALUES (new.rowid, new.subject, new.sender, new.body);
             END;
-            PRAGMA user_version = {SchemaVersion};
             """;
-        create.ExecuteNonQuery();
-        return true;
-    }
 
     private static long QueryVersion(SqliteConnection connection)
     {

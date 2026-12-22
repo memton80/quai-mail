@@ -490,6 +490,16 @@ internal static class SmokeTest
         await CaptureAsync(hwnd, directory, "12-pieces-dans-le-corps.png", report);
         report.Add("Mail chiffré expliqué ; PDF et photo envoyés « dans le corps » proposés en pièces jointes");
 
+        // Sans connexion : un mail déjà lu se relit depuis le cache ; un mail jamais ouvert dit pourquoi il manque.
+        mail.Offline = true;
+        messages.SelectedMessage = messages.Messages.First(m => m.Uid == SmokeMailService.EncryptedUid);
+        await WaitForAsync(() => reader.Content?.Uid == SmokeMailService.EncryptedUid && !reader.IsLoading, "mail déjà lu, relu sans connexion");
+        Check(!reader.HasError && reader.IsEncrypted, "mail relu sans connexion incomplet");
+        messages.SelectedMessage = messages.Messages.First(m => m.Uid == 100);
+        await WaitForAsync(() => reader.HasError && !reader.IsLoading, "mail jamais lu : erreur sans connexion");
+        mail.Offline = false;
+        report.Add("Hors connexion : un mail déjà lu se relit depuis le cache");
+
         // Retour au mail piégé (la suite y répond).
         messages.SelectedMessage = messages.Messages.First(m => m.Uid == SmokeMailService.TrappedUid);
         await WaitForAsync(() => reader.Content?.Uid == SmokeMailService.TrappedUid && !reader.IsLoading, "retour au mail piégé");

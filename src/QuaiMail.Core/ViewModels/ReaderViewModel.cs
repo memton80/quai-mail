@@ -24,6 +24,7 @@ namespace QuaiMail.Core.ViewModels;
 public sealed partial class ReaderViewModel : ObservableObject
 {
     private readonly IMailService _mail;
+    private readonly MessageLoader _loader;
     private readonly Cache.MailCache? _cache;
     private readonly ISettingsService _settings;
     private readonly IDialogService _dialogs;
@@ -59,6 +60,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         SignatureChecker? signatures = null)
     {
         _mail = mail;
+        _loader = new MessageLoader(mail, cache);
         _signatures = signatures;
         _safety = safety;
         _trusted = trusted;
@@ -109,7 +111,7 @@ public sealed partial class ReaderViewModel : ObservableObject
             if (!value && _markWhenShown)
             {
                 _markWhenShown = false;
-                _ = SetFlagsAsync(seen: true, flagged: null);
+                _ = SetFlagsAsync(seen: true, flagged: null, quiet: true);
             }
         }
     }
@@ -264,7 +266,10 @@ public sealed partial class ReaderViewModel : ObservableObject
     [ObservableProperty]
     public partial string LookUpKeyText { get; set; }
 
-    /// <summary>Ouvre un mail : en-têtes tout de suite, puis le contenu ; marqué lu sur le serveur s'il ne l'était pas.</summary>
+    /// <summary>
+    /// Ouvre un mail : en-têtes tout de suite, puis le contenu (du cache s'il a déjà été lu, même sans connexion) ; marqué
+    /// lu sur le serveur s'il ne l'était pas.
+    /// </summary>
     public async Task ShowAsync(Account account, string folder, MessageHeader header)
     {
         _loading?.Cancel();
@@ -297,7 +302,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         IsLoading = true;
         try
         {
-            var content = await _mail.GetMessageAsync(account, folder, header.Uid, cancellation.Token);
+            var content = await _loader.LoadAsync(account, folder, header.Uid, cancellation.Token);
             if (cancellation.IsCancellationRequested)
             {
                 return;
@@ -365,7 +370,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         }
         else
         {
-            await SetFlagsAsync(seen: true, flagged: null);
+            await SetFlagsAsync(seen: true, flagged: null, quiet: true);
         }
     }
 
@@ -799,7 +804,10 @@ public sealed partial class ReaderViewModel : ObservableObject
         IsFlagged = header.IsFlagged;
     }
 
-    private async Task SetFlagsAsync(bool? seen, bool? flagged)
+    /// <param name="quiet">
+    /// Marqué lu à l'ouverture, pas à la demande : sans connexion, le mail se lit quand même et reste non lu, sans erreur.
+    /// </param>
+    private async Task SetFlagsAsync(bool? seen, bool? flagged, bool quiet = false)
     {
         if (_account is not { } account || _folder is not { } folder || _header is not { } header)
         {
@@ -812,7 +820,11 @@ public sealed partial class ReaderViewModel : ObservableObject
         }
         catch (MailConnectionException ex)
         {
-            ErrorMessage = MailErrors.Describe(_strings, ex);
+            if (!quiet)
+            {
+                ErrorMessage = MailErrors.Describe(_strings, ex);
+            }
+
             return;
         }
 

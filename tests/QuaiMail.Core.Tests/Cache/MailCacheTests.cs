@@ -144,6 +144,100 @@ public sealed class MailCacheTests : IDisposable
     }
 
     [Fact]
+    public void A_read_mail_is_kept_whole_and_leaves_with_its_header()
+    {
+        _cache.SaveMessages("a", "INBOX", 1, [Header(1), Header(2)]);
+        _cache.SaveContent("a", "INBOX", 1, "Mail 1"u8.ToArray());
+        _cache.SaveContent("a", "INBOX", 2, "Mail 2"u8.ToArray());
+        _cache.SaveContent("a", "INBOX", 9, "Inconnu"u8.ToArray());
+
+        Assert.Equal("Mail 1"u8.ToArray(), _cache.GetContent("a", "INBOX", 1));
+        Assert.Null(_cache.GetContent("a", "INBOX", 9));
+        Assert.Null(_cache.GetContent("b", "INBOX", 1));
+
+        // Lu, étoile : le contenu reste ; supprimé, ou dossier renuméroté : il part.
+        _cache.SaveMessages("a", "INBOX", 1, [Header(1) with { IsRead = true }]);
+        Assert.NotNull(_cache.GetContent("a", "INBOX", 1));
+        _cache.RemoveMessage("a", "INBOX", 1);
+        Assert.Null(_cache.GetContent("a", "INBOX", 1));
+        _cache.SaveMessages("a", "INBOX", 2, [Header(2)]);
+        Assert.Null(_cache.GetContent("a", "INBOX", 2));
+    }
+
+    [Fact]
+    public void Kept_mails_have_a_limit_and_the_least_recently_read_make_room()
+    {
+        var cache = new MailCache(_temp.File("petit.db")) { MaxContentSize = 60, MaxContentTotal = 100 };
+        cache.SaveMessages("a", "INBOX", 1, [Header(1), Header(2), Header(3), Header(4)]);
+        cache.SaveContent("a", "INBOX", 1, new byte[40]);
+        cache.SaveContent("a", "INBOX", 2, new byte[40]);
+        Assert.NotNull(cache.GetContent("a", "INBOX", 1));
+
+        cache.SaveContent("a", "INBOX", 3, new byte[40]);
+        cache.SaveContent("a", "INBOX", 4, new byte[61]);
+
+        Assert.NotNull(cache.GetContent("a", "INBOX", 1));
+        Assert.Null(cache.GetContent("a", "INBOX", 2));
+        Assert.NotNull(cache.GetContent("a", "INBOX", 3));
+        Assert.Null(cache.GetContent("a", "INBOX", 4));
+    }
+
+    /// <summary>Base écrite par Quai Mail 0.14.0 (schéma 2) : dossiers, en-têtes et texte déjà indexé restent.</summary>
+    [Fact]
+    public void The_cache_of_the_previous_version_is_upgraded_without_losing_anything()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_cache.FilePath)!);
+        using (var connection = new SqliteConnection($"Data Source={_cache.FilePath};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE folders (
+                    account TEXT NOT NULL, full_name TEXT NOT NULL, name TEXT NOT NULL, depth INTEGER NOT NULL,
+                    role INTEGER NOT NULL, can_select INTEGER NOT NULL, unread INTEGER NOT NULL, total INTEGER NOT NULL,
+                    position INTEGER NOT NULL, PRIMARY KEY (account, full_name));
+                CREATE TABLE messages (
+                    account TEXT NOT NULL, folder TEXT NOT NULL, uid INTEGER NOT NULL, uid_validity INTEGER NOT NULL,
+                    subject TEXT NOT NULL, from_name TEXT NOT NULL, from_address TEXT NOT NULL, date INTEGER NOT NULL,
+                    is_read INTEGER NOT NULL, is_flagged INTEGER NOT NULL, size INTEGER NOT NULL,
+                    sender TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '',
+                    PRIMARY KEY (account, folder, uid));
+                CREATE VIRTUAL TABLE search USING fts5(
+                    subject, sender, body, content = 'messages', content_rowid = 'rowid', tokenize = 'unicode61 remove_diacritics 2');
+                CREATE TRIGGER messages_ai AFTER INSERT ON messages BEGIN
+                    INSERT INTO search (rowid, subject, sender, body) VALUES (new.rowid, new.subject, new.sender, new.body);
+                END;
+                CREATE TRIGGER messages_ad AFTER DELETE ON messages BEGIN
+                    INSERT INTO search (search, rowid, subject, sender, body) VALUES ('delete', old.rowid, old.subject, old.sender, old.body);
+                END;
+                CREATE TRIGGER messages_au AFTER UPDATE ON messages BEGIN
+                    INSERT INTO search (search, rowid, subject, sender, body) VALUES ('delete', old.rowid, old.subject, old.sender, old.body);
+                    INSERT INTO search (rowid, subject, sender, body) VALUES (new.rowid, new.subject, new.sender, new.body);
+                END;
+                PRAGMA user_version = 2;
+                INSERT INTO folders VALUES ('a', 'INBOX', 'INBOX', 0, 1, 1, 3, 4, 0);
+                INSERT INTO messages VALUES ('a', 'INBOX', 7, 5, 'Devis', 'Léa', 'lea@example.org', 1764057600000, 1, 1, 900, 'Léa lea@example.org', 'texte sur la véranda');
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        Assert.Equal([new MailFolderInfo("INBOX", "INBOX", 0, FolderRole.Inbox, true, 3, 4)], _cache.GetFolders("a"));
+        var kept = Assert.Single(_cache.GetMessages("a", "INBOX", 0, 10));
+        Assert.Equal(new MessageHeader(7, "Devis", "Léa", "lea@example.org", DateTimeOffset.FromUnixTimeMilliseconds(1764057600000), true, true, 900), kept);
+        Assert.Equal(7u, Assert.Single(_cache.Search("veranda", 10)).Header.Uid);
+
+        // Et la nouvelle version marche dessus : contenu gardé, recherche à jour, effacement complet.
+        _cache.SaveContent("a", "INBOX", 7, "Mail"u8.ToArray());
+        Assert.NotNull(_cache.GetContent("a", "INBOX", 7));
+        _cache.IndexBody("a", "INBOX", 7, "pergola");
+        Assert.Empty(_cache.Search("veranda", 10));
+        Assert.Single(_cache.Search("pergola", 10));
+        _cache.RemoveMessage("a", "INBOX", 7);
+        Assert.Empty(_cache.Search("pergola", 10));
+        Assert.Null(_cache.GetContent("a", "INBOX", 7));
+    }
+
+    [Fact]
     public void Folders_that_disappeared_take_their_headers_with_them()
     {
         _cache.SaveFolders("a", [new MailFolderInfo("Ancien", "Ancien", 0, FolderRole.None, true, 0, 1)]);

@@ -29,11 +29,15 @@ public enum MailEncryption
 /// </summary>
 public sealed class MessageContent
 {
+    private static readonly FormatOptions AsReceived = CreateAsReceived();
+
+    private readonly MimeMessage _message;
     private readonly IReadOnlyList<MimeEntity> _attachments;
     private readonly Dictionary<string, MimePart> _images;
 
     private MessageContent(uint uid, MimeMessage message)
     {
+        _message = message;
         Uid = uid;
         Subject = message.Subject ?? string.Empty;
         var from = message.From.Mailboxes.FirstOrDefault();
@@ -192,6 +196,17 @@ public sealed class MessageContent
         using var buffer = new MemoryStream();
         await part.Content.DecodeToAsync(buffer, cancellationToken).ConfigureAwait(false);
         return (part.ContentType.MimeType, buffer.ToArray());
+    }
+
+    /// <summary>Le mail complet, tel que reçu (en-têtes, corps, pièces jointes, signature).</summary>
+    public Task WriteMessageAsync(Stream destination, CancellationToken cancellationToken = default) =>
+        _message.WriteToAsync(AsReceived, destination, cancellationToken);
+
+    private static FormatOptions CreateAsReceived()
+    {
+        var options = FormatOptions.Default.Clone();
+        options.NewLineFormat = NewLineFormat.Dos;
+        return options;
     }
 
     /// <summary>Écrit le contenu décodé d'une pièce jointe (enregistrement : voir <c>AtomicFile</c>).</summary>

@@ -436,7 +436,7 @@
     <value>Vider le cache</value>
   </data>
   <data name="Settings_ClearCacheDescription" xml:space="preserve">
-    <value>Efface les dossiers et en-têtes gardés sur cet ordinateur ; tout est relu sur vos serveurs, rien n'est perdu.</value>
+    <value>Efface les dossiers, les en-têtes et les mails déjà lus gardés sur cet ordinateur (200 Mo au plus) ; tout est relu sur vos serveurs, rien n'est perdu.</value>
   </data>
   <data name="Link_Title" xml:space="preserve">
     <value>Ouvrir ce lien ?</value>
