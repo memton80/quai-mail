@@ -649,7 +649,17 @@ internal static class SmokeTest
         await WithTimeout(messages.SearchServerCommand.ExecuteAsync(null), "recherche sur le serveur");
         await WithTimeout(messages.EndSearchAsync(), "fin de la recherche");
         await WaitForAsync(() => !messages.IsLoading && !messages.IsSearching && messages.FolderName == "INBOX", "retour au dossier");
-        report.Add("Recherche : trouvée dans le cache (FTS5, sans accents ni casse), puis sur le serveur");
+
+        // Filtres seuls (sans texte) : expéditeur et pièce jointe.
+        messages.SearchFrom = "Service";
+        messages.SearchAttachments = true;
+        await WithTimeout(window.SearchWithFiltersAsync(), "recherche avec des filtres");
+        Check(messages.IsSearching && messages.Messages.Count > 0 && messages.Messages.All(m => m.Header.HasAttachments && m.Sender == "Service client"), $"filtres de recherche : {messages.Messages.Count} résultat(s)");
+        await Task.Delay(600);
+        await CaptureAsync(hwnd, directory, "16-recherche-filtres.png", report);
+        await WithTimeout(messages.ClearSearchFiltersAsync(), "filtres effacés");
+        await WaitForAsync(() => !messages.IsLoading && !messages.IsSearching && messages.FolderName == "INBOX", "retour au dossier après les filtres");
+        report.Add("Recherche : trouvée dans le cache (FTS5, sans accents ni casse), puis sur le serveur ; filtres expéditeur et pièce jointe");
 
         // Réception en direct (simulée) : le mail arrive en tête, le compteur suit ; clic sur sa notification.
         var watcher = (SmokeMailWatcher)services.GetRequiredService<IMailWatcher>();

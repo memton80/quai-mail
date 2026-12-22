@@ -184,11 +184,17 @@ internal static partial class MessageParts
     }
 
     /// <summary>Parties écrites pour les logiciels (accusés de distribution, marque de chiffrement OpenPGP) : rien à enregistrer.</summary>
-    private static bool IsTechnical(ContentType type) =>
+    internal static bool IsTechnical(ContentType type) =>
         type.IsMimeType("message", "delivery-status")
         || type.IsMimeType("message", "disposition-notification")
         || type.IsMimeType("message", "feedback-report")
         || type.IsMimeType("application", "pgp-encrypted");
+
+    /// <summary>Signature du mail lui-même (OpenPGP, S/MIME) : pas un document joint par l'expéditeur.</summary>
+    internal static bool IsSignature(ContentType type) =>
+        type.IsMimeType("application", "pgp-signature")
+        || type.IsMimeType("application", "pkcs7-signature")
+        || type.IsMimeType("application", "x-pkcs7-signature");
 
     private static string Unescape(string id)
     {

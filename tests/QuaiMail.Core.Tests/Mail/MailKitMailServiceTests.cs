@@ -388,7 +388,7 @@ public sealed partial class MailKitMailServiceTests : IAsyncLifetime
         await _service.MoveAsync(account, "INBOX", 119, "Archives/2026", TestContext.Current.CancellationToken);
         Assert.Contains(_imap.Folder("Archives/2026").Messages, m => m.Subject == "Message 119");
 
-        var found = await _service.SearchAsync(account, "INBOX", "Message 11", 5, TestContext.Current.CancellationToken);
+        var found = await _service.SearchAsync(account, "INBOX", new MailSearch { Text = "Message 11" }, 5, TestContext.Current.CancellationToken);
         Assert.Equal([118u, 117u, 116u, 115u, 114u], found.Select(h => h.Uid));
     }
 

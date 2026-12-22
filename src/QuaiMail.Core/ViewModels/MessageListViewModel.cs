@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -789,29 +790,73 @@ public sealed partial class MessageListViewModel : ObservableObject
     /// <summary>Compte d'un résultat de recherche (posé par <see cref="MailboxViewModel"/>).</summary>
     internal Func<string, Account?>? FindAccount { get; set; }
 
+    /// <summary>Filtres de recherche : expéditeur (nom ou adresse), premier et dernier jour, avec pièce jointe.</summary>
+    [ObservableProperty]
+    public partial string? SearchFrom { get; set; }
+
+    [ObservableProperty]
+    public partial DateTimeOffset? SearchSince { get; set; }
+
+    [ObservableProperty]
+    public partial DateTimeOffset? SearchUntil { get; set; }
+
+    [ObservableProperty]
+    public partial bool SearchAttachments { get; set; }
+
+    private MailSearch _search = new();
+
+    /// <summary>Recherche en cours, filtres compris.</summary>
+    internal MailSearch CurrentSearch => _search;
+
+    /// <summary>« Effacer les filtres » : la recherche reprend avec son texte seul (ou s'arrête, sans texte).</summary>
+    [RelayCommand]
+    public Task ClearSearchFiltersAsync()
+    {
+        ResetSearchFilters();
+        return IsSearching ? SearchAsync(SearchText ?? string.Empty) : Task.CompletedTask;
+    }
+
+    private void ResetSearchFilters()
+    {
+        SearchFrom = null;
+        SearchSince = null;
+        SearchUntil = null;
+        SearchAttachments = false;
+    }
+
     /// <summary>
-    /// Recherche plein texte dans le cache (tous comptes et dossiers : en-têtes, et texte des mails déjà lus), affichée
-    /// tout de suite, sans connexion ; puis les serveurs joignables confirment les résultats. Un texte vide revient au
-    /// dossier.
+    /// Recherche plein texte dans le cache (tous comptes et dossiers : en-têtes, et texte des mails déjà lus), avec les
+    /// filtres choisis, affichée tout de suite, sans connexion ; puis les serveurs joignables confirment les résultats.
+    /// Sans texte ni filtre, retour au dossier.
     /// </summary>
     public async Task SearchAsync(string text)
     {
-        if (string.IsNullOrWhiteSpace(text))
+        static DateOnly? Day(DateTimeOffset? date) => date is { } value ? DateOnly.FromDateTime(value.DateTime) : null;
+        var search = new MailSearch
+        {
+            Text = (text ?? string.Empty).Trim(),
+            From = (SearchFrom ?? string.Empty).Trim(),
+            Since = Day(SearchSince),
+            Until = Day(SearchUntil),
+            WithAttachment = SearchAttachments,
+        };
+        if (search.IsEmpty)
         {
             await EndSearchAsync();
             return;
         }
 
         var cancellation = Restart();
-        SearchText = text.Trim();
+        _search = search;
+        SearchText = search.Text;
         IsSearching = true;
         HasMore = false;
         ErrorMessage = null;
-        Title = _strings.Format("Search_Title", SearchText);
+        Title = DescribeSearch(search);
         Messages.Clear();
         SelectedMessage = null;
         var now = _time.GetUtcNow();
-        var hits = _cache.Search(SearchText, 200);
+        var hits = _cache.Search(search, 200);
         foreach (var hit in hits)
         {
             Messages.Add(new MessageItemViewModel(hit.AccountId, hit.Folder, hit.Header, _strings.Get("Draft_NoSubject"), now));
@@ -822,6 +867,36 @@ public sealed partial class MessageListViewModel : ObservableObject
         IsLoading = hits.Count > 0;
         OnPropertyChanged(nameof(IsEmpty));
         await ConfirmHitsAsync(hits, cancellation);
+    }
+
+    /// <summary>« Résultats pour « devis », de Léa, depuis le 01/12/2026, avec pièce jointe » : les filtres se voient toujours.</summary>
+    private string DescribeSearch(MailSearch search)
+    {
+        var filters = new List<string>();
+        if (search.From.Length > 0)
+        {
+            filters.Add(_strings.Format("Search_FilterFrom", search.From));
+        }
+
+        if (search.Since is { } since)
+        {
+            filters.Add(_strings.Format("Search_FilterSince", since.ToString("d", CultureInfo.CurrentCulture)));
+        }
+
+        if (search.Until is { } until)
+        {
+            filters.Add(_strings.Format("Search_FilterUntil", until.ToString("d", CultureInfo.CurrentCulture)));
+        }
+
+        if (search.WithAttachment)
+        {
+            filters.Add(_strings.Get("Search_FilterAttachment"));
+        }
+
+        var described = string.Join(", ", filters);
+        return filters.Count == 0 ? _strings.Format("Search_Title", search.Text)
+            : search.Text.Length == 0 ? _strings.Format("Search_TitleFiltersOnly", described)
+            : _strings.Format("Search_TitleWithFilters", search.Text, described);
     }
 
     /// <summary>
@@ -890,7 +965,7 @@ public sealed partial class MessageListViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSearchServer))]
     public async Task SearchServerAsync()
     {
-        if (_account is not { } account || _folder is not { } folder || SearchText is not { } text)
+        if (_account is not { } account || _folder is not { } folder || _search.IsEmpty)
         {
             return;
         }
@@ -899,7 +974,7 @@ public sealed partial class MessageListViewModel : ObservableObject
         IsLoading = true;
         try
         {
-            var found = await _mail.SearchAsync(account, folder.FullName, text, 200, cancellation.Token);
+            var found = await _mail.SearchAsync(account, folder.FullName, _search, 200, cancellation.Token);
             if (cancellation.IsCancellationRequested)
             {
                 return;
@@ -941,6 +1016,8 @@ public sealed partial class MessageListViewModel : ObservableObject
         IsSearching = false;
         SearchText = null;
         CanSearchServer = false;
+        _search = new MailSearch();
+        ResetSearchFilters();
         if (_account is { } account && _folder is { } folder)
         {
             await ShowAsync(account, folder, _folderTitle ?? folder.Name);

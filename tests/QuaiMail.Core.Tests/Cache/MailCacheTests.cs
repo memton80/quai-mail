@@ -144,6 +144,32 @@ public sealed class MailCacheTests : IDisposable
     }
 
     [Fact]
+    public void Search_combines_words_sender_days_and_attachments()
+    {
+        static DateTimeOffset Noon(int day) => new(DateTime.SpecifyKind(new DateTime(2026, 12, day, 12, 0, 0), DateTimeKind.Local));
+        _cache.SaveMessages("a", "INBOX", 1,
+        [
+            new MessageHeader(1, "Facture de gaz", "EDF", "facture@example.org", Noon(1), true, false, 10) { HasAttachments = true },
+            new MessageHeader(2, "Facture d'eau", "Mairie de Lyon", "eau@example.org", Noon(10), true, false, 10) { HasAttachments = true, MessageId = "m2", Thread = "m0 m1", IsAnswered = true, IsForwarded = true, Preview = "Bonjour" },
+            new MessageHeader(3, "Léa et la mairie", "Hugo", "hugo@example.org", Noon(11), true, false, 10),
+        ]);
+        uint[] Find(MailSearch search) => [.. _cache.Search(search, 10).Select(h => h.Header.Uid)];
+
+        Assert.Equal([2u], Find(new MailSearch { From = "mairie" }));
+        Assert.Equal([3u, 2u], Find(new MailSearch { Text = "mairie" }));
+        Assert.Equal([2u, 1u], Find(new MailSearch { WithAttachment = true }));
+        Assert.Equal([1u], Find(new MailSearch { Text = "facture", From = "example edf", Until = new DateOnly(2026, 12, 9) }));
+        Assert.Equal([3u, 2u], Find(new MailSearch { Since = new DateOnly(2026, 12, 10), Until = new DateOnly(2026, 12, 11) }));
+        Assert.Empty(Find(new MailSearch { From = "\" OR sender : *" }));
+        Assert.Empty(Find(new MailSearch()));
+
+        // Un en-tête relu sans aperçu ni conversation (réception en direct) ne les efface pas.
+        _cache.SaveMessages("a", "INBOX", 1, [new MessageHeader(2, "Facture d'eau", "Mairie de Lyon", "eau@example.org", Noon(10), true, false, 10) { HasAttachments = true, IsAnswered = true, IsForwarded = true }]);
+        var kept = _cache.GetMessages("a", "INBOX", 1, 1).Single();
+        Assert.Equal(("Bonjour", "m2", "m0 m1", true, true), (kept.Preview, kept.MessageId, kept.Thread, kept.IsAnswered, kept.IsForwarded));
+    }
+
+    [Fact]
     public void A_read_mail_is_kept_whole_and_leaves_with_its_header()
     {
         _cache.SaveMessages("a", "INBOX", 1, [Header(1), Header(2)]);

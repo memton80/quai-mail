@@ -32,6 +32,12 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
     /// <summary>Mails marqués \\Deleted par Quai Mail et pas encore effacés (serveur sans UIDPLUS), par compte et dossier.</summary>
     private readonly ConcurrentDictionary<(string Account, string Folder), HashSet<uint>> _marked = new();
 
+    /// <summary>Comptes dont le serveur décrit mal la structure des mails : lus sans elle (pas de trombone, mais une liste).</summary>
+    private readonly ConcurrentDictionary<string, bool> _withoutStructure = new();
+
+    /// <summary>Au plus ces mails, les plus récents, sont examinés pour trouver ceux qui ont une pièce jointe.</summary>
+    private const int MaxExamined = 2000;
+
     public MailKitMailService(ICredentialStore credentials, ILogger<MailKitMailService>? logger = null, AccessTokens? tokens = null)
         : this(credentials, logger, null, tokens)
     {
@@ -115,7 +121,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
                 if (filter != ReadFilter.All
                     || (count > 0 && (await mailFolder.SearchAsync(MailKit.Search.SearchQuery.Deleted, ct).ConfigureAwait(false)).Count > 0))
                 {
-                    return await SearchedPageAsync(mailFolder, skip, take, filter, ct).ConfigureAwait(false);
+                    return await SearchedPageAsync(account, mailFolder, skip, take, filter, ct).ConfigureAwait(false);
                 }
 
                 var last = count - 1 - skip;
@@ -125,10 +131,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
                 }
 
                 var first = Math.Max(0, last - take + 1);
-                var request = new FetchRequest(
-                    MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Flags
-                    | MessageSummaryItems.InternalDate | MessageSummaryItems.Size);
-                var summaries = await mailFolder.FetchAsync(first, last, request, ct).ConfigureAwait(false);
+                var summaries = await FetchHeadersAsync(account, request => mailFolder.FetchAsync(first, last, request, ct)).ConfigureAwait(false);
                 var headers = summaries
                     .OrderByDescending(s => s.Index)
                     .Select(ToHeader)
@@ -146,7 +149,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
     /// Page cherchée : UID SEARCH (UNSEEN ou SEEN avec un filtre, et UNDELETED) côté serveur, du plus grand UID (le plus
     /// récent) au plus petit, puis les en-têtes de la page seulement.
     /// </summary>
-    private static async Task<MessagePage> SearchedPageAsync(IMailFolder mailFolder, int skip, int take, ReadFilter filter, CancellationToken cancellationToken)
+    private async Task<MessagePage> SearchedPageAsync(Account account, IMailFolder mailFolder, int skip, int take, ReadFilter filter, CancellationToken cancellationToken)
     {
         var query = filter switch
         {
@@ -162,12 +165,31 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             return new MessagePage(mailFolder.UidValidity, uids.Count, []) { UidNext = next };
         }
 
-        var request = new FetchRequest(
-            MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Flags
-            | MessageSummaryItems.InternalDate | MessageSummaryItems.Size);
-        var summaries = await mailFolder.FetchAsync(page, request, cancellationToken).ConfigureAwait(false);
+        var summaries = await FetchHeadersAsync(account, request => mailFolder.FetchAsync(page, request, cancellationToken)).ConfigureAwait(false);
         return new MessagePage(mailFolder.UidValidity, uids.Count, [.. summaries.Select(ToHeader).OrderByDescending(h => h.Uid)]) { UidNext = next };
     }
+
+    /// <summary>
+    /// En-têtes d'une liste, avec la structure des mails (trombone) et leur conversation. Un serveur qui décrit mal un mail
+    /// ferait échouer toute la liste : elle est alors redemandée, une fois pour toutes, sans la structure.
+    /// </summary>
+    private async Task<IList<IMessageSummary>> FetchHeadersAsync(Account account, Func<FetchRequest, Task<IList<IMessageSummary>>> fetch)
+    {
+        var items = MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Flags | MessageSummaryItems.InternalDate | MessageSummaryItems.Size;
+        try
+        {
+            return await fetch(new FetchRequest(_withoutStructure.ContainsKey(account.Id) ? items : items | MessageSummaryItems.BodyStructure | MessageSummaryItems.References)).ConfigureAwait(false);
+        }
+        catch (ImapProtocolException ex) when (_withoutStructure.TryAdd(account.Id, true))
+        {
+            _logger.LogWarning("IMAP {Server} : structure des mails mal décrite, liste relue sans elle", Describe(account.Imap));
+            ex.Data[RetryKey] = true;
+            throw;
+        }
+    }
+
+    /// <summary>Marque une erreur dont la cause vient d'être écartée : la même opération peut être refaite.</summary>
+    private const string RetryKey = "QuaiMail.Retry";
 
     public Task<FolderStates> GetStatesAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default) =>
         WithImapAsync(account, async (client, ct) =>
@@ -406,33 +428,65 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             return true;
         }, cancellationToken);
 
-    public Task<IReadOnlyList<MessageHeader>> SearchAsync(Account account, string folder, string text, int limit, CancellationToken cancellationToken = default) =>
-        WithImapAsync(account, async (client, ct) =>
+    public Task<IReadOnlyList<MessageHeader>> SearchAsync(Account account, string folder, MailSearch search, int limit, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        return WithImapAsync(account, async (client, ct) =>
         {
             var mailFolder = await OpenAsync(client, folder, FolderAccess.ReadOnly, ct).ConfigureAwait(false);
             try
             {
-                var query = MailKit.Search.SearchQuery.SubjectContains(text)
-                    .Or(MailKit.Search.SearchQuery.FromContains(text))
-                    .Or(MailKit.Search.SearchQuery.BodyContains(text));
-                var uids = await mailFolder.SearchAsync(query.And(MailKit.Search.SearchQuery.NotDeleted), ct).ConfigureAwait(false);
-                var newest = uids.OrderByDescending(u => u.Id).Take(limit).ToList();
-                if (newest.Count == 0)
+                var uids = await mailFolder.SearchAsync(ToQuery(search), ct).ConfigureAwait(false);
+                var found = new List<MessageHeader>();
+
+                // Par paquets : la pièce jointe et l'heure exacte se vérifient sur les en-têtes, du plus récent au plus ancien.
+                foreach (var chunk in uids.OrderByDescending(u => u.Id).Take(MaxExamined).Chunk(Math.Max(1, limit)))
                 {
-                    return (IReadOnlyList<MessageHeader>)[];
+                    var summaries = await FetchHeadersAsync(account, request => mailFolder.FetchAsync(chunk, request, ct)).ConfigureAwait(false);
+                    found.AddRange(summaries.Select(ToHeader).Where(search.Accepts).OrderByDescending(h => h.Uid));
+                    if (found.Count >= limit)
+                    {
+                        break;
+                    }
                 }
 
-                var request = new FetchRequest(
-                    MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Flags
-                    | MessageSummaryItems.InternalDate | MessageSummaryItems.Size);
-                var summaries = await mailFolder.FetchAsync(newest, request, ct).ConfigureAwait(false);
-                return (IReadOnlyList<MessageHeader>)[.. summaries.Select(ToHeader).OrderByDescending(h => h.Uid)];
+                return (IReadOnlyList<MessageHeader>)[.. found.Take(limit)];
             }
             finally
             {
                 await CloseAsync(client, mailFolder).ConfigureAwait(false);
             }
         }, cancellationToken);
+    }
+
+    /// <summary>Critères IMAP : chaque mot dans l'objet, l'expéditeur ou le texte ; jours élargis d'un de chaque côté (fuseaux horaires).</summary>
+    private static MailKit.Search.SearchQuery ToQuery(MailSearch search)
+    {
+        MailKit.Search.SearchQuery query = MailKit.Search.SearchQuery.NotDeleted;
+        foreach (var word in MailSearch.Words(search.Text))
+        {
+            query = query.And(MailKit.Search.SearchQuery.SubjectContains(word)
+                .Or(MailKit.Search.SearchQuery.FromContains(word))
+                .Or(MailKit.Search.SearchQuery.BodyContains(word)));
+        }
+
+        foreach (var word in MailSearch.Words(search.From))
+        {
+            query = query.And(MailKit.Search.SearchQuery.FromContains(word));
+        }
+
+        if (search.Start is { } start)
+        {
+            query = query.And(MailKit.Search.SearchQuery.SentSince(start.DateTime.AddDays(-1)));
+        }
+
+        if (search.End is { } end)
+        {
+            query = query.And(MailKit.Search.SearchQuery.SentBefore(end.DateTime.AddDays(1)));
+        }
+
+        return query;
+    }
 
     public async Task DisconnectAsync(string accountId)
     {
@@ -605,8 +659,17 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             date,
             flags.HasFlag(MessageFlags.Seen),
             flags.HasFlag(MessageFlags.Flagged),
-            (long)(summary.Size ?? 0));
+            (long)(summary.Size ?? 0))
+        {
+            HasAttachments = BodyStructures.HasAttachments(summary.Body),
+            IsAnswered = flags.HasFlag(MessageFlags.Answered),
+            IsForwarded = summary.Keywords?.Contains("$Forwarded", StringComparer.OrdinalIgnoreCase) == true,
+            MessageId = TrimId(summary.Envelope?.MessageId),
+            Thread = string.Join(' ', (summary.References ?? []).Append(summary.Envelope?.InReplyTo).Select(TrimId).Where(id => id.Length > 0).Distinct(StringComparer.Ordinal)),
+        };
     }
+
+    private static string TrimId(string? id) => (id ?? string.Empty).Trim('<', '>', ' ', '\t');
 
     private ImapClient CreateImap() => new()
     {
@@ -631,7 +694,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             {
                 return await action(session.Client, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception ex) when (reused && !session.Client.IsConnected && Classify(ex) is MailError.ConnectionFailed or MailError.Protocol
+            catch (Exception ex) when ((reused || ex.Data.Contains(RetryKey)) && !session.Client.IsConnected && Classify(ex) is MailError.ConnectionFailed or MailError.Protocol
                                        && !cancellationToken.IsCancellationRequested)
             {
                 // Connexion gardée ouverte, coupée entre-temps (veille, réseau, serveur) : une reconnexion automatique, un essai de plus.

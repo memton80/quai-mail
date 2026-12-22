@@ -552,14 +552,55 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>Champ vidé : retour au dossier.</summary>
+    private void OnSearchAttachmentsChanged(bool? value) => Messages.SearchAttachments = value == true;
+
+    private async void OnApplySearchFiltersClick(object sender, RoutedEventArgs e) => await SearchWithFiltersAsync();
+
+    /// <summary>Entrée dans le filtre « De » : cherche, comme le bouton.</summary>
+    private async void OnSearchFilterKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            e.Handled = true;
+            await SearchWithFiltersAsync();
+        }
+    }
+
+    /// <summary>Recherche avec le texte et les filtres choisis (bouton « Rechercher », test de fumée).</summary>
+    internal async Task SearchWithFiltersAsync()
+    {
+        try
+        {
+            SearchFiltersFlyout.Hide();
+            await Messages.SearchAsync(SearchBox.Text);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Recherche impossible");
+        }
+    }
+
+    private async void OnClearSearchFiltersClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            SearchFiltersFlyout.Hide();
+            await Messages.ClearSearchFiltersAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Filtres de recherche non effacés");
+        }
+    }
+
+    /// <summary>Champ vidé : retour au dossier (ou aux seuls filtres, s'il y en a).</summary>
     private async void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
         try
         {
             if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput && string.IsNullOrWhiteSpace(sender.Text) && Messages.IsSearching)
             {
-                await Messages.EndSearchAsync();
+                await Messages.SearchAsync(string.Empty);
             }
         }
         catch (Exception ex)

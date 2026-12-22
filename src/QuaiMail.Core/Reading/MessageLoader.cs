@@ -50,5 +50,8 @@ public sealed class MessageLoader(IMailService mail, MailCache? cache)
         using var buffer = new MemoryStream();
         await content.WriteMessageAsync(buffer).ConfigureAwait(false);
         cache!.SaveContent(accountId, folder, content.Uid, buffer.ToArray());
+
+        // Son texte devient cherchable (sur cet ordinateur seulement).
+        cache.IndexBody(accountId, folder, content.Uid, $"{content.From} {content.To} {content.Cc}\n{Compose.ReplyBuilder.PlainText(content)}");
     }
 }

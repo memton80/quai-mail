@@ -38,6 +38,24 @@ public sealed record MessageHeader(
     bool IsFlagged,
     long Size)
 {
+    /// <summary>Au moins une pièce jointe (d'après la structure du mail, sans le télécharger).</summary>
+    public bool HasAttachments { get; init; }
+
+    /// <summary>Déjà répondu, depuis Quai Mail ou ailleurs (drapeau <c>\Answered</c>).</summary>
+    public bool IsAnswered { get; init; }
+
+    /// <summary>Déjà transféré (mot-clé <c>$Forwarded</c>).</summary>
+    public bool IsForwarded { get; init; }
+
+    /// <summary>Début du texte (vide : inconnu).</summary>
+    public string Preview { get; init; } = string.Empty;
+
+    /// <summary>Identifiant du mail (Message-Id, sans chevrons) : le même dans tous les dossiers où il est rangé.</summary>
+    public string MessageId { get; init; } = string.Empty;
+
+    /// <summary>Mails précédents de la conversation (Message-Id séparés par des espaces, du plus ancien au plus récent).</summary>
+    public string Thread { get; init; } = string.Empty;
+
     /// <summary>Expéditeur tel qu'affiché : son nom, sinon son adresse.</summary>
     public string Sender => string.IsNullOrWhiteSpace(FromName) ? FromAddress : FromName;
 

@@ -325,9 +325,9 @@ public sealed class FakeMailService : QuaiMail.Core.Mail.IMailService
 
     public List<QuaiMail.Core.Mail.MessageHeader> ServerSearchResults { get; } = [];
 
-    public Task<IReadOnlyList<QuaiMail.Core.Mail.MessageHeader>> SearchAsync(QuaiMail.Core.Accounts.Account account, string folder, string text, int limit, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<QuaiMail.Core.Mail.MessageHeader>> SearchAsync(QuaiMail.Core.Accounts.Account account, string folder, QuaiMail.Core.Mail.MailSearch search, int limit, CancellationToken cancellationToken = default)
     {
-        Calls.Add($"search {folder} {text}");
+        Calls.Add($"search {folder} {search.Text}");
         return Task.FromResult<IReadOnlyList<QuaiMail.Core.Mail.MessageHeader>>([.. ServerSearchResults]);
     }
 

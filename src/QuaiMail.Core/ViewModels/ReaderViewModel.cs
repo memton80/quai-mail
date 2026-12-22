@@ -338,9 +338,6 @@ public sealed partial class ReaderViewModel : ObservableObject
             {
                 _ = CheckSignatureAsync(content, _settings.Current.LookUpPgpKeys, cancellation.Token);
             }
-
-            // Texte gardé en cache pour la recherche plein texte (sur cet ordinateur seulement).
-            _cache?.IndexBody(account.Id, folder, header.Uid, $"{content.From} {content.To} {content.Cc}\n{Compose.ReplyBuilder.PlainText(content)}");
         }
         catch (MailConnectionException ex) when (!cancellation.IsCancellationRequested)
         {

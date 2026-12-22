@@ -76,8 +76,8 @@ public interface IMailService
     /// <summary>Suppression définitive (après confirmation) de ces seuls mails, par leurs UID ; jamais d'effacement général.</summary>
     Task DeletePermanentlyAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default);
 
-    /// <summary>Recherche sur le serveur dans un dossier (objet, expéditeur, texte) : les plus récents d'abord.</summary>
-    Task<IReadOnlyList<MessageHeader>> SearchAsync(Account account, string folder, string text, int limit, CancellationToken cancellationToken = default);
+    /// <summary>Recherche sur le serveur dans un dossier (mots, expéditeur, dates, pièce jointe) : les plus récents d'abord.</summary>
+    Task<IReadOnlyList<MessageHeader>> SearchAsync(Account account, string folder, MailSearch search, int limit, CancellationToken cancellationToken = default);
 
     /// <summary>Ferme la connexion gardée ouverte pour ce compte (compte supprimé, fermeture de l'application).</summary>
     Task DisconnectAsync(string accountId);

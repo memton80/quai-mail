@@ -759,7 +759,7 @@ public sealed partial class MailViewModelsTests : IDisposable
         var mailbox = Mailbox();
 
         await mailbox.LoadAsync();
-        await WaitForAsync(() => mailbox.Reader.Content is { Uid: 2 });
+        await WaitForAsync(() => mailbox.Reader.Content is { Uid: 2 } && !mailbox.Reader.IsLoading);
 
         Assert.Equal(2u, mailbox.Messages.SelectedMessage?.Uid);
     }
@@ -1213,7 +1213,7 @@ public sealed partial class MailViewModelsTests : IDisposable
 
         // Ouvrir un résultat ouvre bien le mail de son dossier.
         list.SelectedMessage = hit;
-        await WaitForAsync(() => mailbox.Reader.Content is { Uid: 7 });
+        await WaitForAsync(() => mailbox.Reader.Content is { Uid: 7 } && !mailbox.Reader.IsLoading);
         Assert.Contains("message Archives 7", _mail.Calls);
 
         // Le texte d'un mail lu devient cherchable.
@@ -1263,7 +1263,7 @@ public sealed partial class MailViewModelsTests : IDisposable
     [InlineData("a\"b OR c*", "\"a\"\"b\"* \"OR\"* \"c\"*")]
     [InlineData("subject:(x) NEAR", "\"subject:(x\"* \"NEAR\"*")]
     public void Search_text_is_never_interpreted_as_fts_syntax(string text, string expected) =>
-        Assert.Equal(expected, QuaiMail.Core.Cache.MailCache.FtsQuery(text));
+        Assert.Equal(expected, QuaiMail.Core.Cache.MailCache.FtsQuery(new MailSearch { Text = text }));
 
     [Fact]
     public async Task With_several_accounts_a_unified_inbox_mixes_them_by_date()

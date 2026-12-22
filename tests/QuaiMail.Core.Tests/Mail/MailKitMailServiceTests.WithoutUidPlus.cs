@@ -66,7 +66,7 @@ public sealed partial class MailKitMailServiceTests
         Assert.DoesNotContain((await _service.GetMessagesAsync(account, "INBOX", 50, 100, ReadFilter.All, ct)).Messages, m => m.Uid == 50);
         Assert.DoesNotContain((await _service.GetMessagesAsync(account, "INBOX", 0, 10, ReadFilter.Unread, ct)).Messages, m => m.Uid is 118 or 119);
         Assert.Equal([120u], (await _service.GetStatesAsync(account, "INBOX", [118, 119, 120], ct)).States.Select(s => s.Uid));
-        Assert.Empty(await _service.SearchAsync(account, "INBOX", "Message 119", 5, ct));
+        Assert.Empty(await _service.SearchAsync(account, "INBOX", new MailSearch { Text = "Message 119" }, 5, ct));
 
         // L'autre logiciel a fini : la prochaine suppression efface aussi les nôtres restés marqués.
         inbox.Messages.RemoveAll(m => m.Uid == 50);

@@ -397,14 +397,57 @@
                         </Grid.RowDefinitions>
 
                         <!-- Recherche plein texte (cache, sans connexion), puis éventuellement sur le serveur. -->
-                        <AutoSuggestBox
-                            x:Name="SearchBox"
-                            AutomationProperties.Name="{l:Str Key=Search_Placeholder}"
-                            PlaceholderText="{l:Str Key=Search_Placeholder}"
-                            QueryIcon="Find"
-                            QuerySubmitted="OnSearchSubmitted"
-                            Style="{StaticResource SearchBoxStyle}"
-                            TextChanged="OnSearchTextChanged" />
+                        <Grid Style="{StaticResource SearchRowStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <AutoSuggestBox
+                                x:Name="SearchBox"
+                                AutomationProperties.Name="{l:Str Key=Search_Placeholder}"
+                                PlaceholderText="{l:Str Key=Search_Placeholder}"
+                                QueryIcon="Find"
+                                QuerySubmitted="OnSearchSubmitted"
+                                TextChanged="OnSearchTextChanged" />
+                            <!-- Filtres : expéditeur, dates, pièce jointe (avec ou sans texte cherché). -->
+                            <Button
+                                x:Name="SearchFiltersButton"
+                                Grid.Column="1"
+                                AutomationProperties.Name="{l:Str Key=Search_Filters}"
+                                Style="{StaticResource ReaderActionButtonStyle}"
+                                ToolTipService.ToolTip="{l:Str Key=Search_Filters}">
+                                <FontIcon Glyph="&#xE9E9;" Style="{StaticResource ButtonIconStyle}" />
+                                <Button.Flyout>
+                                    <Flyout x:Name="SearchFiltersFlyout" Placement="BottomEdgeAlignedRight">
+                                        <StackPanel Style="{StaticResource SearchFiltersStyle}">
+                                            <TextBox
+                                                Header="{l:Str Key=Search_From}"
+                                                KeyDown="OnSearchFilterKeyDown"
+                                                PlaceholderText="{l:Str Key=Search_FromPlaceholder}"
+                                                Text="{x:Bind Messages.SearchFrom, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                            <CalendarDatePicker
+                                                Date="{x:Bind Messages.SearchSince, Mode=TwoWay}"
+                                                Header="{l:Str Key=Search_Since}"
+                                                PlaceholderText="{l:Str Key=Search_AnyDate}"
+                                                Style="{StaticResource SearchDateStyle}" />
+                                            <CalendarDatePicker
+                                                Date="{x:Bind Messages.SearchUntil, Mode=TwoWay}"
+                                                Header="{l:Str Key=Search_Until}"
+                                                PlaceholderText="{l:Str Key=Search_AnyDate}"
+                                                Style="{StaticResource SearchDateStyle}" />
+                                            <CheckBox Content="{l:Str Key=Search_WithAttachment}" IsChecked="{x:Bind ui:UiHelpers.Checked(Messages.SearchAttachments), Mode=TwoWay, BindBack=OnSearchAttachmentsChanged}" />
+                                            <StackPanel Style="{StaticResource PgpButtonsStyle}">
+                                                <Button
+                                                    Click="OnApplySearchFiltersClick"
+                                                    Content="{l:Str Key=Search_Apply}"
+                                                    Style="{StaticResource AccentButtonStyle}" />
+                                                <Button Click="OnClearSearchFiltersClick" Content="{l:Str Key=Search_ClearFilters}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
 
                         <Grid Grid.Row="1">
                             <Grid.ColumnDefinitions>

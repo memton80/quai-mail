@@ -17,7 +17,7 @@ public sealed record SearchHit(string AccountId, string Folder, MessageHeader He
 public sealed class MailCache
 {
     /// <summary>Version du schéma (<c>PRAGMA user_version</c>), atteinte depuis <see cref="BaseVersion"/> par <see cref="Upgrades"/>.</summary>
-    internal const int SchemaVersion = 3;
+    internal const int SchemaVersion = 4;
 
     /// <summary>Plus ancien format repris (0.4.0 à 0.14.0) ; un format plus ancien, ou inconnu, fait recréer la base.</summary>
     private const int BaseVersion = 2;
@@ -123,12 +123,18 @@ public sealed class MailCache
                     connection,
                     transaction,
                     """
-                    INSERT INTO messages (account, folder, uid, uid_validity, subject, from_name, from_address, date, is_read, is_flagged, size, sender)
-                    VALUES ($account, $folder, $uid, $validity, $subject, $fromName, $fromAddress, $date, $isRead, $isFlagged, $size, $sender)
+                    INSERT INTO messages (account, folder, uid, uid_validity, subject, from_name, from_address, date, is_read, is_flagged, size, sender,
+                        has_attachments, is_answered, is_forwarded, preview, message_id, thread)
+                    VALUES ($account, $folder, $uid, $validity, $subject, $fromName, $fromAddress, $date, $isRead, $isFlagged, $size, $sender,
+                        $hasAttachments, $isAnswered, $isForwarded, $preview, $messageId, $thread)
                     ON CONFLICT (account, folder, uid) DO UPDATE SET
                         uid_validity = excluded.uid_validity, subject = excluded.subject, from_name = excluded.from_name,
                         from_address = excluded.from_address, date = excluded.date, is_read = excluded.is_read,
-                        is_flagged = excluded.is_flagged, size = excluded.size, sender = excluded.sender
+                        is_flagged = excluded.is_flagged, size = excluded.size, sender = excluded.sender,
+                        has_attachments = excluded.has_attachments, is_answered = excluded.is_answered, is_forwarded = excluded.is_forwarded,
+                        preview = CASE WHEN excluded.preview = '' THEN preview ELSE excluded.preview END,
+                        message_id = CASE WHEN excluded.message_id = '' THEN message_id ELSE excluded.message_id END,
+                        thread = CASE WHEN excluded.thread = '' THEN thread ELSE excluded.thread END
                     """,
                     ("$account", accountId),
                     ("$folder", folder),
@@ -141,7 +147,13 @@ public sealed class MailCache
                     ("$isRead", message.IsRead ? 1 : 0),
                     ("$isFlagged", message.IsFlagged ? 1 : 0),
                     ("$size", message.Size),
-                    ("$sender", $"{message.FromName} {message.FromAddress}".Trim()));
+                    ("$sender", $"{message.FromName} {message.FromAddress}".Trim()),
+                    ("$hasAttachments", message.HasAttachments ? 1 : 0),
+                    ("$isAnswered", message.IsAnswered ? 1 : 0),
+                    ("$isForwarded", message.IsForwarded ? 1 : 0),
+                    ("$preview", message.Preview),
+                    ("$messageId", message.MessageId),
+                    ("$thread", message.Thread));
             }
 
             transaction.Commit();
@@ -381,10 +393,14 @@ public sealed class MailCache
     /// Recherche plein texte (SQLite FTS5) dans les en-têtes en cache et le texte des mails déjà lus, sans tenir compte
     /// des accents ni de la casse ; chaque mot doit apparaître (début de mot). Les plus récents d'abord.
     /// </summary>
-    public IReadOnlyList<SearchHit> Search(string text, int limit)
+    public IReadOnlyList<SearchHit> Search(string text, int limit) => Search(new MailSearch { Text = text }, limit);
+
+    /// <summary>Même recherche avec ses filtres : expéditeur, dates, pièce jointe (sans mot, les filtres seuls suffisent).</summary>
+    public IReadOnlyList<SearchHit> Search(MailSearch search, int limit)
     {
-        var query = FtsQuery(text);
-        if (query.Length == 0)
+        ArgumentNullException.ThrowIfNull(search);
+        var query = FtsQuery(search);
+        if (query.Length == 0 && !search.HasFilters)
         {
             return [];
         }
@@ -392,43 +408,83 @@ public sealed class MailCache
         return Query(connection =>
         {
             using var command = connection.CreateCommand();
-            command.CommandText = """
-                SELECT m.account, m.folder, m.uid, m.subject, m.from_name, m.from_address, m.date, m.is_read, m.is_flagged, m.size
-                FROM search JOIN messages m ON m.rowid = search.rowid
-                WHERE search MATCH $query ORDER BY m.date DESC LIMIT $limit
+            var conditions = new List<string>();
+            if (query.Length > 0)
+            {
+                conditions.Add("search MATCH $query");
+                command.Parameters.AddWithValue("$query", query);
+            }
+
+            if (search.Start is { } start)
+            {
+                conditions.Add("m.date >= $start");
+                command.Parameters.AddWithValue("$start", start.ToUnixTimeMilliseconds());
+            }
+
+            if (search.End is { } end)
+            {
+                conditions.Add("m.date < $end");
+                command.Parameters.AddWithValue("$end", end.ToUnixTimeMilliseconds());
+            }
+
+            if (search.WithAttachment)
+            {
+                conditions.Add("m.has_attachments = 1");
+            }
+
+            command.CommandText = $"""
+                SELECT m.account, m.folder, {HeaderColumns("m.")}
+                FROM {(query.Length > 0 ? "search JOIN messages m ON m.rowid = search.rowid" : "messages m")}
+                {(conditions.Count > 0 ? "WHERE " + string.Join(" AND ", conditions) : string.Empty)} ORDER BY m.date DESC LIMIT $limit
                 """;
-            command.Parameters.AddWithValue("$query", query);
             command.Parameters.AddWithValue("$limit", limit);
             using var reader = command.ExecuteReader();
             var hits = new List<SearchHit>();
             while (reader.Read())
             {
-                hits.Add(new SearchHit(
-                    reader.GetString(0),
-                    reader.GetString(1),
-                    new MessageHeader(
-                        (uint)reader.GetInt64(2),
-                        reader.GetString(3),
-                        reader.GetString(4),
-                        reader.GetString(5),
-                        DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(6)),
-                        reader.GetInt32(7) != 0,
-                        reader.GetInt32(8) != 0,
-                        reader.GetInt64(9))));
+                hits.Add(new SearchHit(reader.GetString(0), reader.GetString(1), ReadHeader(reader, 2)));
             }
 
             return (IReadOnlyList<SearchHit>)hits;
         }) ?? [];
     }
 
-    /// <summary>Requête FTS5 sûre : chaque mot entre guillemets (aucune syntaxe de l'utilisateur interprétée), préfixe.</summary>
-    internal static string FtsQuery(string text) =>
-        string.Join(' ', (text ?? string.Empty)
-            .Split((char[])[' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries)
-            .Select(term => term.Trim('"', '*', '(', ')', '^', ':'))
-            .Where(term => term.Length > 0)
-            .Take(10)
-            .Select(term => "\"" + term.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"*"));
+    /// <summary>
+    /// Requête FTS5 sûre : chaque mot entre guillemets (aucune syntaxe de l'utilisateur interprétée), en début de mot ; ceux
+    /// de l'expéditeur dans sa colonne seulement.
+    /// </summary>
+    internal static string FtsQuery(MailSearch search) =>
+        string.Join(" AND ", new[] { string.Join(' ', MailSearch.Words(search.Text).Select(Term)) }
+            .Concat(MailSearch.Words(search.From).Select(w => "sender : " + Term(w)))
+            .Where(part => part.Length > 0));
+
+    private static string Term(string word) => "\"" + word.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"*";
+
+    private static string HeaderColumns(string prefix = "") => string.Join(", ", new[]
+    {
+        "uid", "subject", "from_name", "from_address", "date", "is_read", "is_flagged", "size",
+        "has_attachments", "is_answered", "is_forwarded", "preview", "message_id", "thread",
+    }.Select(column => prefix + column));
+
+    /// <summary>En-tête lu dans l'ordre de <see cref="HeaderColumns"/>, à partir de la colonne <paramref name="at"/>.</summary>
+    private static MessageHeader ReadHeader(SqliteDataReader reader, int at) =>
+        new(
+            (uint)reader.GetInt64(at),
+            reader.GetString(at + 1),
+            reader.GetString(at + 2),
+            reader.GetString(at + 3),
+            DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(at + 4)),
+            reader.GetInt32(at + 5) != 0,
+            reader.GetInt32(at + 6) != 0,
+            reader.GetInt64(at + 7))
+        {
+            HasAttachments = reader.GetInt32(at + 8) != 0,
+            IsAnswered = reader.GetInt32(at + 9) != 0,
+            IsForwarded = reader.GetInt32(at + 10) != 0,
+            Preview = reader.GetString(at + 11),
+            MessageId = reader.GetString(at + 12),
+            Thread = reader.GetString(at + 13),
+        };
 
     /// <summary>En-têtes en cache, du plus récent (plus grand UID) au plus ancien ; seulement les lus (ou non lus) avec un filtre.</summary>
     public IReadOnlyList<MessageHeader> GetMessages(string accountId, string folder, int skip, int take, ReadFilter filter = ReadFilter.All) =>
@@ -436,7 +492,7 @@ public sealed class MailCache
         {
             using var command = connection.CreateCommand();
             command.CommandText = $"""
-                SELECT uid, subject, from_name, from_address, date, is_read, is_flagged, size FROM messages
+                SELECT {HeaderColumns()} FROM messages
                 WHERE account = $account AND folder = $folder{filter switch
                 {
                     ReadFilter.Unread => " AND is_read = 0",
@@ -453,15 +509,7 @@ public sealed class MailCache
             var messages = new List<MessageHeader>();
             while (reader.Read())
             {
-                messages.Add(new MessageHeader(
-                    (uint)reader.GetInt64(0),
-                    reader.GetString(1),
-                    reader.GetString(2),
-                    reader.GetString(3),
-                    DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(4)),
-                    reader.GetInt32(5) != 0,
-                    reader.GetInt32(6) != 0,
-                    reader.GetInt64(7)));
+                messages.Add(ReadHeader(reader, 0));
             }
 
             return (IReadOnlyList<MessageHeader>)messages;
@@ -607,6 +655,16 @@ public sealed class MailCache
                 INSERT INTO search (search, rowid, subject, sender, body) VALUES ('delete', old.rowid, old.subject, old.sender, old.body);
                 INSERT INTO search (rowid, subject, sender, body) VALUES (new.rowid, new.subject, new.sender, new.body);
             END;
+            """,
+
+        // Trombone, aperçu, répondu / transféré, conversation : remplis à la prochaine lecture de chaque dossier.
+        [4] = """
+            ALTER TABLE messages ADD COLUMN has_attachments INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE messages ADD COLUMN is_answered INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE messages ADD COLUMN is_forwarded INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE messages ADD COLUMN preview TEXT NOT NULL DEFAULT '';
+            ALTER TABLE messages ADD COLUMN message_id TEXT NOT NULL DEFAULT '';
+            ALTER TABLE messages ADD COLUMN thread TEXT NOT NULL DEFAULT '';
             """,
     };
 

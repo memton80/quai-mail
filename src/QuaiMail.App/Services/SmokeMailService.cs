@@ -61,7 +61,10 @@ internal sealed class SmokeMailService : IMailService
             Newest.AddHours((uid - total) * 7),
             uid <= total - 12,
             uid % 17 == 0,
-            2048);
+            2048)
+        {
+            HasAttachments = folder == "INBOX" && uid is (int)TrappedUid or (int)InlineUid,
+        };
 
     public Task<FolderStates> GetStatesAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default) =>
         Task.FromResult(new FolderStates(0, []));
@@ -243,10 +246,13 @@ internal sealed class SmokeMailService : IMailService
         return Task.CompletedTask;
     }
 
-    public async Task<IReadOnlyList<MessageHeader>> SearchAsync(Account account, string folder, string text, int limit, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<MessageHeader>> SearchAsync(Account account, string folder, MailSearch search, int limit, CancellationToken cancellationToken = default)
     {
         var page = await GetMessagesAsync(account, folder, 0, 200, ReadFilter.All, cancellationToken);
-        return [.. page.Messages.Where(m => m.Subject.Contains(text, StringComparison.OrdinalIgnoreCase) || m.FromName.Contains(text, StringComparison.OrdinalIgnoreCase)).Take(limit)];
+        return [.. page.Messages
+            .Where(m => m.Subject.Contains(search.Text, StringComparison.OrdinalIgnoreCase) || m.FromName.Contains(search.Text, StringComparison.OrdinalIgnoreCase))
+            .Where(m => m.FromName.Contains(search.From, StringComparison.OrdinalIgnoreCase) && (!search.WithAttachment || m.HasAttachments))
+            .Take(limit)];
     }
 
     public Task DisconnectAsync(string accountId) => Task.CompletedTask;

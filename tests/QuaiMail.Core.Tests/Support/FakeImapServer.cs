@@ -238,22 +238,14 @@ public sealed partial class FakeImapServer : FakeServer
                         cancellationToken);
                     break;
 
-                case "FETCH" when selected is not null && args.Count >= 3:
-                    await connection.WriteAsync(Fetch(selected, args[1], byUid: false) + $"{tag} OK FETCH terminé\r\n", cancellationToken);
-                    break;
-
-                case "UID FETCH" when selected is not null && args.Count >= 3 && args[2].Contains("BODY", StringComparison.OrdinalIgnoreCase):
-                    await WriteBodiesAsync(connection, selected, args[1], cancellationToken);
-                    await connection.WriteAsync($"{tag} OK UID FETCH terminé\r\n", cancellationToken);
+                case "FETCH" or "UID FETCH" when selected is not null && args.Count >= 3:
+                    await FetchAsync(connection, selected, args[1], command == "UID FETCH", rest, cancellationToken);
+                    await connection.WriteAsync($"{tag} OK {command} terminé\r\n", cancellationToken);
                     break;
 
                 case "UID STORE" when selected is not null && args.Count >= 4:
                     Store(selected, args[1], args[2], args[3]);
                     await connection.WriteAsync($"{tag} OK UID STORE terminé\r\n", cancellationToken);
-                    break;
-
-                case "UID FETCH" when selected is not null && args.Count >= 3:
-                    await connection.WriteAsync(Fetch(selected, args[1], byUid: true) + $"{tag} OK UID FETCH terminé\r\n", cancellationToken);
                     break;
 
                 case "APPEND" when authenticated && args.Count >= 3 && Find(args[1]) is { } target:
@@ -428,31 +420,120 @@ public sealed partial class FakeImapServer : FakeServer
         return builder.ToString();
     }
 
-    private static string Fetch(FakeFolder folder, string set, bool byUid)
+    /// <summary>Serveur qui décrit mal la structure d'un mail (cela arrive) : la réponse est illisible.</summary>
+    public bool BrokenStructure { get; set; }
+
+    /// <summary>Réponses FETCH : drapeaux, dates, enveloppe, et ce qui est demandé en plus (structure, références, corps, début d'une partie).</summary>
+    private async Task FetchAsync(Connection connection, FakeFolder folder, string set, bool byUid, string items, CancellationToken cancellationToken)
     {
-        var builder = new StringBuilder();
+        var max = folder.Messages.Count == 0 ? 0 : folder.Messages.Max(m => m.Uid);
+        var sections = PartialSection().Matches(items);
+        var whole = items.Contains("BODY.PEEK[]", StringComparison.OrdinalIgnoreCase) || items.Contains("BODY[]", StringComparison.OrdinalIgnoreCase);
         for (var index = 0; index < folder.Messages.Count; index++)
         {
             var message = folder.Messages[index];
-            var number = index + 1;
-            if (!InSet(set, byUid ? message.Uid : (uint)number, byUid ? folder.Messages.Max(m => m.Uid) : (uint)folder.Messages.Count))
+            if (!InSet(set, byUid ? message.Uid : (uint)index + 1, byUid ? max : (uint)folder.Messages.Count))
             {
                 continue;
             }
 
-            var flags = string.Join(' ', new[] { message.Seen ? "\\Seen" : null, message.Flagged ? "\\Flagged" : null, message.Deleted ? "\\Deleted" : null, message.Draft ? "\\Draft" : null }.OfType<string>());
-            var date = message.Date.ToString("ddd, dd MMM yyyy HH:mm:ss ", CultureInfo.InvariantCulture) + Offset(message.Date.Offset);
-            var internalDate = message.Date.ToString("dd-MMM-yyyy HH:mm:ss ", CultureInfo.InvariantCulture) + Offset(message.Date.Offset);
-            var at = message.FromAddress.IndexOf('@');
-            var from = $"(({Quote(message.FromName)} NIL {Quote(message.FromAddress[..at])} {Quote(message.FromAddress[(at + 1)..])}))";
-            var to = "((\"Alice\" NIL \"alice\" \"example.org\"))";
-            builder.Append(CultureInfo.InvariantCulture,
-                $"* {number} FETCH (UID {message.Uid} FLAGS ({flags}) INTERNALDATE \"{internalDate}\" RFC822.SIZE {message.Size} "
-                + $"ENVELOPE (\"{date}\" {Quote(EncodeWord(message.Subject))} {from} {from} {from} {to} NIL NIL NIL \"<{message.Uid}@example.org>\"))\r\n");
+            using var line = new MemoryStream();
+            void Text(string text) => line.Write(Encoding.UTF8.GetBytes(text));
+            void Literal(string name, ReadOnlySpan<byte> bytes)
+            {
+                Text($" {name} {{{bytes.Length}}}\r\n");
+                line.Write(bytes);
+            }
+
+            Text($"* {index + 1} FETCH (UID {message.Uid}");
+            if (whole)
+            {
+                Literal("BODY[]", message.Mime());
+            }
+            else if (sections.Count > 0)
+            {
+                foreach (Match section in sections)
+                {
+                    var bytes = SectionOf(message, section.Groups[1].Value);
+                    Literal($"BODY[{section.Groups[1].Value}]<0>", bytes.AsSpan(0, Math.Min(bytes.Length, int.Parse(section.Groups[2].Value, CultureInfo.InvariantCulture))));
+                }
+            }
+            else
+            {
+                var mime = message.Raw is null ? null : MimeKit.MimeMessage.Load(new MemoryStream(message.Raw));
+                var date = message.Date.ToString("ddd, dd MMM yyyy HH:mm:ss ", CultureInfo.InvariantCulture) + Offset(message.Date.Offset);
+                var internalDate = message.Date.ToString("dd-MMM-yyyy HH:mm:ss ", CultureInfo.InvariantCulture) + Offset(message.Date.Offset);
+                var at = message.FromAddress.IndexOf('@');
+                var from = $"(({Quote(message.FromName)} NIL {Quote(message.FromAddress[..at])} {Quote(message.FromAddress[(at + 1)..])}))";
+                var inReplyTo = mime?.InReplyTo is { Length: > 0 } parent ? Quote($"<{parent}>") : "NIL";
+                Text($" FLAGS ({FlagsOf(message)}) INTERNALDATE \"{internalDate}\" RFC822.SIZE {message.Size} "
+                    + $"ENVELOPE (\"{date}\" {Quote(EncodeWord(message.Subject))} {from} {from} {from} ((\"Alice\" NIL \"alice\" \"example.org\")) NIL NIL {inReplyTo} \"<{mime?.MessageId ?? message.Uid + "@example.org"}>\")");
+                if (items.Contains("BODYSTRUCTURE", StringComparison.OrdinalIgnoreCase))
+                {
+                    Text(BrokenStructure ? " BODYSTRUCTURE (\"TEXT\" ((" : " BODYSTRUCTURE " + Structure((mime ?? MimeKit.MimeMessage.Load(new MemoryStream(message.Mime()))).Body!));
+                }
+
+                if (items.Contains("HEADER.FIELDS (REFERENCES)", StringComparison.OrdinalIgnoreCase))
+                {
+                    var references = mime?.Headers[MimeKit.HeaderId.References] is { Length: > 0 } ids ? $"References: {ids}\r\n\r\n" : "\r\n";
+                    Literal("BODY[HEADER.FIELDS (REFERENCES)]", Encoding.UTF8.GetBytes(references));
+                }
+            }
+
+            Text(")\r\n");
+            await connection.WriteAsync(line.ToArray(), cancellationToken);
+        }
+    }
+
+    private static string FlagsOf(FakeMessage message) => string.Join(' ', new[]
+    {
+        message.Seen ? "\\Seen" : null, message.Flagged ? "\\Flagged" : null, message.Deleted ? "\\Deleted" : null, message.Draft ? "\\Draft" : null,
+    }.OfType<string>());
+
+    /// <summary>BODYSTRUCTURE (RFC 3501) d'une partie, avec ses extensions (disposition, nom de fichier).</summary>
+    private static string Structure(MimeKit.MimeEntity entity)
+    {
+        static string Parameters(IEnumerable<MimeKit.Parameter> parameters)
+        {
+            var list = parameters.Select(p => $"{Quote(p.Name)} {Quote(p.Value)}").ToList();
+            return list.Count == 0 ? "NIL" : $"({string.Join(' ', list)})";
         }
 
-        return builder.ToString();
+        var type = entity.ContentType;
+        var disposition = entity.ContentDisposition is { } shown ? $"({Quote(shown.Disposition)} {Parameters(shown.Parameters)})" : "NIL";
+        switch (entity)
+        {
+            case MimeKit.Multipart multipart:
+                return $"({string.Concat(multipart.Select(Structure))} {Quote(type.MediaSubtype)} {Parameters(type.Parameters)} {disposition} NIL NIL)";
+            case MimeKit.MessagePart { Message: { } attached }:
+                return $"(\"MESSAGE\" \"RFC822\" {Parameters(type.Parameters)} NIL NIL \"7BIT\" 100 (NIL {Quote(attached.Subject ?? string.Empty)} NIL NIL NIL NIL NIL NIL NIL NIL) {Structure(attached.Body!)} 10 NIL {disposition} NIL NIL)";
+            default:
+                var part = (MimeKit.MimePart)entity;
+                var id = part.ContentId is { Length: > 0 } contentId ? Quote($"<{contentId}>") : "NIL";
+                var encoding = part.ContentTransferEncoding == MimeKit.ContentEncoding.Base64 ? "BASE64" : part.ContentTransferEncoding == MimeKit.ContentEncoding.QuotedPrintable ? "QUOTED-PRINTABLE" : "8BIT";
+                return $"({Quote(type.MediaType)} {Quote(type.MediaSubtype)} {Parameters(type.Parameters)} {id} NIL {Quote(encoding)} {part.Content?.Stream.Length ?? 0}{(part is MimeKit.TextPart ? " 1" : string.Empty)} NIL {disposition} NIL NIL)";
+        }
     }
+
+    /// <summary>Contenu (encodé) d'une partie désignée par son numéro (« 1.2 »), ou du corps entier (« TEXT »).</summary>
+    private static byte[] SectionOf(FakeMessage message, string section)
+    {
+        var entity = MimeKit.MimeMessage.Load(new MemoryStream(message.Mime())).Body!;
+        if (section != "TEXT")
+        {
+            foreach (var number in section.Split('.').Select(n => int.Parse(n, CultureInfo.InvariantCulture)))
+            {
+                entity = entity is MimeKit.Multipart multipart ? multipart[number - 1] : entity;
+            }
+        }
+
+        using var content = new MemoryStream();
+        (entity as MimeKit.MimePart)?.Content?.Stream.CopyTo(content);
+        return content.ToArray();
+    }
+
+    [GeneratedRegex(@"BODY(?:\.PEEK)?\[([\d.]+|TEXT)\]<0\.(\d+)>", RegexOptions.IgnoreCase)]
+    private static partial Regex PartialSection();
 
     /// <summary>APPEND dossier [(drapeaux)] [date] message : le mail est ajouté avec un nouvel UID.</summary>
     private static uint Append(FakeFolder folder, List<string> args)
@@ -524,22 +605,6 @@ public sealed partial class FakeImapServer : FakeServer
         }
 
         return m => all.All(matches => matches(m));
-    }
-
-    private static async Task WriteBodiesAsync(Connection connection, FakeFolder folder, string set, CancellationToken cancellationToken)
-    {
-        var max = folder.Messages.Count == 0 ? 0 : folder.Messages.Max(m => m.Uid);
-        for (var index = 0; index < folder.Messages.Count; index++)
-        {
-            var message = folder.Messages[index];
-            if (InSet(set, message.Uid, max))
-            {
-                var mime = message.Mime();
-                await connection.WriteAsync($"* {index + 1} FETCH (UID {message.Uid} BODY[] {{{mime.Length}}}\r\n", cancellationToken);
-                await connection.WriteAsync(mime, cancellationToken);
-                await connection.WriteAsync(")\r\n", cancellationToken);
-            }
-        }
     }
 
     /// <summary>Change les drapeaux \\Seen et \\Flagged (seuls gérés) ; tout le reste est ignoré.</summary>

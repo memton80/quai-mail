@@ -656,6 +656,51 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Search_Server" xml:space="preserve">
     <value>Chercher aussi sur le serveur</value>
   </data>
+  <data name="Search_Filters" xml:space="preserve">
+    <value>Filtres de recherche : expéditeur, dates, pièce jointe</value>
+  </data>
+  <data name="Search_From" xml:space="preserve">
+    <value>De</value>
+  </data>
+  <data name="Search_FromPlaceholder" xml:space="preserve">
+    <value>Nom ou adresse</value>
+  </data>
+  <data name="Search_Since" xml:space="preserve">
+    <value>À partir du</value>
+  </data>
+  <data name="Search_Until" xml:space="preserve">
+    <value>Jusqu'au</value>
+  </data>
+  <data name="Search_AnyDate" xml:space="preserve">
+    <value>N'importe quelle date</value>
+  </data>
+  <data name="Search_WithAttachment" xml:space="preserve">
+    <value>Avec une pièce jointe</value>
+  </data>
+  <data name="Search_Apply" xml:space="preserve">
+    <value>Rechercher</value>
+  </data>
+  <data name="Search_ClearFilters" xml:space="preserve">
+    <value>Effacer les filtres</value>
+  </data>
+  <data name="Search_TitleWithFilters" xml:space="preserve">
+    <value>Résultats pour « {0} », {1}</value>
+  </data>
+  <data name="Search_TitleFiltersOnly" xml:space="preserve">
+    <value>Mails {0}</value>
+  </data>
+  <data name="Search_FilterFrom" xml:space="preserve">
+    <value>de {0}</value>
+  </data>
+  <data name="Search_FilterSince" xml:space="preserve">
+    <value>depuis le {0}</value>
+  </data>
+  <data name="Search_FilterUntil" xml:space="preserve">
+    <value>jusqu'au {0}</value>
+  </data>
+  <data name="Search_FilterAttachment" xml:space="preserve">
+    <value>avec pièce jointe</value>
+  </data>
   <data name="Filter_Button" xml:space="preserve">
     <value>Filtrer les mails : tous, non lus ou lus</value>
   </data>
