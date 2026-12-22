@@ -19,6 +19,8 @@ public sealed partial class MessageItemViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRead))]
     [NotifyPropertyChangedFor(nameof(IsFlagged))]
+    [NotifyPropertyChangedFor(nameof(IsAnswered))]
+    [NotifyPropertyChangedFor(nameof(IsForwarded))]
     [NotifyPropertyChangedFor(nameof(HasAttachments))]
     [NotifyPropertyChangedFor(nameof(Preview))]
     [NotifyPropertyChangedFor(nameof(HasPreview))]
@@ -49,6 +51,12 @@ public sealed partial class MessageItemViewModel : ObservableObject
     public bool IsRead => Header.IsRead;
 
     public bool IsFlagged => Header.IsFlagged;
+
+    /// <summary>Une réponse est partie, d'ici ou d'un autre logiciel.</summary>
+    public bool IsAnswered => Header.IsAnswered;
+
+    /// <summary>Mail transféré, d'ici ou d'un autre logiciel.</summary>
+    public bool IsForwarded => Header.IsForwarded;
 
     /// <summary>Trombone.</summary>
     public bool HasAttachments => Header.HasAttachments;

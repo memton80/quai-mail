@@ -412,11 +412,11 @@ public sealed partial class ReaderView : UserControl
         }
     }
 
-    private void OnReplyClick(object sender, RoutedEventArgs e) => Respond(c => c.ReplyAsync(Reader.Content!, Reader.Account!, all: false));
+    private void OnReplyClick(object sender, RoutedEventArgs e) => Respond(c => c.ReplyAsync(Reader.Content!, Reader.Account!, all: false, Reader.Folder));
 
-    private void OnReplyAllClick(object sender, RoutedEventArgs e) => Respond(c => c.ReplyAsync(Reader.Content!, Reader.Account!, all: true));
+    private void OnReplyAllClick(object sender, RoutedEventArgs e) => Respond(c => c.ReplyAsync(Reader.Content!, Reader.Account!, all: true, Reader.Folder));
 
-    private void OnForwardClick(object sender, RoutedEventArgs e) => Respond(c => c.ForwardAsync(Reader.Content!, Reader.Account!));
+    private void OnForwardClick(object sender, RoutedEventArgs e) => Respond(c => c.ForwardAsync(Reader.Content!, Reader.Account!, Reader.Folder));
 
     /// <summary>
     /// Bouton, ou son raccourci clavier : celui-ci reste actif sous la rédaction et sous une boîte de dialogue, où il ne doit

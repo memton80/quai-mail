@@ -386,6 +386,17 @@ public sealed partial class MailboxViewModel : ObservableObject
         }
     }
 
+    /// <summary>Réponse ou transfert parti : la ligne du mail d'origine (s'il est affiché) et le cache le montrent.</summary>
+    public void OnAnswered(AnsweredMail mail)
+    {
+        ArgumentNullException.ThrowIfNull(mail);
+        _cache.MarkAnswered(mail);
+        if (Messages.Find(mail.AccountId, mail.Folder, mail.Uid) is { } row)
+        {
+            row.Header = mail.Forwarded ? row.Header with { IsForwarded = true } : row.Header with { IsAnswered = true };
+        }
+    }
+
     /// <summary>
     /// Compte modifié (« Modifier ce compte ») : connexion refaite avec ses nouveaux réglages, volet et liste à jour. Une
     /// autre boîte (serveur de réception ou identifiant changé) : ce que le cache gardait de l'ancienne est oublié.

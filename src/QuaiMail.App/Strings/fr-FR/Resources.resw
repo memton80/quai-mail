@@ -857,6 +857,12 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Messages_DropCaption" xml:space="preserve">
     <value>Déplacer vers « {0} »</value>
   </data>
+  <data name="Messages_Answered" xml:space="preserve">
+    <value>Vous avez répondu</value>
+  </data>
+  <data name="Messages_Forwarded" xml:space="preserve">
+    <value>Transféré</value>
+  </data>
   <data name="DeleteForever_Title" xml:space="preserve">
     <value>Supprimer définitivement ?</value>
   </data>

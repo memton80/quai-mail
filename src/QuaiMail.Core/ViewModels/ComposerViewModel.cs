@@ -369,7 +369,8 @@ public sealed partial class ComposerViewModel : ObservableObject
     }
 
     /// <summary>Réponse (ou réponse à tous) au mail lu.</summary>
-    public async Task<bool> ReplyAsync(MessageContent original, Account account, bool all)
+    /// <param name="folder">Dossier du mail, pour le marquer « répondu » quand la réponse partira.</param>
+    public async Task<bool> ReplyAsync(MessageContent original, Account account, bool all, string? folder = null)
     {
         if (!await CloseCurrentAsync())
         {
@@ -377,6 +378,7 @@ public sealed partial class ComposerViewModel : ObservableObject
         }
 
         var draft = Signed(ReplyBuilder.Reply(original, account, all), account);
+        draft.Origin = folder is null ? null : new DraftOrigin(account.Id, folder, original.Uid);
         _shell.OpenDraft(draft);
         MarkDirty();
         SaveLocal();
@@ -384,7 +386,8 @@ public sealed partial class ComposerViewModel : ObservableObject
     }
 
     /// <summary>Transfert du mail lu, pièces jointes comprises (copiées dans le brouillon).</summary>
-    public async Task<bool> ForwardAsync(MessageContent original, Account account)
+    /// <param name="folder">Dossier du mail, pour le marquer « transféré » quand le message partira.</param>
+    public async Task<bool> ForwardAsync(MessageContent original, Account account, string? folder = null)
     {
         if (!await CloseCurrentAsync())
         {
@@ -392,6 +395,7 @@ public sealed partial class ComposerViewModel : ObservableObject
         }
 
         var draft = Signed(ReplyBuilder.Forward(original, account), account);
+        draft.Origin = folder is null ? null : new DraftOrigin(account.Id, folder, original.Uid);
         foreach (var attachment in original.Attachments)
         {
             await _drafts.AddAttachmentAsync(draft, attachment.FileName, (stream, ct) => original.WriteAttachmentAsync(attachment.Index, stream, ct));
@@ -656,9 +660,35 @@ public sealed partial class ComposerViewModel : ObservableObject
     internal Task ForgetSentAsync(Account account, string draftId) =>
         _drafts.Load(draftId) is { } draft ? ForgetSentAsync(account, draft) : Task.CompletedTask;
 
+    /// <summary>Le mail d'origine vient d'être marqué « répondu » ou « transféré » : la liste suit.</summary>
+    public event EventHandler<AnsweredMail>? OriginalAnswered;
+
+    /// <summary>Réponse ou transfert parti : le mail d'origine le dit, sur le serveur. Un confort : un échec ne se montre pas.</summary>
+    private async Task MarkOriginalAsync(Draft draft)
+    {
+        if (draft.Origin is not { } origin || _accounts.Find(origin.AccountId) is not { } account)
+        {
+            return;
+        }
+
+        var answered = new AnsweredMail(account.Id, origin.Folder, origin.Uid, draft.Kind == DraftKind.Forward);
+        try
+        {
+            await _mail.MarkAnsweredAsync(account, answered.Folder, answered.Uid, answered.Forwarded);
+        }
+        catch (MailConnectionException ex)
+        {
+            _logger.LogInformation("Mail d'origine non marqué ({Error})", ex.Error);
+            return;
+        }
+
+        OriginalAnswered?.Invoke(this, answered);
+    }
+
     /// <summary>Message parti : son brouillon est effacé, sur le serveur et sur cet ordinateur.</summary>
     private async Task ForgetSentAsync(Account account, Draft draft)
     {
+        await MarkOriginalAsync(draft);
         await DeleteServerCopyAsync(account, draft);
         try
         {

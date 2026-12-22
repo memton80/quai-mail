@@ -165,7 +165,7 @@ public sealed class FakeMailService : QuaiMail.Core.Mail.IMailService
         }
 
         var states = Messages.TryGetValue(folder, out var known)
-            ? known.Where(m => uids.Contains(m.Uid)).Select(m => new QuaiMail.Core.Mail.MessageState(m.Uid, m.IsRead, m.IsFlagged)).ToList()
+            ? known.Where(m => uids.Contains(m.Uid)).Select(m => new QuaiMail.Core.Mail.MessageState(m.Uid, m.IsRead, m.IsFlagged) { IsAnswered = m.IsAnswered, IsForwarded = m.IsForwarded }).ToList()
             : null;
         return Task.FromResult(new QuaiMail.Core.Mail.FolderStates(states is null ? 0u : 1u, states ?? []) { Unread = known?.Count(m => !m.IsRead) });
     }
@@ -322,6 +322,20 @@ public sealed class FakeMailService : QuaiMail.Core.Mail.IMailService
         return Failure is not null
             ? Task.FromException<IReadOnlyList<uint>>(Failure)
             : Task.FromResult<IReadOnlyList<uint>>([.. (Messages.GetValueOrDefault(folder) ?? []).Where(m => m.Matches(filter)).Select(m => m.Uid)]);
+    }
+
+    /// <summary>Mails marqués « répondu » (ou « transféré »).</summary>
+    public List<(string Folder, uint Uid, bool Forwarded)> Answered { get; } = [];
+
+    public Task MarkAnsweredAsync(QuaiMail.Core.Accounts.Account account, string folder, uint uid, bool forwarded, CancellationToken cancellationToken = default)
+    {
+        if (Failure is not null)
+        {
+            return Task.FromException(Failure);
+        }
+
+        Answered.Add((folder, uid, forwarded));
+        return Task.CompletedTask;
     }
 
     /// <summary>Mails que le serveur ne retrouve plus au moment d'annuler un déplacement.</summary>

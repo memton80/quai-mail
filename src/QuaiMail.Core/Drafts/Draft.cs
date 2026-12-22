@@ -20,6 +20,9 @@ public sealed record DraftAttachment(string FileName, string StoredName, long Si
     public string? ContentId { get; init; }
 }
 
+/// <summary>Mail auquel le brouillon répond, ou qu'il transfère : marqué comme tel quand le message part.</summary>
+public sealed record DraftOrigin(string AccountId, string Folder, uint Uid);
+
 /// <summary>Mail transféré avec sa mise en forme, ajouté sous le texte écrit par l'utilisateur.</summary>
 /// <param name="Header">« De : …, Date : … » (une information par ligne).</param>
 /// <param name="Html">Corps HTML nettoyé ; ses images jointes sont dans les pièces du brouillon.</param>
@@ -55,6 +58,10 @@ public sealed class Draft
 
     /// <summary>Fil de discussion (Message-Id des mails précédents).</summary>
     public List<string> References { get; set; } = [];
+
+    /// <summary>Mail d'origine d'une réponse ou d'un transfert (<c>null</c> : aucun, ou inconnu).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DraftOrigin? Origin { get; set; }
 
     public List<DraftAttachment> Attachments { get; set; } = [];
 

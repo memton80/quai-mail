@@ -226,11 +226,14 @@ public sealed class MailCache
                     connection,
                     transaction,
                     """
-                    UPDATE messages SET is_read = $isRead, is_flagged = $isFlagged
-                    WHERE account = $account AND folder = $folder AND uid = $uid AND (is_read <> $isRead OR is_flagged <> $isFlagged)
+                    UPDATE messages SET is_read = $isRead, is_flagged = $isFlagged, is_answered = $isAnswered, is_forwarded = $isForwarded
+                    WHERE account = $account AND folder = $folder AND uid = $uid
+                    AND (is_read <> $isRead OR is_flagged <> $isFlagged OR is_answered <> $isAnswered OR is_forwarded <> $isForwarded)
                     """,
                     ("$isRead", state.IsRead ? 1 : 0),
                     ("$isFlagged", state.IsFlagged ? 1 : 0),
+                    ("$isAnswered", state.IsAnswered ? 1 : 0),
+                    ("$isForwarded", state.IsForwarded ? 1 : 0),
                     ("$account", accountId),
                     ("$folder", folder),
                     ("$uid", (long)state.Uid));
@@ -239,6 +242,24 @@ public sealed class MailCache
             transaction.Commit();
         });
         return gone;
+    }
+
+    /// <summary>Mail auquel l'utilisateur vient de répondre, ou qu'il vient de transférer.</summary>
+    public void MarkAnswered(AnsweredMail mail)
+    {
+        ArgumentNullException.ThrowIfNull(mail);
+        Run(connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            Execute(
+                connection,
+                transaction,
+                $"UPDATE messages SET {(mail.Forwarded ? "is_forwarded" : "is_answered")} = 1 WHERE account = $account AND folder = $folder AND uid = $uid",
+                ("$account", mail.AccountId),
+                ("$folder", mail.Folder),
+                ("$uid", (long)mail.Uid));
+            transaction.Commit();
+        });
     }
 
     /// <summary>Mails d'un dossier marqués lus d'un coup (affichés ou non).</summary>

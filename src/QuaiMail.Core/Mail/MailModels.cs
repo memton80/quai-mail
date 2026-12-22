@@ -85,7 +85,15 @@ public sealed record MessagePage(uint UidValidity, int Total, IReadOnlyList<Mess
 public sealed record MessageDetails(uint Uid, string Preview, bool HasAttachments);
 
 /// <summary>État d'un mail sur le serveur.</summary>
-public sealed record MessageState(uint Uid, bool IsRead, bool IsFlagged);
+public sealed record MessageState(uint Uid, bool IsRead, bool IsFlagged)
+{
+    public bool IsAnswered { get; init; }
+
+    public bool IsForwarded { get; init; }
+}
+
+/// <summary>Un mail auquel l'utilisateur vient de répondre, ou qu'il vient de transférer.</summary>
+public sealed record AnsweredMail(string AccountId, string Folder, uint Uid, bool Forwarded);
 
 /// <summary>État de plusieurs mails d'un dossier ; ceux que le serveur n'a plus n'y sont pas.</summary>
 public sealed record FolderStates(uint UidValidity, IReadOnlyList<MessageState> States)

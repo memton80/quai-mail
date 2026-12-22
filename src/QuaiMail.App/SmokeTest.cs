@@ -771,7 +771,11 @@ internal static class SmokeTest
         await WaitForAsync(() => mailbox.Reader.Content?.Uid == 116 && mailbox.SelectedItem == inbox, "clic sur une notification : le mail s'ouvre");
         notifier.Click(new NotificationActivation(account.Id, [115], NotificationAction.Reply));
         await WaitForAsync(() => window.Composer is { IsOpen: true } && window.Composer.Subject == "Re: Réunion de jeudi", "« Répondre » sur une notification");
-        await DiscardAsync(window.Composer, dialogs);
+
+        // Envoyée : le mail d'origine est marqué « répondu », sur le serveur et dans la liste.
+        await WithTimeout(window.Composer.SendCommand.ExecuteAsync(null), "réponse envoyée");
+        Check(mail.Answered.SequenceEqual([(115u, false)]) && messages.Messages.First(m => m.Uid == 115).IsAnswered, "mail d'origine non marqué « répondu »");
+        report.Add("Réponse envoyée : mail d'origine marqué « répondu »");
         notifier.Click(new NotificationActivation(account.Id, [114], NotificationAction.MarkRead));
         await WaitForAsync(() => messages.Messages.First(m => m.Uid == 114).IsRead, "« Marquer comme lu » sur une notification");
         Check(mailbox.Reader.Uid == 115, "« Marquer comme lu » a changé le mail ouvert");

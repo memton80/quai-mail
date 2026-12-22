@@ -251,8 +251,32 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
     private static MessageState ToState(IMessageSummary summary)
     {
         var flags = summary.Flags ?? MessageFlags.None;
-        return new MessageState(summary.UniqueId.Id, flags.HasFlag(MessageFlags.Seen), flags.HasFlag(MessageFlags.Flagged));
+        return new MessageState(summary.UniqueId.Id, flags.HasFlag(MessageFlags.Seen), flags.HasFlag(MessageFlags.Flagged))
+        {
+            IsAnswered = flags.HasFlag(MessageFlags.Answered),
+            IsForwarded = IsForwarded(summary),
+        };
     }
+
+    private const string ForwardedKeyword = "$Forwarded";
+
+    private static bool IsForwarded(IMessageSummary summary) => summary.Keywords?.Contains(ForwardedKeyword, StringComparer.OrdinalIgnoreCase) == true;
+
+    public Task MarkAnsweredAsync(Account account, string folder, uint uid, bool forwarded, CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, async (client, ct) =>
+        {
+            var mailFolder = await OpenAsync(client, folder, FolderAccess.ReadWrite, ct).ConfigureAwait(false);
+            try
+            {
+                var request = forwarded ? new StoreFlagsRequest(StoreAction.Add, [ForwardedKeyword]) : new StoreFlagsRequest(StoreAction.Add, MessageFlags.Answered);
+                await mailFolder.StoreAsync(Ids([uid]), request, ct).ConfigureAwait(false);
+                return true;
+            }
+            finally
+            {
+                await CloseAsync(client, mailFolder).ConfigureAwait(false);
+            }
+        }, cancellationToken);
 
     public Task<MessageContent> GetMessageAsync(Account account, string folder, uint uid, CancellationToken cancellationToken = default) =>
         WithImapAsync(account, async (client, ct) =>
@@ -831,7 +855,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
         {
             HasAttachments = BodyStructures.HasAttachments(summary.Body),
             IsAnswered = flags.HasFlag(MessageFlags.Answered),
-            IsForwarded = summary.Keywords?.Contains("$Forwarded", StringComparer.OrdinalIgnoreCase) == true,
+            IsForwarded = IsForwarded(summary),
             MessageId = TrimId(summary.Envelope?.MessageId),
             Thread = string.Join(' ', (summary.References ?? []).Append(summary.Envelope?.InReplyTo).Select(TrimId).Where(id => id.Length > 0).Distinct(StringComparer.Ordinal)),
         };

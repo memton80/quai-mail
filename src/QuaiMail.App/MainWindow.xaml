@@ -763,6 +763,18 @@
                                             Text="{x:Bind Sender}" />
                                         <StackPanel Grid.Column="2" Style="{StaticResource MessageMetaStyle}">
                                             <FontIcon
+                                                AutomationProperties.Name="{l:Str Key=Messages_Answered}"
+                                                Glyph="&#xE8CA;"
+                                                Style="{StaticResource PaperclipStyle}"
+                                                ToolTipService.ToolTip="{l:Str Key=Messages_Answered}"
+                                                Visibility="{x:Bind ui:UiHelpers.VisibleIf(IsAnswered), Mode=OneWay}" />
+                                            <FontIcon
+                                                AutomationProperties.Name="{l:Str Key=Messages_Forwarded}"
+                                                Glyph="&#xE89C;"
+                                                Style="{StaticResource PaperclipStyle}"
+                                                ToolTipService.ToolTip="{l:Str Key=Messages_Forwarded}"
+                                                Visibility="{x:Bind ui:UiHelpers.VisibleIf(IsForwarded), Mode=OneWay}" />
+                                            <FontIcon
                                                 AutomationProperties.Name="{l:Str Key=Messages_HasAttachment}"
                                                 Glyph="&#xE723;"
                                                 Style="{StaticResource PaperclipStyle}"

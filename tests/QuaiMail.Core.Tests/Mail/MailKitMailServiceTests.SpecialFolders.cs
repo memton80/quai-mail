@@ -6,6 +6,23 @@ namespace QuaiMail.Core.Tests.Mail;
 /// <summary>Serveur qui n'annonce le rôle d'aucun dossier (pas de SPECIAL-USE).</summary>
 public sealed partial class MailKitMailServiceTests
 {
+    [Fact]
+    public async Task Answered_and_forwarded_are_noted_on_the_server_and_read_back()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var account = Account();
+        _credentials.SetPassword(account.Id, _imap.Password);
+
+        await _service.MarkAnsweredAsync(account, "INBOX", 120, forwarded: false, ct);
+        await _service.MarkAnsweredAsync(account, "INBOX", 119, forwarded: true, ct);
+
+        var page = await _service.GetMessagesAsync(account, "INBOX", 0, 3, ReadFilter.All, ct);
+        Assert.Equal([(true, false), (false, true), (false, false)], page.Messages.Select(m => (m.IsAnswered, m.IsForwarded)));
+        var states = await _service.GetStatesAsync(account, "INBOX", [118, 119, 120], ct);
+        Assert.Equal([(false, false), (false, true), (true, false)], states.States.OrderBy(s => s.Uid).Select(s => (s.IsAnswered, s.IsForwarded)));
+        Assert.False(_imap.Folder("INBOX").Messages.Single(m => m.Uid == 119).Seen);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

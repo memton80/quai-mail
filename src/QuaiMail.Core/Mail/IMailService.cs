@@ -62,6 +62,12 @@ public interface IMailService
     /// <returns>Son chemin complet.</returns>
     Task<string> CreateFolderAsync(Account account, string? parent, string name, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Note qu'un mail a reçu une réponse (drapeau <c>\Answered</c>) ou a été transféré (mot-clé <c>$Forwarded</c>) : tous les
+    /// logiciels de mail le montrent.
+    /// </summary>
+    Task MarkAnsweredAsync(Account account, string folder, uint uid, bool forwarded, CancellationToken cancellationToken = default);
+
     /// <summary>Renomme un dossier (ses sous-dossiers suivent).</summary>
     /// <returns>Son nouveau chemin complet.</returns>
     Task<string> RenameFolderAsync(Account account, string folder, string name, CancellationToken cancellationToken = default);

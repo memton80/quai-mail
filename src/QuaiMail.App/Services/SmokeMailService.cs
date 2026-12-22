@@ -217,6 +217,15 @@ internal sealed class SmokeMailService : IMailService
 
     public List<(string Folder, uint Uid)> PermanentlyDeleted { get; } = [];
 
+    /// <summary>Mails marqués « répondu » ou « transféré ».</summary>
+    public List<(uint Uid, bool Forwarded)> Answered { get; } = [];
+
+    public Task MarkAnsweredAsync(Account account, string folder, uint uid, bool forwarded, CancellationToken cancellationToken = default)
+    {
+        Answered.Add((uid, forwarded));
+        return Task.CompletedTask;
+    }
+
     /// <summary>Dossiers créés.</summary>
     public List<string> CreatedFolders { get; } = [];
 

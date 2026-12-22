@@ -12,6 +12,11 @@ public sealed record FakeMessage(uint Uid, string Subject, string FromName, stri
 
     public bool Draft { get; init; }
 
+    public bool Answered { get; init; }
+
+    /// <summary>Mots-clés (« $Forwarded »…).</summary>
+    public string[] Keywords { get; init; } = [];
+
     /// <summary>Mail complet (MIME) ; à défaut, un simple mail texte est fabriqué.</summary>
     public byte[]? Raw { get; init; }
 
@@ -517,7 +522,8 @@ public sealed partial class FakeImapServer : FakeServer
     private static string FlagsOf(FakeMessage message) => string.Join(' ', new[]
     {
         message.Seen ? "\\Seen" : null, message.Flagged ? "\\Flagged" : null, message.Deleted ? "\\Deleted" : null, message.Draft ? "\\Draft" : null,
-    }.OfType<string>());
+        message.Answered ? "\\Answered" : null,
+    }.OfType<string>().Concat(message.Keywords));
 
     /// <summary>BODYSTRUCTURE (RFC 3501) d'une partie, avec ses extensions (disposition, nom de fichier).</summary>
     private static string Structure(MimeKit.MimeEntity entity)
@@ -636,7 +642,7 @@ public sealed partial class FakeImapServer : FakeServer
         return m => all.All(matches => matches(m));
     }
 
-    /// <summary>Change les drapeaux \\Seen et \\Flagged (seuls gérés) ; tout le reste est ignoré.</summary>
+    /// <summary>Change les drapeaux et ajoute des mots-clés ; ce qui n'est pas géré est ignoré.</summary>
     private static void Store(FakeFolder folder, string set, string action, string flags)
     {
         var max = folder.Messages.Count == 0 ? 0 : folder.Messages.Max(m => m.Uid);
@@ -658,6 +664,8 @@ public sealed partial class FakeImapServer : FakeServer
                 Seen = seen ? add || (!remove && message.Seen) : message.Seen,
                 Flagged = flagged ? add || (!remove && message.Flagged) : message.Flagged,
                 Deleted = deleted ? add || (!remove && message.Deleted) : message.Deleted,
+                Answered = flags.Contains("\\Answered", StringComparison.OrdinalIgnoreCase) ? add : message.Answered,
+                Keywords = add ? [.. message.Keywords.Union(flags.Trim('(', ')').Split(' ').Where(f => f.StartsWith('$')))] : message.Keywords,
             };
         }
     }

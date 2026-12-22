@@ -79,6 +79,7 @@ public sealed partial class MainWindow : Window
         Mailbox.Reader.Compose = Composer.NewFromLinkAsync;
         Mailbox.Reader.Contacts = _services.GetRequiredService<Core.Contacts.ContactBook>();
         Composer.Closed += OnMessageClosed;
+        Composer.OriginalAnswered += (_, mail) => Mailbox.OnAnswered(mail);
         Outbox.Sent += OnMessageClosed;
 
         Title = AppInfo.DisplayName;
@@ -451,7 +452,7 @@ public sealed partial class MainWindow : Window
             if (await Mailbox.OpenMessageAsync(activation.AccountId, "INBOX", uid) && activation.Action == NotificationAction.Reply
                 && Mailbox.Reader is { Content: { } content, Account: { } account })
             {
-                await Composer.ReplyAsync(content, account, all: false);
+                await Composer.ReplyAsync(content, account, all: false, Mailbox.Reader.Folder);
             }
         }
         catch (Exception ex)

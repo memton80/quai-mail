@@ -1189,9 +1189,10 @@ public sealed partial class MessageListViewModel : ObservableObject
         var known = states.States.ToDictionary(s => s.Uid);
         foreach (var row in Messages.Where(m => m.AccountId == accountId && m.Folder == folder))
         {
-            if (known.TryGetValue(row.Uid, out var state) && (row.IsRead != state.IsRead || row.IsFlagged != state.IsFlagged))
+            if (known.TryGetValue(row.Uid, out var state)
+                && row.Header with { IsRead = state.IsRead, IsFlagged = state.IsFlagged, IsAnswered = state.IsAnswered, IsForwarded = state.IsForwarded } is var updated && updated != row.Header)
             {
-                row.Header = row.Header with { IsRead = state.IsRead, IsFlagged = state.IsFlagged };
+                row.Header = updated;
             }
         }
 
