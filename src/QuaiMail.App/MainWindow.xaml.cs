@@ -181,7 +181,78 @@ public sealed partial class MainWindow : Window
                 // Fermeture au mieux.
             }
         };
+        RestorePlacement();
+        AppWindow.Changed += (_, _) => RememberPlacement();
+        Closed += (_, _) => SavePlacement();
+    }
+
+    /// <summary>Place de la fenêtre quand elle n'est ni agrandie ni réduite (la seule qui vaille d'être notée).</summary>
+    private RectInt32? _normalBounds;
+
+    /// <summary>Fenêtre rouverte où elle était, toujours visible ; la première fois, taille habituelle.</summary>
+    private void RestorePlacement()
+    {
+        try
+        {
+            if (_appSettings.Current.Window?.FitTo(Screens()) is { } placement)
+            {
+                AppWindow.MoveAndResize(new RectInt32(placement.X, placement.Y, placement.Width, placement.Height));
+                if (placement.IsMaximized && AppWindow.Presenter is OverlappedPresenter presenter)
+                {
+                    presenter.Maximize();
+                }
+
+                _normalBounds = new RectInt32(placement.X, placement.Y, placement.Width, placement.Height);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Place de la fenêtre non restaurée ({Error})", ex.GetType().Name);
+        }
+
         ResizeForDpi(1240, 820);
+    }
+
+    /// <summary>Zones de travail des écrans, le principal d'abord.</summary>
+    private static List<Core.Models.ScreenArea> Screens()
+    {
+        // Par indice : énumérer la liste rendue par FindAll échoue avec certaines versions du Windows App SDK.
+        var all = DisplayArea.FindAll();
+        var screens = new List<Core.Models.ScreenArea>();
+        for (var i = 0; i < all.Count; i++)
+        {
+            var area = all[i].WorkArea;
+            var screen = new Core.Models.ScreenArea(area.X, area.Y, area.Width, area.Height);
+            screens.Insert(all[i].IsPrimary ? 0 : screens.Count, screen);
+        }
+
+        return screens;
+    }
+
+    private void RememberPlacement()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
+        {
+            _normalBounds = new RectInt32(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
+        }
+    }
+
+    /// <summary>Taille et position notées à la fermeture (test de fumée compris).</summary>
+    internal void SavePlacement()
+    {
+        try
+        {
+            if (_normalBounds is { } bounds)
+            {
+                var maximized = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Maximized };
+                _appSettings.Update(s => s.Window = new Core.Models.WindowPlacement(bounds.X, bounds.Y, bounds.Width, bounds.Height, maximized));
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Place de la fenêtre non notée ({Error})", ex.GetType().Name);
+        }
     }
 
     /// <summary>Compte, dossier, mail ouvert, brouillon en cours.</summary>

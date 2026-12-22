@@ -49,6 +49,9 @@ public sealed class AppSettings
     /// <summary>Volet de gauche réduit en rail d'icônes (bouton « menu » en haut du volet). Déplié par défaut.</summary>
     public bool NavPaneCompact { get; set; }
 
+    /// <summary>Taille et position de la fenêtre à la dernière fermeture (<c>null</c> : jamais notées).</summary>
+    public WindowPlacement? Window { get; set; }
+
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 
     /// <summary>Ramène les valeurs dans leurs bornes (fichier modifié à la main, ancienne version…).</summary>
@@ -57,6 +60,11 @@ public sealed class AppSettings
         if (!Enum.IsDefined(Theme))
         {
             Theme = AppTheme.System;
+        }
+
+        if (Window is { IsValid: false })
+        {
+            Window = null;
         }
 
         CollapsedAccounts = CollapsedAccounts is null

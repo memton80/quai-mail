@@ -112,6 +112,14 @@ internal static class SmokeTest
             await CaptureAsync(hwnd, directory, "3-sombre.png", report);
             settings.ThemeIndex = 0;
 
+            // Taille et position : notées telles quelles, pour le prochain lancement.
+            window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(40, 30, 1100, 760));
+            await Task.Delay(500);
+            window.SavePlacement();
+            var placement = services.GetRequiredService<ISettingsService>().Current.Window;
+            Check(placement is { X: 40, Y: 30, Width: 1100, Height: 760, IsMaximized: false }, $"place de la fenêtre notée : {placement}");
+            report.Add("Fenêtre : taille et position notées dans les réglages");
+
             await DraftAsync(shell, dialogs, services.GetRequiredService<DraftStore>(), hwnd, directory, report);
             await WindowStateAsync(shell, services.GetRequiredService<AppPaths>(), report);
             await AccountsAsync(window, services, dialogs, hwnd, directory, report);
