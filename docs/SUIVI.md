@@ -29,20 +29,20 @@ Ce qui touche à l'interface Windows n'est jamais « vérifié » ici : voir [`A
 
 ## Lot 3 : finir le reste
 
-- [ ] 3.1 Relire hors connexion un mail déjà lu
-- [ ] 3.2 Boîte d'envoi en attente
-- [ ] 3.3 Recherche : filtres date, expéditeur, pièce jointe
-- [ ] 3.4 Recherche serveur sur plusieurs dossiers et depuis la boîte unifiée
-- [ ] 3.5 Notifications : ouvrir le bon mail
-- [ ] 3.6 Notifications : boutons « Répondre » et « Marquer lu »
-- [ ] 3.7 Étoile depuis la liste, avec filtre et action sur la sélection
-- [ ] 3.8 Transfert qui garde la mise en forme et les images
-- [ ] 3.9 « Tout enregistrer » pour les pièces jointes
-- [ ] 3.10 Ajouter un expéditeur sûr depuis les Réglages
-- [ ] 3.11 Liens `mailto:` ouverts dans la rédaction de Quai Mail
-- [ ] 3.12 Vérification des mises à jour aussi pendant l'utilisation
-- [ ] 3.13 Taille et position de la fenêtre mémorisées
-- [ ] 3.14 Volets redimensionnables
+- [x] 3.1 Relire hors connexion un mail déjà lu
+- [x] 3.2 Boîte d'envoi en attente
+- [x] 3.3 Recherche : filtres date, expéditeur, pièce jointe
+- [x] 3.4 Recherche serveur sur plusieurs dossiers et depuis la boîte unifiée
+- [x] 3.5 Notifications : ouvrir le bon mail
+- [x] 3.6 Notifications : boutons « Répondre » et « Marquer lu »
+- [x] 3.7 Étoile depuis la liste, avec filtre et action sur la sélection
+- [x] 3.8 Transfert qui garde la mise en forme et les images
+- [x] 3.9 « Tout enregistrer » pour les pièces jointes
+- [x] 3.10 Ajouter un expéditeur sûr depuis les Réglages
+- [x] 3.11 Liens `mailto:` ouverts dans la rédaction de Quai Mail
+- [x] 3.12 Vérification des mises à jour aussi pendant l'utilisation
+- [x] 3.13 Taille et position de la fenêtre mémorisées
+- [x] 3.14 Volets redimensionnables
 
 ## Lot 4 : confort du quotidien
 
@@ -94,6 +94,7 @@ Général et docs
 | Lot | Commit | Run | Résultat |
 |---|---|---|---|
 | 1 | `c6764d6` | [51055974197](https://github.com/memton80/quai-mail/actions/runs/51055974197) (push), [51056179628](https://github.com/memton80/quai-mail/actions/runs/51056179628) (PR) | vert |
+| 2 | `96b3872` | [51058256842](https://github.com/memton80/quai-mail/actions/runs/51058256842) (push), [51058266078](https://github.com/memton80/quai-mail/actions/runs/51058266078) (PR) | vert |
 
 ## Décisions
 
@@ -110,6 +111,14 @@ Choix faits seul, l'option la plus sûre et la plus simple à chaque fois (les c
 - 2.1 : l'adresse d'un compte ne se change pas (c'est un autre compte) ; nom affiché, mot de passe, identifiant et serveurs oui, vérifiés par une connexion avant d'être enregistrés. Autre serveur de réception ou autre identifiant : le cache de l'ancienne boîte est oublié et relu (il se reconstruit, rien n'est perdu).
 - 2.2 : un brouillon écrit ailleurs (webmail, téléphone) est copié sur cet ordinateur dès qu'on le reprend ; sa copie du serveur est ensuite remplacée comme celle d'un brouillon d'ici. Supprimer un brouillon gardé demande toujours confirmation.
 - 2.3 : en direct pour la boîte de réception (le serveur l'annonce), toutes les 5 minutes et au retour au premier plan pour les autres dossiers. Les 500 mails les plus récents de chaque dossier du cache sont comparés : au-delà, un mail ancien est vérifié quand on l'affiche ou qu'on le cherche.
+- 3.1 : les mails ouverts sont gardés entiers dans le cache (10 Mo par mail, 200 Mo en tout), que « Vider le cache » efface. Marquer « lu » à l'ouverture échoue en silence sans connexion : le mail reste non lu, rien n'est caché.
+- 3.2 : passe dans la boîte d'envoi seulement si le serveur n'a **pas pu être joint** ; une coupure pendant la remise ne renvoie jamais toute seule (risque de doublon). Les messages en attente partent quand Quai Mail est ouvert ; l'agent de notification n'envoie rien (10 Mo de mémoire, et rien ne doit partir sans fenêtre).
+- 3.3 : aucun serveur IMAP ne sait chercher « avec pièce jointe » : les 2000 mails les plus récents qui répondent aux autres critères sont examinés.
+- 3.4 : la recherche sur le serveur reste un geste (« Chercher aussi sur le serveur ») : la recherche locale est immédiate, et parcourir tous les dossiers peut prendre du temps.
+- 3.6 : les boutons sont sur les notifications de Quai Mail ouvert. L'agent (Quai Mail fermé) utilise les bulles de Windows, sans boutons possibles : un clic y ouvre le bon mail.
+- 3.8 : la mise en forme d'un transfert est jointe sous le texte sans être modifiable ; « Le mettre dans le texte » la remplace par du texte. Les réponses gardent la citation en texte.
+- 3.11 : pas de question avant d'ouvrir la rédaction sur un lien `mailto:` : l'adresse réelle s'y voit, et rien ne part sans Envoyer.
+- 3.12 : toutes les six heures ; un bandeau fermé ne revient que pour une version encore plus récente.
 
 ## Dépendances ajoutées
 

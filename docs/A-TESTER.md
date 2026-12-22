@@ -24,3 +24,20 @@ Conseil : essayez sur une copie de votre profil ou un compte mail secondaire.
 - [ ] 2.3 Lire, marquer d'une étoile, puis supprimer un mail de la boîte de réception depuis le téléphone : Quai Mail suit en quelques secondes, sans `F5`.
 - [ ] 2.3 La même chose dans un autre dossier : suivi au retour dans la fenêtre (après 2 minutes) ou dans les 5 minutes, sans clignotement du volet ni de la liste.
 - [ ] 2.3 Couper le Wi-Fi pendant un quart d'heure, Quai Mail ouvert : aucun message d'erreur ne surgit tout seul.
+
+## Lot 3 : finir le reste
+
+- [ ] 3.1 Ouvrir quelques mails, couper le Wi-Fi, relancer Quai Mail : ces mails se rouvrent, pièces jointes comprises. (CI)
+- [ ] 3.1 Première ouverture de cette version par-dessus la 0.14 : dossiers, mails et recherche sont là tout de suite (cache mis à niveau).
+- [ ] 3.2 Sans Wi-Fi, envoyer un message : il va dans **Boîte d'envoi**, puis part seul au retour du Wi-Fi, une seule fois. Fermer Quai Mail pendant qu'il attend : un avertissement s'affiche. (CI en partie)
+- [ ] 3.3 Bouton des filtres à côté de la recherche : expéditeur, dates, pièce jointe, avec et sans mots. (CI en partie)
+- [ ] 3.4 « Chercher aussi sur le serveur » depuis un dossier, puis depuis « Toutes les boîtes de réception » : la progression s'affiche, les résultats arrivent au fur et à mesure.
+- [ ] 3.5 Quai Mail ouvert mais en arrière-plan : cliquer sur une notification ouvre le bon mail. Quai Mail fermé (agent) : pareil.
+- [ ] 3.6 Boutons **Répondre** et **Marquer comme lu** de la notification.
+- [ ] 3.7 Cliquer sur l'étoile dans la liste (le mail ne s'ouvre pas), clic droit sur une sélection, filtre « Avec étoile ». (CI)
+- [ ] 3.8 Transférer une lettre d'information : le destinataire (vous) voit la mise en forme et les images.
+- [ ] 3.9 Mail avec plusieurs pièces jointes : **Tout enregistrer…**, choisir un dossier. (CI, sans le vrai sélecteur)
+- [ ] 3.10 Réglages, Expéditeurs sûrs : ajouter une adresse, un domaine, puis `gmail.com` (refusé).
+- [ ] 3.11 Cliquer sur une adresse mail dans un mail : la rédaction s'ouvre, préremplie. (CI)
+- [ ] 3.13 Déplacer, redimensionner, agrandir la fenêtre, fermer, rouvrir : elle revient au même endroit. Essayer avec un deuxième écran, puis débranché.
+- [ ] 3.14 Glisser les séparateurs (curseur ↔), double-clic pour la largeur d'origine, flèches au clavier ; relancer : les largeurs sont gardées.
