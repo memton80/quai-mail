@@ -97,7 +97,8 @@ internal sealed class DialogService : IDialogService
             var dialog = new ContentDialog
             {
                 Title = title,
-                Content = new TextBox { Text = text, Style = (Style)Application.Current.Resources["RawTextBoxStyle"] },
+                // Le style d'abord : sans « plusieurs lignes », un TextBox ne garde que la première.
+                Content = new TextBox { Style = (Style)Application.Current.Resources["RawTextBoxStyle"], Text = text },
                 PrimaryButtonText = Loc.Get("Common_Copy"),
                 CloseButtonText = Loc.Get("Common_Close"),
                 DefaultButton = ContentDialogButton.Close,
