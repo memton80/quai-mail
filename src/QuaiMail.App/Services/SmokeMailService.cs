@@ -66,6 +66,7 @@ internal sealed class SmokeMailService : IMailService
             2048)
         {
             HasAttachments = folder == "INBOX" && uid is (int)TrappedUid or (int)InlineUid,
+            MessageId = $"{folder}-{uid}@example.org",
         };
 
     public Task<IReadOnlyList<MessageDetails>> GetDetailsAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default) =>
@@ -249,6 +250,12 @@ internal sealed class SmokeMailService : IMailService
         Batches.Add($"move {folder} {uids.Count}");
         Moves.AddRange(uids.Select(uid => (uid, folder, target)));
         return Task.CompletedTask;
+    }
+
+    public Task<int> MoveBackAsync(Account account, string folder, IReadOnlyList<string> messageIds, string target, CancellationToken cancellationToken = default)
+    {
+        Batches.Add($"back {folder} {messageIds.Count}");
+        return Task.FromResult(messageIds.Count);
     }
 
     public Task<bool> MoveToTrashAsync(Account account, string folder, uint uid, CancellationToken cancellationToken = default) =>

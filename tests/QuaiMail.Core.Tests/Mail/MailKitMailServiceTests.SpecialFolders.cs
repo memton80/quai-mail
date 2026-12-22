@@ -6,6 +6,36 @@ namespace QuaiMail.Core.Tests.Mail;
 /// <summary>Serveur qui n'annonce le rôle d'aucun dossier (pas de SPECIAL-USE).</summary>
 public sealed partial class MailKitMailServiceTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MoveBack_finds_moved_mails_by_their_id_with_or_without_uidplus(bool modern)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _imap.SupportsMove = _imap.SupportsUidPlus = modern;
+        var account = Account();
+        _credentials.SetPassword(account.Id, _imap.Password);
+        static FakeMessage Mail(uint uid, string id) => new(uid, "Objet", "Léa", "lea@example.org", Newest)
+        {
+            Raw = System.Text.Encoding.UTF8.GetBytes($"From: lea@example.org\r\nSubject: Objet\r\nMessage-Id: <{id}>\r\n\r\nTexte\r\n"),
+        };
+        var (from, to) = (new FakeFolder("Tri"), new FakeFolder("Rangés"));
+        from.Messages.AddRange([.. Enumerable.Range(1, 45).Select(i => Mail((uint)i, $"m{i}@example.org"))]);
+        to.Messages.AddRange([Mail(1, "m2@example.org"), Mail(2, "autre@example.org")]);
+        to.Name = "Ranges";
+        _imap.Folders.AddRange([from, to]);
+
+        await _service.MoveAsync(account, "Tri", [.. Enumerable.Range(1, 45).Select(i => (uint)i)], "Ranges", ct);
+        Assert.Empty(from.Messages);
+
+        // Plus d'une commande de recherche ; un ancien exemplaire du même mail, et les autres mails, restent où ils sont.
+        var ids = Enumerable.Range(1, 45).Select(i => $"m{i}@example.org").Append("absent@example.org").ToList();
+        Assert.Equal(45, await _service.MoveBackAsync(account, "Ranges", ids, "Tri", ct));
+        Assert.Equal(45, from.Messages.Count);
+        Assert.Equal([1u, 2], to.Messages.Select(m => m.Uid));
+        Assert.Equal(0, await _service.MoveBackAsync(account, "Ranges", ["absent@example.org"], "Tri", ct));
+    }
+
     [Fact]
     public async Task A_folder_is_renamed_with_its_children_and_only_deleted_once_empty()
     {

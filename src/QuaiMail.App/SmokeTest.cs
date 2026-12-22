@@ -798,6 +798,15 @@ internal static class SmokeTest
         Check(mail.Moves.Contains((moved.Uid, "INBOX", "Archives/2026")), "déplacement non demandé au serveur");
         report.Add("Supprimer : corbeille d'abord ; définitif seulement après confirmation (refusée) ; déplacer : OK");
 
+        // Déplacé par erreur : « Annuler » le remet dans son dossier.
+        var archived = messages.Messages[0];
+        Check(await WithTimeout(mailbox.MoveAsync(archived, mailbox.Items.First(i => i.Folder?.FullName == "Archives/2026")), "déplacement") && mailbox.CanUndoMove, "déplacement non annulable");
+        await Task.Delay(400);
+        await CaptureAsync(hwnd, directory, "17-annuler-deplacement.png", report);
+        await WithTimeout(mailbox.UndoMoveAsync(), "déplacement annulé");
+        Check(mail.Batches[^1] == "back Archives/2026 1" && !mailbox.CanUndoMove && messages.Messages.Any(m => m.Uid == archived.Uid), "mail non remis dans son dossier");
+        report.Add("Déplacement : annulé, le mail revient dans son dossier");
+
         // Dossiers : créé, renommé puis supprimé (vide), le volet suit à chaque fois.
         async Task AnswerTextAsync(string text)
         {

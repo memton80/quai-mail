@@ -150,6 +150,23 @@ public sealed partial class MainWindow : Window
         };
         FollowUndo();
 
+        // Suppression ou déplacement annulable : le bandeau reste dix secondes (relancé par l'action suivante).
+        var undoMove = DispatcherQueue.CreateTimer();
+        undoMove.Interval = TimeSpan.FromSeconds(10);
+        undoMove.IsRepeating = false;
+        undoMove.Tick += (_, _) => Mailbox.DismissUndo();
+        Mailbox.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MailboxViewModel.MoveNotice))
+            {
+                undoMove.Stop();
+                if (Mailbox.CanUndoMove)
+                {
+                    undoMove.Start();
+                }
+            }
+        };
+
         // Connexion revenue : la boîte d'envoi n'attend pas son prochain essai.
         System.Net.NetworkInformation.NetworkAvailabilityChangedEventHandler networkChanged = (_, e) =>
         {
@@ -923,6 +940,16 @@ public sealed partial class MainWindow : Window
 
         args.Handled = true;
         await DeleteAsync(Messages.SelectedMessages);
+    }
+
+    /// <summary>Ctrl+Z dans la liste : la dernière suppression, ou le dernier déplacement, s'annule.</summary>
+    private void OnUndoMoveAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (IsFocusInMessageList() && Mailbox.UndoMoveCommand.CanExecute(null))
+        {
+            args.Handled = true;
+            Mailbox.UndoMoveCommand.Execute(null);
+        }
     }
 
     /// <summary>Ctrl+A dans la liste : tous les mails affichés sont choisis (aucun ne s'ouvre).</summary>

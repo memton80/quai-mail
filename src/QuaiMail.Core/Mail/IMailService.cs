@@ -85,6 +85,13 @@ public interface IMailService
     /// <returns><c>false</c> s'il n'y a pas de corbeille ou si le mail y est déjà : il faut alors une suppression définitive, après confirmation.</returns>
     Task<bool> MoveToTrashAsync(Account account, string folder, uint uid, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Remet des mails tout juste déplacés dans leur dossier d'origine. Leur UID a changé : chacun est retrouvé par son
+    /// Message-Id (le plus récent, s'il y en a plusieurs).
+    /// </summary>
+    /// <returns>Le nombre de mails remis.</returns>
+    Task<int> MoveBackAsync(Account account, string folder, IReadOnlyList<string> messageIds, string target, CancellationToken cancellationToken = default);
+
     /// <summary>Plusieurs mails d'un même dossier (sélection) vers la corbeille, en une seule commande.</summary>
     /// <returns><c>false</c> (rien n'a bougé) s'il n'y a pas de corbeille ou si le dossier est la corbeille.</returns>
     Task<bool> MoveToTrashAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default);

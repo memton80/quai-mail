@@ -516,6 +516,49 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             return true;
         }, cancellationToken);
 
+    /// <summary>Message-Id cherchés par commande : une ligne trop longue serait refusée par certains serveurs.</summary>
+    private const int IdsPerSearch = 20;
+
+    public Task<int> MoveBackAsync(Account account, string folder, IReadOnlyList<string> messageIds, string target, CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, async (client, ct) =>
+        {
+            var wanted = messageIds.Where(id => id.Length > 0).ToHashSet(StringComparer.Ordinal);
+            var newest = new Dictionary<string, uint>(StringComparer.Ordinal);
+            var source = await OpenAsync(client, folder, FolderAccess.ReadOnly, ct).ConfigureAwait(false);
+            try
+            {
+                foreach (var ids in wanted.Chunk(IdsPerSearch))
+                {
+                    var query = ids.Select(id => (MailKit.Search.SearchQuery)MailKit.Search.SearchQuery.HeaderContains("Message-Id", id)).Aggregate((a, b) => a.Or(b));
+                    var found = await source.SearchAsync(query.And(MailKit.Search.SearchQuery.NotDeleted), ct).ConfigureAwait(false);
+                    if (found.Count == 0)
+                    {
+                        continue;
+                    }
+
+                    foreach (var summary in await source.FetchAsync(found, new FetchRequest(MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope), ct).ConfigureAwait(false))
+                    {
+                        var id = TrimId(summary.Envelope?.MessageId);
+                        if (wanted.Contains(id) && summary.UniqueId.Id > newest.GetValueOrDefault(id))
+                        {
+                            newest[id] = summary.UniqueId.Id;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                await CloseAsync(client, source).ConfigureAwait(false);
+            }
+
+            if (newest.Count > 0)
+            {
+                await MoveManyAsync(client, account, folder, [.. newest.Values], await FolderAsync(client, target, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+            }
+
+            return newest.Count;
+        }, cancellationToken);
+
     public Task<bool> MoveToTrashAsync(Account account, string folder, uint uid, CancellationToken cancellationToken = default) =>
         MoveToTrashAsync(account, folder, [uid], cancellationToken);
 

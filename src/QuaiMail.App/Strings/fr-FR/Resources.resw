@@ -1386,4 +1386,13 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="EmptyFolder_Confirm" xml:space="preserve">
     <value>Vider</value>
   </data>
+  <data name="Undo_MovedOne" xml:space="preserve">
+    <value>Mail déplacé dans « {0} ».</value>
+  </data>
+  <data name="Undo_MovedMany" xml:space="preserve">
+    <value>{0} mails déplacés dans « {1} ».</value>
+  </data>
+  <data name="Undo_Missing" xml:space="preserve">
+    <value>Mails introuvables, donc non remis en place : {0}.</value>
+  </data>
 </root>

@@ -810,6 +810,7 @@ public sealed partial class MailboxViewModel : ObservableObject
     /// <returns>Le nombre de mails qui ont quitté leur dossier.</returns>
     public async Task<int> DeleteAsync(IReadOnlyList<MessageItemViewModel> messages)
     {
+        var moved = new List<Move>();
         var removed = 0;
         var forever = new List<(Account Account, string Folder, List<MessageItemViewModel> Items)>();
         foreach (var (account, folder, items) in Groups(messages))
@@ -828,10 +829,12 @@ public sealed partial class MailboxViewModel : ObservableObject
                 continue;
             }
 
+            Remember(moved, account, folder, FolderOf(account.Id, FolderRole.Trash), items);
             Removed(items);
             removed += items.Count;
         }
 
+        OfferUndo(moved);
         if (forever.Count == 0)
         {
             return removed;
@@ -874,6 +877,15 @@ public sealed partial class MailboxViewModel : ObservableObject
     /// <returns>Le nombre de mails déplacés (ceux d'un autre compte ne bougent pas).</returns>
     public async Task<int> MoveAsync(IReadOnlyList<MessageItemViewModel> messages, NavItemViewModel target)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        var done = new List<Move>();
+        var moved = await MoveAsync(messages, target, done);
+        OfferUndo(done);
+        return moved;
+    }
+
+    private async Task<int> MoveAsync(IReadOnlyList<MessageItemViewModel> messages, NavItemViewModel target, List<Move> done)
+    {
         if (target.Folder is not { } destination)
         {
             return 0;
@@ -892,6 +904,7 @@ public sealed partial class MailboxViewModel : ObservableObject
                 continue;
             }
 
+            Remember(done, account, folder, target, items);
             Removed(items);
             if (items.Count(m => !m.IsRead) is var unread and > 0)
             {
@@ -920,16 +933,94 @@ public sealed partial class MailboxViewModel : ObservableObject
 
     private async Task<int> MoveToRoleAsync(IReadOnlyList<MessageItemViewModel> messages, FolderRole role)
     {
+        var done = new List<Move>();
         var moved = 0;
         foreach (var group in messages.GroupBy(m => m.AccountId).ToList())
         {
             if (_accounts.Find(group.Key) is { } account && (FolderOf(account.Id, role) ?? await OfferFolderAsync(account, role)) is { } target)
             {
-                moved += await MoveAsync([.. group], target);
+                moved += await MoveAsync([.. group], target, done);
             }
         }
 
+        OfferUndo(done);
         return moved;
+    }
+
+    /// <summary>Des mails passés d'un dossier à un autre, et de quoi les retrouver.</summary>
+    private sealed record Move(Account Account, string From, string To, string ToTitle, IReadOnlyList<string> MessageIds);
+
+    private List<Move> _lastMoves = [];
+
+    /// <summary>« 3 mails déplacés dans « Archives » » (bandeau avec « Annuler »), <c>null</c> s'il n'y a rien à annuler.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUndoMove))]
+    [NotifyCanExecuteChangedFor(nameof(UndoMoveCommand))]
+    public partial string? MoveNotice { get; private set; }
+
+    public bool CanUndoMove => MoveNotice is not null;
+
+    private static void Remember(List<Move> moves, Account account, string from, NavItemViewModel? to, List<MessageItemViewModel> items)
+    {
+        if (to?.Folder is { } folder)
+        {
+            moves.Add(new Move(account, from, folder.FullName, to.Title, [.. items.Select(m => m.Header.MessageId)]));
+        }
+    }
+
+    /// <summary>Seul le dernier déplacement s'annule, et seulement si chacun de ses mails peut être retrouvé (Message-Id).</summary>
+    private void OfferUndo(List<Move> moves)
+    {
+        if (moves.Count == 0)
+        {
+            return;
+        }
+
+        var count = moves.Sum(m => m.MessageIds.Count);
+        var known = moves.All(m => m.MessageIds.All(id => id.Length > 0));
+        _lastMoves = known ? moves : [];
+        MoveNotice = null;
+        MoveNotice = !known ? null
+            : count == 1 ? _strings.Format("Undo_MovedOne", moves[0].ToTitle)
+            : _strings.Format("Undo_MovedMany", count, string.Join(", ", moves.Select(m => m.ToTitle).Distinct()));
+    }
+
+    /// <summary>Bandeau refermé (délai passé) : le déplacement ne s'annule plus d'un clic.</summary>
+    public void DismissUndo()
+    {
+        _lastMoves = [];
+        MoveNotice = null;
+    }
+
+    /// <summary>« Annuler » : les mails du dernier déplacement (ou de la dernière suppression) reviennent dans leur dossier.</summary>
+    [RelayCommand(CanExecute = nameof(CanUndoMove))]
+    public async Task UndoMoveAsync()
+    {
+        var moves = _lastMoves;
+        DismissUndo();
+        var missing = 0;
+        foreach (var move in moves)
+        {
+            try
+            {
+                missing += move.MessageIds.Count - await _mail.MoveBackAsync(move.Account, move.To, move.MessageIds, move.From);
+                ShowFolders(move.Account.Id, await _mail.GetFoldersAsync(move.Account));
+            }
+            catch (MailConnectionException ex)
+            {
+                ShowError(move.Account, ex);
+            }
+        }
+
+        if (missing > 0)
+        {
+            ErrorMessage = _strings.Format("Undo_Missing", missing);
+        }
+
+        if (moves.Count > 0)
+        {
+            FollowServer(await Messages.RefreshAsync(quiet: true));
+        }
     }
 
     private NavItemViewModel? FolderOf(string accountId, FolderRole role) =>

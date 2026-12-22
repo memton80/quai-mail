@@ -324,6 +324,19 @@ public sealed class FakeMailService : QuaiMail.Core.Mail.IMailService
             : Task.FromResult<IReadOnlyList<uint>>([.. (Messages.GetValueOrDefault(folder) ?? []).Where(m => m.Matches(filter)).Select(m => m.Uid)]);
     }
 
+    /// <summary>Mails que le serveur ne retrouve plus au moment d'annuler un déplacement.</summary>
+    public HashSet<string> Lost { get; } = [];
+
+    public Task<int> MoveBackAsync(QuaiMail.Core.Accounts.Account account, string folder, IReadOnlyList<string> messageIds, string target, CancellationToken cancellationToken = default)
+    {
+        if (Batch("back", $"{folder}>{target}", [.. messageIds.Select(id => uint.Parse(id.Split('@')[0], System.Globalization.CultureInfo.InvariantCulture))]) is { } failure)
+        {
+            return Task.FromException<int>(failure);
+        }
+
+        return Task.FromResult(messageIds.Count(id => !Lost.Contains(id)));
+    }
+
     /// <summary>Dossier corbeille du faux serveur (<c>null</c> : pas de corbeille).</summary>
     public string? Trash { get; set; } = "Corbeille";
 

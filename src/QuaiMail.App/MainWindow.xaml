@@ -79,6 +79,19 @@
                 </InfoBar.ActionButton>
             </InfoBar>
 
+            <!-- Mails supprimés ou déplacés : « Annuler » les remet dans leur dossier (aussi Ctrl+Z dans la liste). -->
+            <InfoBar
+                IsClosable="False"
+                IsOpen="{x:Bind Mailbox.CanUndoMove, Mode=OneWay}"
+                Message="{x:Bind Mailbox.MoveNotice, Mode=OneWay}"
+                Severity="Informational"
+                Style="{StaticResource UndoInfoBarStyle}"
+                Visibility="{x:Bind ui:UiHelpers.VisibleIf(Mailbox.CanUndoMove), Mode=OneWay}">
+                <InfoBar.ActionButton>
+                    <Button Command="{x:Bind Mailbox.UndoMoveCommand}" Content="{l:Str Key=Common_Cancel}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
             <!-- Message refusé par le serveur d'envoi après coup : il attend dans la boîte d'envoi, à reprendre. -->
             <InfoBar
                 IsOpen="{x:Bind Outbox.HasNotice, Mode=TwoWay}"
@@ -600,6 +613,10 @@
                             <!-- Seulement quand le focus est dans la liste (voir MainWindow) : ailleurs, Ctrl+A et Suppr gardent leur rôle. -->
                             <ListView.KeyboardAccelerators>
                                 <KeyboardAccelerator Key="Delete" Invoked="OnDeleteAccelerator" />
+                                <KeyboardAccelerator
+                                    Key="Z"
+                                    Invoked="OnUndoMoveAccelerator"
+                                    Modifiers="Control" />
                                 <KeyboardAccelerator
                                     Key="A"
                                     Invoked="OnSelectAllAccelerator"
