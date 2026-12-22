@@ -389,6 +389,21 @@ public sealed partial class ReaderView : UserControl
         }
     }
 
+    private async void OnResumeDraftClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (Reader is { Account: { } account, Folder: { } folder, Uid: { } uid })
+            {
+                await App.Current.Services.GetRequiredService<ComposerViewModel>().ResumeFromServerAsync(account, folder, uid);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Brouillon du serveur non repris");
+        }
+    }
+
     private void OnReplyClick(object sender, RoutedEventArgs e) => Respond(c => c.ReplyAsync(Reader.Content!, Reader.Account!, all: false));
 
     private void OnReplyAllClick(object sender, RoutedEventArgs e) => Respond(c => c.ReplyAsync(Reader.Content!, Reader.Account!, all: true));

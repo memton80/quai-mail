@@ -41,6 +41,8 @@ public sealed class MessageContent
         FromAddress = from?.Address ?? string.Empty;
         To = Describe(message.To);
         Cc = Describe(message.Cc);
+        InReplyTo = string.IsNullOrEmpty(message.InReplyTo) ? null : message.InReplyTo;
+        BccAddresses = [.. message.Bcc.Mailboxes.Select(m => new MailboxAddress(m.Name, m.Address))];
         ReplyTo = Describe(message.ReplyTo);
         MessageId = message.MessageId;
         References = [.. message.References];
@@ -115,6 +117,12 @@ public sealed class MessageContent
     public IReadOnlyList<MailboxAddress> CcAddresses { get; }
 
     public IReadOnlyList<MailboxAddress> ReplyToAddresses { get; }
+
+    /// <summary>Copie cachée : seulement dans un brouillon ou un mail que l'on a envoyé.</summary>
+    public IReadOnlyList<MailboxAddress> BccAddresses { get; }
+
+    /// <summary>Mail auquel celui-ci répond (Message-Id, sans chevrons).</summary>
+    public string? InReplyTo { get; }
 
     public DateTimeOffset Date { get; }
 

@@ -223,6 +223,19 @@ public sealed partial class MailboxViewModel : ObservableObject
         SelectedItem = InboxOf(account.Id) ?? SelectedItem;
     }
 
+    /// <summary>Ce mail est dans le dossier Brouillons de son compte (double-clic : reprendre l'écriture).</summary>
+    public bool IsDraft(MessageItemViewModel message) =>
+        _all.Any(i => i.AccountId == message.AccountId && i.Role == FolderRole.Drafts && i.Folder?.FullName == message.Folder);
+
+    /// <summary>Message fermé (envoyé, gardé, supprimé) : le dossier Brouillons ou Envoyés, s'il est affiché, est relu.</summary>
+    public async Task OnMessageClosedAsync()
+    {
+        if (!IsRefreshing && SelectedItem is { IsUnified: false, Role: FolderRole.Drafts or FolderRole.Sent })
+        {
+            FollowServer(await Messages.RefreshAsync());
+        }
+    }
+
     /// <summary>
     /// Compte modifié (« Modifier ce compte ») : connexion refaite avec ses nouveaux réglages, volet et liste à jour. Une
     /// autre boîte (serveur de réception ou identifiant changé) : ce que le cache gardait de l'ancienne est oublié.

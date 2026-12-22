@@ -116,21 +116,63 @@
                     </Button>
                 </Grid>
 
-                <Button
-                    Grid.Row="1"
-                    AutomationProperties.Name="{l:Str Key=Toolbar_NewMessage}"
-                    Click="OnNewMessageClick"
-                    IsEnabled="{x:Bind Mailbox.HasAccounts, Mode=OneWay}"
-                    Style="{StaticResource NewMessageButtonStyle}"
-                    ToolTipService.ToolTip="{l:Str Key=Toolbar_NewMessageTooltip}">
-                    <Button.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="N" Modifiers="Control" />
-                    </Button.KeyboardAccelerators>
-                    <StackPanel Style="{StaticResource ButtonContentStyle}">
-                        <FontIcon Glyph="&#xE710;" Style="{StaticResource ButtonIconStyle}" />
-                        <TextBlock Text="{l:Str Key=Toolbar_NewMessage}" Visibility="{x:Bind ui:UiHelpers.CollapsedIf(Mailbox.IsPaneCompact), Mode=OneWay}" />
-                    </StackPanel>
-                </Button>
+                <StackPanel Grid.Row="1" Style="{StaticResource PaneButtonsStyle}">
+                    <Button
+                        AutomationProperties.Name="{l:Str Key=Toolbar_NewMessage}"
+                        Click="OnNewMessageClick"
+                        IsEnabled="{x:Bind Mailbox.HasAccounts, Mode=OneWay}"
+                        Style="{StaticResource NewMessageButtonStyle}"
+                        ToolTipService.ToolTip="{l:Str Key=Toolbar_NewMessageTooltip}">
+                        <Button.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="N" Modifiers="Control" />
+                        </Button.KeyboardAccelerators>
+                        <StackPanel Style="{StaticResource ButtonContentStyle}">
+                            <FontIcon Glyph="&#xE710;" Style="{StaticResource ButtonIconStyle}" />
+                            <TextBlock Text="{l:Str Key=Toolbar_NewMessage}" Visibility="{x:Bind ui:UiHelpers.CollapsedIf(Mailbox.IsPaneCompact), Mode=OneWay}" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Brouillons gardés sur cet ordinateur : repris d'un clic, ou supprimés. -->
+                    <DropDownButton
+                        Content="{x:Bind Drafts.Title, Mode=OneWay}"
+                        Style="{StaticResource PaneDropDownStyle}"
+                        Visibility="{x:Bind ui:UiHelpers.VisibleIfBoth(Drafts.HasDrafts, Mailbox.IsPaneExpanded), Mode=OneWay}">
+                        <DropDownButton.Flyout>
+                            <Flyout x:Name="DraftsFlyout" Placement="BottomEdgeAlignedLeft">
+                                <ListView
+                                    AutomationProperties.Name="{x:Bind Drafts.Title, Mode=OneWay}"
+                                    IsItemClickEnabled="True"
+                                    ItemClick="OnKeptDraftClick"
+                                    ItemsSource="{x:Bind Drafts.Items}"
+                                    Style="{StaticResource FlyoutListStyle}">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DraftItem">
+                                            <Grid Style="{StaticResource FlyoutRowStyle}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Style="{StaticResource FlyoutTitleStyle}" Text="{x:Bind Subject}" />
+                                                    <TextBlock Style="{StaticResource FlyoutDetailsStyle}" Text="{x:Bind Details}" />
+                                                </StackPanel>
+                                                <Button
+                                                    Grid.Column="1"
+                                                    AutomationProperties.Name="{x:Bind DeleteName}"
+                                                    Click="OnDeleteKeptDraftClick"
+                                                    Style="{StaticResource ReaderActionButtonStyle}"
+                                                    Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="{x:Bind DeleteName}">
+                                                    <FontIcon Glyph="&#xE74D;" Style="{StaticResource ButtonIconStyle}" />
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </Flyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                </StackPanel>
 
                 <!-- Erreur de connexion : bandeau dans le volet déployé, icône avec info-bulle dans le rail. -->
                 <InfoBar
@@ -375,6 +417,7 @@
                             x:Name="MessageList"
                             Grid.Row="4"
                             AutomationProperties.Name="{l:Str Key=Pane_Messages}"
+                            DoubleTapped="OnMessageDoubleTapped"
                             ItemsSource="{x:Bind Messages.Messages}"
                             SelectedItem="{x:Bind Messages.SelectedMessage, Mode=OneWay}"
                             SelectionChanged="OnMessageSelectionChanged"

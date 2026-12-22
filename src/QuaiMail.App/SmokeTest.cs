@@ -583,6 +583,22 @@ internal static class SmokeTest
         await CaptureAsync(hwnd, directory, "15-envoye.png", report);
         composer.ShowSent = false;
         report.Add("Nouveau message : brouillon enregistré (local et Brouillons), destinataire invalide refusé, envoyé par le bouton Envoyer, brouillon effacé");
+
+        // Brouillon gardé : il apparaît dans « Brouillons gardés », et se reprend de là.
+        Check(await WithTimeout(composer.NewAsync(account.Id), "message à garder"), "nouveau message non ouvert");
+        composer.Subject = "À finir plus tard";
+        composer.Body = "Début du message.";
+        var closing = composer.CloseCommand.ExecuteAsync(null);
+        await WaitForAsync(() => dialogs.Current is not null, "« Garder ce brouillon ? » (à garder)");
+        dialogs.Choose(ContentDialogResult.Primary);
+        await WithTimeout(closing, "brouillon gardé");
+        Check(!composer.IsOpen && window.Drafts is { HasDrafts: true, Items.Count: 1 } && window.Drafts.Items[0].Subject == "À finir plus tard", "brouillon gardé absent de la liste");
+        await Task.Delay(600);
+        await CaptureAsync(hwnd, directory, "15-brouillons-gardes.png", report);
+        Check(await WithTimeout(window.Drafts.ResumeAsync(window.Drafts.Items[0]), "brouillon repris"), "brouillon gardé non repris");
+        Check(composer is { IsOpen: true, Subject: "À finir plus tard", Body: "Début du message." } && !window.Drafts.HasDrafts, "brouillon repris incomplet, ou encore dans la liste");
+        await DiscardAsync(composer, dialogs);
+        report.Add("Brouillons gardés : listés dans le volet de gauche, repris tels quels");
     }
 
     /// <summary>

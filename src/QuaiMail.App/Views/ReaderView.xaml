@@ -137,6 +137,16 @@
         </InfoBar>
 
         <StackPanel Grid.Row="4">
+            <!-- Mail du dossier Brouillons (écrit ici ou dans un autre logiciel) : « Reprendre » le rouvre dans la rédaction. -->
+            <InfoBar
+                IsOpen="{x:Bind Reader.IsDraft, Mode=OneWay}"
+                Message="{l:Str Key=Reader_DraftHint}"
+                Severity="Informational"
+                Style="{StaticResource ListInfoBarStyle}">
+                <InfoBar.ActionButton>
+                    <Button Click="OnResumeDraftClick" Content="{l:Str Key=Draft_Resume}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
             <!-- Mail chiffré (OpenPGP, S/MIME) : pourquoi rien ne s'affiche, et avec quoi le lire. -->
             <InfoBar
                 IsOpen="{x:Bind Reader.IsEncrypted, Mode=OneWay}"

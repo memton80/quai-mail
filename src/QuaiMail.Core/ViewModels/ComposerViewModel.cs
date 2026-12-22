@@ -177,6 +177,75 @@ public sealed partial class ComposerViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>Un message vient d'être fermé (envoyé, gardé, supprimé), copie du serveur comprise : les listes de brouillons suivent.</summary>
+    public event EventHandler? Closed;
+
+    /// <summary>Reprend un brouillon gardé sur cet ordinateur (le message ouvert est d'abord proposé à « Garder »).</summary>
+    /// <returns><c>false</c> si l'utilisateur garde le message ouvert, ou si le brouillon n'existe plus.</returns>
+    public async Task<bool> ResumeAsync(string draftId)
+    {
+        if (Draft?.Id == draftId)
+        {
+            _shell.ResumeDraft();
+            return true;
+        }
+
+        if (!await CloseCurrentAsync() || _drafts.Load(draftId) is not { } draft)
+        {
+            return false;
+        }
+
+        _shell.OpenDraft(draft);
+        return true;
+    }
+
+    /// <summary>
+    /// Reprend un mail du dossier Brouillons : le brouillon gardé ici s'il en est la copie, sinon celui du serveur (écrit
+    /// ailleurs), enregistré aussitôt sur cet ordinateur.
+    /// </summary>
+    public async Task<bool> ResumeFromServerAsync(Account account, string folder, uint uid)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        bool IsOpen() => Draft is { } open && open.AccountId == account.Id && open.ServerFolder == folder && open.ServerUid == uid;
+        if (IsOpen())
+        {
+            _shell.ResumeDraft();
+            return true;
+        }
+
+        var kept = _drafts.FindByServerCopy(account.Id, folder, uid);
+        Draft draft;
+        try
+        {
+            draft = kept ?? await DraftImporter.FromMessageAsync(await _mail.GetMessageAsync(account, folder, uid), account, folder, _drafts);
+        }
+        catch (Exception ex) when (ex is MailConnectionException or IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning("Brouillon du serveur non repris ({Error})", ex.GetType().Name);
+            await _dialogs.ShowErrorAsync(
+                _strings.Get("Draft_ResumeFailedTitle"),
+                ex is MailConnectionException mail ? MailErrors.Describe(_strings, mail) : _strings.Get("Draft_SaveFailedMessage"));
+            return false;
+        }
+
+        if (!await CloseCurrentAsync())
+        {
+            if (kept is null)
+            {
+                // Pas repris finalement : ses pièces jointes copiées ne restent pas.
+                _drafts.Delete(draft.Id);
+            }
+
+            return false;
+        }
+
+        _shell.OpenDraft(draft);
+        MarkDirty();
+        SaveLocal();
+        _needsServerSync = false;
+        return true;
+    }
+
     /// <summary>Lien mailto: (Quai Mail choisi pour les liens mail) : un brouillon prérempli, jamais envoyé tout seul.</summary>
     public async Task<bool> NewFromLinkAsync(MailtoLink link, string? accountId)
     {
@@ -391,6 +460,7 @@ public sealed partial class ComposerViewModel : ObservableObject
             ? _strings.Get("Composer_SentNoCopy")
             : _strings.Get("Composer_Sent");
         _shell.CurrentDraft = null;
+        Closed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -590,6 +660,7 @@ public sealed partial class ComposerViewModel : ObservableObject
             _shell.CurrentDraft = null;
         }
 
+        Closed?.Invoke(this, EventArgs.Empty);
         return true;
     }
 

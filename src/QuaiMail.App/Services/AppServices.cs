@@ -174,6 +174,7 @@ internal static class AppServices
             TimeProvider.System,
             provider.GetService<ILogger<ComposerViewModel>>(),
             provider.GetRequiredService<PgpKeyStore>()));
+        services.AddSingleton<DraftsViewModel>();
         services.AddTransient<AccountEditorViewModel>();
 
         // Mises à jour (comme Quai) : une requête à l'API publique de GitHub, puis, sur demande, le téléchargement de

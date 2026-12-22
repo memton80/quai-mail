@@ -197,6 +197,10 @@ public sealed partial class ReaderViewModel : ObservableObject
 
     public bool HasError => ErrorMessage is not null;
 
+    /// <summary>Mail du dossier Brouillons : « Reprendre » le rouvre dans la rédaction.</summary>
+    [ObservableProperty]
+    public partial bool IsDraft { get; set; }
+
     /// <summary>Mail chiffré (OpenPGP, S/MIME) : un bandeau explique pourquoi rien ne s'affiche et quoi faire.</summary>
     [ObservableProperty]
     public partial bool IsEncrypted { get; set; }
@@ -281,6 +285,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         DateText = header.Date == DateTimeOffset.MinValue ? string.Empty : header.Date.ToLocalTime().ToString("f", System.Globalization.CultureInfo.CurrentCulture);
         IsRead = header.IsRead;
         IsFlagged = header.IsFlagged;
+        IsDraft = RoleOf(account, folder) == FolderRole.Drafts;
         BlockedImages = 0;
         Attachments.Clear();
         HasAttachments = false;
@@ -525,6 +530,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         _header = null;
         Content = null;
         HasMessage = false;
+        IsDraft = false;
         IsLoading = false;
         ErrorMessage = null;
         BlockedImages = 0;
@@ -680,7 +686,7 @@ public sealed partial class ReaderViewModel : ObservableObject
             return false;
         }
 
-        if (_cache?.GetFolders(account.Id).FirstOrDefault(f => f.FullName == _folder)?.Role is FolderRole.Sent or FolderRole.Drafts)
+        if (RoleOf(account, _folder) is FolderRole.Sent or FolderRole.Drafts)
         {
             return true;
         }
@@ -688,6 +694,9 @@ public sealed partial class ReaderViewModel : ObservableObject
         return content.Authentication == AuthenticationVerdict.Passed
             && (content.AuthenticationOnTop || KnownProviders.AlwaysNotesAuthentication(account.Imap.Host));
     }
+
+    private FolderRole RoleOf(Account account, string? folder) =>
+        _cache?.GetFolders(account.Id).FirstOrDefault(f => f.FullName == folder)?.Role ?? FolderRole.None;
 
     private void ResetSender()
     {

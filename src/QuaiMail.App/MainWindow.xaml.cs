@@ -44,6 +44,7 @@ public sealed partial class MainWindow : Window
         Updates = _services.GetRequiredService<UpdateBannerViewModel>();
         Mailbox = _services.GetRequiredService<MailboxViewModel>();
         Composer = _services.GetRequiredService<ComposerViewModel>();
+        Drafts = _services.GetRequiredService<DraftsViewModel>();
         _settings = _services.GetRequiredService<SettingsViewModel>();
         _dialogs = _services.GetRequiredService<DialogService>();
         _logger = _services.GetRequiredService<ILogger<MainWindow>>();
@@ -70,6 +71,17 @@ public sealed partial class MainWindow : Window
             }
         };
         ApplyPaneMode();
+        Composer.Closed += async (_, _) =>
+        {
+            try
+            {
+                await Mailbox.OnMessageClosedAsync();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Dossier non relu après la fermeture d'un message");
+            }
+        };
 
         Title = AppInfo.DisplayName;
         ExtendsContentIntoTitleBar = true;
@@ -157,6 +169,9 @@ public sealed partial class MainWindow : Window
 
     /// <summary>Message en cours d'écriture.</summary>
     public ComposerViewModel Composer { get; }
+
+    /// <summary>Brouillons gardés sur cet ordinateur.</summary>
+    public DraftsViewModel Drafts { get; }
 
     /// <summary>Liste des mails du dossier choisi.</summary>
     public MessageListViewModel Messages => Mailbox.Messages;
@@ -757,6 +772,57 @@ public sealed partial class MainWindow : Window
         }
 
         return element is ListViewItem container ? NavList.ItemFromContainer(container) as NavItemViewModel : null;
+    }
+
+    /// <summary>Clic sur un brouillon gardé : il revient dans la rédaction (le message ouvert est d'abord proposé à « Garder »).</summary>
+    private async void OnKeptDraftClick(object sender, ItemClickEventArgs e)
+    {
+        try
+        {
+            if (e.ClickedItem is DraftItem item)
+            {
+                DraftsFlyout.Hide();
+                await Drafts.ResumeAsync(item);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Brouillon non repris");
+        }
+    }
+
+    private async void OnDeleteKeptDraftClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if ((sender as FrameworkElement)?.Tag is DraftItem item)
+            {
+                DraftsFlyout.Hide();
+                await Drafts.DeleteAsync(item);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Brouillon non supprimé");
+        }
+    }
+
+    /// <summary>Double-clic sur un mail du dossier Brouillons : reprendre l'écriture.</summary>
+    private async void OnMessageDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        try
+        {
+            if ((e.OriginalSource as FrameworkElement)?.DataContext is MessageItemViewModel message && Mailbox.IsDraft(message)
+                && _services.GetRequiredService<AccountStore>().Find(message.AccountId) is { } account)
+            {
+                e.Handled = true;
+                await Composer.ResumeFromServerAsync(account, message.Folder, message.Uid);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Brouillon du serveur non repris");
+        }
     }
 
     private void OnMessageTapped(object sender, TappedRoutedEventArgs e)

@@ -72,6 +72,27 @@
   <data name="Draft_Current" xml:space="preserve">
     <value>Brouillon en cours</value>
   </data>
+  <data name="Draft_KeptTitle" xml:space="preserve">
+    <value>Brouillons gardés ({0})</value>
+  </data>
+  <data name="Draft_NoRecipient" xml:space="preserve">
+    <value>sans destinataire</value>
+  </data>
+  <data name="Draft_DeleteName" xml:space="preserve">
+    <value>Supprimer le brouillon « {0} »</value>
+  </data>
+  <data name="Draft_DeleteTitle" xml:space="preserve">
+    <value>Supprimer ce brouillon ?</value>
+  </data>
+  <data name="Draft_DeleteMessage" xml:space="preserve">
+    <value>« {0} » sera effacé de cet ordinateur et du dossier Brouillons de votre compte. Cette action est irréversible.</value>
+  </data>
+  <data name="Draft_ResumeFailedTitle" xml:space="preserve">
+    <value>Brouillon non repris</value>
+  </data>
+  <data name="Reader_DraftHint" xml:space="preserve">
+    <value>Ce mail est un brouillon : reprenez son écriture là où vous l'avez laissée (ou double-cliquez dessus dans la liste).</value>
+  </data>
   <data name="Draft_Resume" xml:space="preserve">
     <value>Reprendre</value>
   </data>

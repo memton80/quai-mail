@@ -154,6 +154,10 @@ public sealed class DraftStore
             .OrderByDescending(d => d.UpdatedAt)];
     }
 
+    /// <summary>Brouillon gardé ici dont la copie sur le serveur est ce mail, <c>null</c> s'il n'y en a pas.</summary>
+    public Draft? FindByServerCopy(string accountId, string folder, uint uid) =>
+        List().FirstOrDefault(d => d.AccountId == accountId && d.ServerFolder == folder && d.ServerUid == uid);
+
     private string PathOf(string id) => Path.Combine(_directory, id + ".json");
 
     private string FilesOf(string id) => Path.Combine(_directory, id + ".files");
