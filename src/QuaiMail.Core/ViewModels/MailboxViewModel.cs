@@ -569,7 +569,7 @@ public sealed partial class MailboxViewModel : ObservableObject
             SaveCollapsed();
         }
 
-        _logger.LogInformation("Compte {Id} retiré de Quai Mail", accountId);
+        _logger.LogInformation("Compte retiré de Quai Mail");
 
         if (Messages.AccountId == accountId)
         {

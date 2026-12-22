@@ -113,6 +113,8 @@ Général et docs
 | 4 | `58176e5` | [51069059159](https://github.com/memton80/quai-mail/actions/runs/51069059159) (push) | vert |
 | 5 | `1a50b13` | [51089482792](https://github.com/memton80/quai-mail/actions/runs/51089482792) (push), [51089503127](https://github.com/memton80/quai-mail/actions/runs/51089503127) (PR) | vert ; les derniers commits sont vérifiés sur la [pull request](https://github.com/memton80/quai-mail/pull/1/checks) |
 
+La vérification de sécurité CodeQL de la pull request, que je ne suivais pas jusque-là, a signalé au lot 5 l'identifiant interne d'un compte écrit dans le journal quand on le retire (ligne présente depuis la 0.4.0, sans adresse ni mot de passe). Il n'y est plus écrit.
+
 ## Décisions
 
 Choix faits seul, l'option la plus sûre et la plus simple à chaque fois (les choix techniques durables vont aussi dans [`DECISIONS.md`](DECISIONS.md)).
