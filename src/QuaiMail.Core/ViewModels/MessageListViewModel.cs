@@ -28,7 +28,7 @@ public sealed partial class MessageListViewModel : ObservableObject
     private readonly Storage.ISettingsService? _settings;
 
     /// <summary>Mails dont le complément (aperçu, pièces jointes) a déjà été demandé : pas deux fois, même s'ils n'ont pas de texte.</summary>
-    private readonly HashSet<(string, string, uint)> _detailed = [];
+    private readonly Dictionary<(string, string, uint), MessageDetails> _detailed = [];
     private CancellationTokenSource? _loading;
     private Account? _account;
     private MailFolderInfo? _folder;
@@ -393,9 +393,18 @@ public sealed partial class MessageListViewModel : ObservableObject
             return;
         }
 
+        // Déjà lus, puis ligne refaite (retour dans le dossier, mails plus anciens) : remis sans rien redemander.
+        foreach (var row in Messages.Where(m => m.Preview.Length == 0))
+        {
+            if (_detailed.TryGetValue(row.Key, out var known) && known.Preview.Length > 0)
+            {
+                Complete(row, known);
+            }
+        }
+
         try
         {
-            foreach (var group in Messages.Where(m => m.Preview.Length == 0 && !_detailed.Contains(m.Key)).Take(MaxDetails).GroupBy(m => (m.AccountId, m.Folder)).ToList())
+            foreach (var group in Messages.Where(m => m.Preview.Length == 0 && !_detailed.ContainsKey(m.Key)).Take(MaxDetails).GroupBy(m => (m.AccountId, m.Folder)).ToList())
             {
                 var (accountId, folder) = group.Key;
                 if ((_account?.Id == accountId ? _account : _unified.FirstOrDefault(a => a.Id == accountId) ?? FindAccount?.Invoke(accountId)) is not { } account)
@@ -409,15 +418,16 @@ public sealed partial class MessageListViewModel : ObservableObject
                     cancellationToken.ThrowIfCancellationRequested();
                     foreach (var uid in chunk)
                     {
-                        _detailed.Add((accountId, folder, uid));
+                        _detailed[(accountId, folder, uid)] = new MessageDetails(uid, string.Empty, false);
                     }
 
                     _cache.SaveDetails(accountId, folder, details);
                     foreach (var item in details)
                     {
+                        _detailed[(accountId, folder, item.Uid)] = item;
                         if (Find(accountId, folder, item.Uid) is { } row)
                         {
-                            row.Header = row.Header with { Preview = item.Preview, HasAttachments = item.HasAttachments };
+                            Complete(row, item);
                         }
                     }
                 }
@@ -428,6 +438,9 @@ public sealed partial class MessageListViewModel : ObservableObject
             // Injoignable, ou un autre dossier a été choisi : complété à la prochaine lecture.
         }
     }
+
+    private static void Complete(MessageItemViewModel row, MessageDetails details) =>
+        row.Header = row.Header with { Preview = details.Preview, HasAttachments = details.HasAttachments };
 
     /// <summary>Cache vidé : aperçus et trombones sont à relire.</summary>
     internal void ForgetDetails() => _detailed.Clear();

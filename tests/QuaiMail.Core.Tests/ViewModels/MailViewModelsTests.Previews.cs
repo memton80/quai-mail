@@ -61,4 +61,56 @@ public sealed partial class MailViewModelsTests
         await WaitForAsync(() => mailbox.Messages.Messages.All(m => m.Preview.Length > 0));
         Assert.Equal(["Aperçu 4", "Aperçu 3", "Aperçu 2", "Aperçu 1"], mailbox.Messages.Messages.Select(m => m.Preview));
     }
+
+    [Fact]
+    public async Task The_unified_inbox_shows_the_previews_of_every_account()
+    {
+        var first = AddAccount("alice@example.org");
+        var second = AddAccount("bob@example.org");
+        foreach (var account in new[] { first, second })
+        {
+            _mail.Folders[account.Id] = [new MailFolderInfo("INBOX", "INBOX", 0, FolderRole.Inbox, true, 2, 4)];
+        }
+
+        _mail.Messages["INBOX"] = [Header(1), Header(2), Header(3), Header(4)];
+        var list = new MessageListViewModel(_mail, _cache, new Support.KeyStrings(), new FixedTime(Now), settings: _settings);
+
+        // Le premier compte est déjà en cache avec ses aperçus ; le deuxième vient d'être ajouté.
+        await list.ShowAsync(first, _mail.Folders[first.Id][0], "Boîte");
+        await list.Details;
+        await list.ShowUnifiedAsync([first, second], "Toutes");
+        await list.Details;
+
+        Assert.Equal(8, list.Messages.Count);
+        Assert.All(list.Messages, m => Assert.StartsWith("Aperçu", m.Preview, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Older_mails_keep_their_previews_when_their_folder_is_opened_again()
+    {
+        var account = AddAccount("alice@example.org");
+        var inbox = new MailFolderInfo("INBOX", "INBOX", 0, FolderRole.Inbox, true, 0, 60);
+        _mail.Messages["INBOX"] = [.. Enumerable.Range(1, 60).Select(uid => Header((uint)uid))];
+        _mail.Messages["Autre"] = [];
+        var list = new MessageListViewModel(_mail, _cache, new Support.KeyStrings(), new FixedTime(Now), settings: _settings);
+
+        async Task OpenAndLoadOlderAsync()
+        {
+            await list.ShowAsync(account, inbox, "Boîte");
+            await list.Details;
+            await list.LoadMoreCommand.ExecuteAsync(null);
+            await list.Details;
+        }
+
+        await OpenAndLoadOlderAsync();
+        Assert.Equal(60, list.Messages.Count(m => m.Preview.Length > 0));
+        var asked = _mail.DetailCalls.Count;
+
+        await list.ShowAsync(account, new MailFolderInfo("Autre", "Autre", 0, FolderRole.None, true, 0, 0), "Autre");
+        await OpenAndLoadOlderAsync();
+
+        // Toujours là, sans les redemander au serveur.
+        Assert.Equal(60, list.Messages.Count(m => m.Preview.Length > 0));
+        Assert.Equal(asked, _mail.DetailCalls.Count);
+    }
 }

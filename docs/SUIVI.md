@@ -21,6 +21,20 @@ Ce qui touche à l'interface Windows n'est jamais « vérifié » ici : voir [`A
 - [x] 1.8 Serveurs sans UIDPLUS : brouillons empilés, mail supprimé définitivement encore dans la liste
 - [x] 1.9 Serveurs qui n'annoncent pas le rôle des dossiers
 
+Preuve, rejouée à la fin de la mission dans une copie à part : les tests du commit de chaque bug, contre le code d'avant puis contre le code corrigé. Pour 1.3, 1.5, 1.6 et 1.7, les tests utilisent des fonctions créées par la correction : le « avant » est obtenu en neutralisant seulement les lignes qui changent le comportement.
+
+| Bug | Commit | Échecs avant | Échecs après |
+|---|---|---|---|
+| 1.1 | `f933f29` | 4 sur 5 | 0 |
+| 1.2 | `38d5917` | 2 sur 2 | 0 |
+| 1.3 | `87c36b1` | 2 sur 3 | 0 |
+| 1.4 | `c69c9e1` | 3 sur 3 | 0 |
+| 1.5 | `9161cca` | 3 sur 4 | 0 |
+| 1.6 | `f867a3e` | 3 sur 3 | 0 |
+| 1.7 | `55eb995` | 4 sur 17 | 0 |
+| 1.8 | `861200e` | 4 sur 4 | 0 |
+| 1.9 | `ae36f15` | 2 sur 18 | 0 |
+
 ## Lot 2 : l'essentiel
 
 - [x] 2.1 Modifier un compte
@@ -152,6 +166,7 @@ Choix faits seul, l'option la plus sûre et la plus simple à chaque fois (les c
 
 - Retours à la ligne perdus dans les mails envoyés (lot 4, plus haut).
 - La feuille de style des mails (`mail.css`) n'était **jamais appliquée**, depuis les premières versions : mails en Times, citations sans barre. Trouvé en regardant les captures du CI ; le test de fumée le vérifie maintenant.
+- Deux mails affichés coup sur coup (flèche bas maintenue) pouvaient faire demander « Ouvrir ce lien ? » avec une adresse interne de Quai Mail. C'était déjà le cas en 0.14.
 - L'état du brouillon, dans un volet étroit, repoussait toute la rédaction vers le bas.
 - Les aperçus ne revenaient pas après « Vider le cache » (défaut de mon point 4.4).
 - « En-têtes complets » n'affichait que la première ligne, et la fermeture de la fenêtre arrêtait Quai Mail en erreur (défauts de mes points 5.10 et 3.14), trouvés par le test de fumée avant toute livraison.
