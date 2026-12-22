@@ -866,6 +866,18 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Composer_RemoveQuoted" xml:space="preserve">
     <value>Ne pas l'ajouter</value>
   </data>
+  <data name="Composer_WarnTitle" xml:space="preserve">
+    <value>Envoyer quand même ?</value>
+  </data>
+  <data name="Composer_WarnNoSubject" xml:space="preserve">
+    <value>Ce message n'a pas d'objet.</value>
+  </data>
+  <data name="Composer_WarnNoAttachment" xml:space="preserve">
+    <value>Votre texte parle d'une pièce jointe, mais aucun fichier n'est joint.</value>
+  </data>
+  <data name="Composer_SendAnyway" xml:space="preserve">
+    <value>Envoyer quand même</value>
+  </data>
   <data name="Passphrase_Title" xml:space="preserve">
     <value>Phrase de passe OpenPGP</value>
   </data>

@@ -617,7 +617,17 @@ internal static class SmokeTest
         await WithTimeout(composer.SendCommand.ExecuteAsync(null), "envoi refusé");
         Check(composer.HasError && composer.IsOpen && mail.Sent.Count == 0, "un destinataire invalide doit tout arrêter");
 
+        // Sans objet : prévenu, « Annuler » n'envoie rien.
         composer.To = "Destinataire <destinataire@example.org>";
+        composer.Subject = string.Empty;
+        var warned = composer.SendCommand.ExecuteAsync(null);
+        await WaitForAsync(() => dialogs.Current is not null, "alerte « sans objet »");
+        await Task.Delay(500);
+        await CaptureAsync(hwnd, directory, "14-sans-objet.png", report);
+        dialogs.Choose(ContentDialogResult.None);
+        await WithTimeout(warned, "envoi sans objet annulé");
+        Check(composer.IsOpen && mail.Sent.Count == 0, "message sans objet parti malgré « Annuler »");
+        composer.Subject = "Test d'envoi de Quai Mail";
         await WithTimeout(composer.SendCommand.ExecuteAsync(null), "envoi");
         var sent = mail.Sent.SingleOrDefault() ?? throw new InvalidOperationException("Vérification en échec : aucun mail envoyé");
         Check(sent.To.Mailboxes.Single().Address == "destinataire@example.org" && sent.Attachments.Count() == 1, "mail envoyé incomplet");

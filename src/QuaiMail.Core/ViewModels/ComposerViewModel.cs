@@ -533,7 +533,7 @@ public sealed partial class ComposerViewModel : ObservableObject
             return;
         }
 
-        if (Sign && !await SignAsync(message))
+        if (!await ConfirmOmissionsAsync(draft) || (Sign && !await SignAsync(message)))
         {
             return;
         }
@@ -566,6 +566,24 @@ public sealed partial class ComposerViewModel : ObservableObject
             : _strings.Get("Composer_Sent");
         _shell.CurrentDraft = null;
         Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Pas d'objet, ou une pièce jointe annoncée mais absente : une seule question, « Annuler » n'envoie rien.</summary>
+    private async Task<bool> ConfirmOmissionsAsync(Draft draft)
+    {
+        var omissions = new List<string>();
+        if (string.IsNullOrWhiteSpace(draft.Subject))
+        {
+            omissions.Add(_strings.Get("Composer_WarnNoSubject"));
+        }
+
+        if (draft.Attachments.All(a => a.ContentId is not null) && SendChecks.MentionsAttachment(draft.Subject, draft.Body))
+        {
+            omissions.Add(_strings.Get("Composer_WarnNoAttachment"));
+        }
+
+        return omissions.Count == 0
+            || await _dialogs.ConfirmAsync(_strings.Get("Composer_WarnTitle"), string.Join("\n", omissions), _strings.Get("Composer_SendAnyway"), isDestructive: true);
     }
 
     /// <summary>Le message prêt à partir passe dans la boîte d'envoi, et la rédaction se ferme.</summary>

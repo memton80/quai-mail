@@ -249,6 +249,32 @@ public sealed class ComposerViewModelTests : IDisposable
         Assert.Equal("Suite", composer.Body);
     }
 
+    [Fact]
+    public async Task Omissions_are_asked_once_before_sending_and_cancel_sends_nothing()
+    {
+        var composer = Composer();
+        await composer.NewAsync(null);
+        composer.To = "lea@example.org";
+        composer.Body = "Le devis est ci-joint.";
+        _dialogs.ConfirmAnswer = false;
+
+        await composer.SendCommand.ExecuteAsync(null);
+        var (title, message, destructive) = Assert.Single(_dialogs.Confirmations);
+        Assert.Equal(("Composer_WarnTitle", "Composer_WarnNoSubject\nComposer_WarnNoAttachment", true), (title, message, destructive));
+        Assert.Empty(_mail.Sent);
+        Assert.True(composer.IsOpen);
+
+        // Objet rempli et fichier joint : plus rien à demander.
+        composer.Subject = "Devis";
+        var file = _temp.File("devis.pdf");
+        File.WriteAllText(file, "%PDF");
+        _files.ToAttach.Add(file);
+        await composer.AttachCommand.ExecuteAsync(null);
+        await composer.SendCommand.ExecuteAsync(null);
+        Assert.Single(_dialogs.Confirmations);
+        Assert.Single(_mail.Sent);
+    }
+
     /// <summary>Les champs de texte de Windows séparent les lignes par un simple retour chariot (« \r »).</summary>
     [Fact]
     public async Task Text_typed_in_the_window_keeps_its_lines_once_sent()
