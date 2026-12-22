@@ -16,6 +16,7 @@ internal sealed class DialogService : IDialogService
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private ContentDialogResult? _chosen;
+    private bool _opened;
 
     /// <summary>Racine de la fenêtre principale ; renseignée par celle-ci à sa création.</summary>
     public FrameworkElement? Root { get; set; }
@@ -130,14 +131,27 @@ internal sealed class DialogService : IDialogService
 
     /// <summary>
     /// Test de fumée : répond au dialogue affiché comme l'aurait fait un clic sur l'un de ses boutons
-    /// (<see cref="ContentDialog.Hide"/> seul vaut « Annuler »).
+    /// (<see cref="ContentDialog.Hide"/> seul vaut « Annuler »). Pas encore ouvert : il se ferme dès qu'il l'est, sinon la
+    /// demande serait ignorée par Windows.
     /// </summary>
     public void Choose(ContentDialogResult result)
     {
         if (Current is { } dialog)
         {
             _chosen = result;
-            dialog.Hide();
+            if (_opened)
+            {
+                dialog.Hide();
+            }
+        }
+    }
+
+    private void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args)
+    {
+        _opened = true;
+        if (_chosen is not null)
+        {
+            sender.DispatcherQueue.TryEnqueue(sender.Hide);
         }
     }
 
@@ -189,6 +203,8 @@ internal sealed class DialogService : IDialogService
             }
 
             _chosen = null;
+            _opened = false;
+            dialog.Opened += OnOpened;
             Current = dialog;
             var result = await dialog.ShowAsync();
             return _chosen ?? result;
@@ -196,6 +212,7 @@ internal sealed class DialogService : IDialogService
         finally
         {
             root.ActualThemeChanged -= FollowTheme;
+            dialog.Opened -= OnOpened;
             Current = null;
             _chosen = null;
             _gate.Release();
