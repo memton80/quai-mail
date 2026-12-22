@@ -512,6 +512,18 @@ internal static class SmokeTest
         Check(await WithTimeout(view.PrintToPdfAsync(pdf), "impression") && new FileInfo(pdf).Length > 2000, "impression vide");
         report.Add($"Taille du texte et impression : OK (PDF de {new FileInfo(pdf).Length} octets)");
 
+        // Recherche dans le mail : les mots trouvés sont comptés et surlignés ; absent, rien.
+        view.OpenFind();
+        await view.FindAsync("facture");
+        await WaitForAsync(() => view.FindMatches >= 2, "mots trouvés dans le mail");
+        await Task.Delay(500);
+        await CaptureAsync(hwnd, directory, "12-recherche-dans-le-mail.png", report);
+        var matches = view.FindMatches;
+        await view.FindAsync("introuvable");
+        await WaitForAsync(() => view.FindMatches == 0, "mot absent du mail");
+        view.CloseFind();
+        report.Add($"Recherche dans le mail : « facture » trouvé {matches} fois");
+
         // Expéditeur sûr : « Faire confiance » depuis un mail ordinaire, puis retiré dans les Réglages.
         var trusted = services.GetRequiredService<TrustedSenders>();
         var ordinary = messages.Messages.First(m => m.Uid != SmokeMailService.TrappedUid);

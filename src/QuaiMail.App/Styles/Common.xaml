@@ -682,6 +682,29 @@
     </Style>
 
 
+    <!-- Recherche dans le mail : petite barre posée en haut à droite du mail. -->
+    <Style x:Key="FindBarStyle" TargetType="Grid">
+        <Setter Property="Width" Value="380" />
+        <Setter Property="Margin" Value="16,12" />
+        <Setter Property="Padding" Value="8" />
+        <Setter Property="ColumnSpacing" Value="4" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultSolidBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
+    <Style
+        x:Key="FindCountStyle"
+        BasedOn="{StaticResource CaptionTextBlockStyle}"
+        TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Margin" Value="4,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
     <!-- Rédaction d'un message (posée sur le volet de lecture, fond opaque). -->
     <Style
         x:Key="NewMessageButtonStyle"

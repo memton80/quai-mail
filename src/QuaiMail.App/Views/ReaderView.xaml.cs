@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.Web.WebView2.Core;
+using QuaiMail.App.Localization;
 using QuaiMail.Core.Reading;
 using QuaiMail.Core.Storage;
 using QuaiMail.Core.ViewModels;
@@ -56,6 +57,8 @@ public sealed partial class ReaderView : UserControl
         const VirtualKey plus = (VirtualKey)187;
         const VirtualKey minus = (VirtualKey)189;
         Add(VirtualKeyModifiers.Control, Print, VirtualKey.P);
+        Add(VirtualKeyModifiers.None, FindNext, VirtualKey.F3);
+        Add(VirtualKeyModifiers.Shift, FindPrevious, VirtualKey.F3);
         Add(VirtualKeyModifiers.Control, Reader.LargerText, plus, VirtualKey.Add);
         Add(VirtualKeyModifiers.Control, Reader.SmallerText, minus, VirtualKey.Subtract, VirtualKey.Number6);
         Add(VirtualKeyModifiers.Control, Reader.ResetTextSize, VirtualKey.Number0, VirtualKey.NumberPad0);
@@ -80,6 +83,145 @@ public sealed partial class ReaderView : UserControl
 
     /// <summary>Un mail est affiché, visible, et aucune question n'est posée.</summary>
     private bool CanAct => Reader.Content is not null && !Reader.IsCovered && App.Current.Services.GetRequiredService<Services.DialogService>().Current is null;
+
+    private CoreWebView2Find? _find;
+
+    /// <summary>Mots trouvés dans le mail affiché (test de fumée).</summary>
+    internal int FindMatches { get; private set; }
+
+    private void OnFindClick(object sender, RoutedEventArgs e) => OpenFind();
+
+    private void OnFindNextClick(object sender, RoutedEventArgs e) => FindNext();
+
+    private void OnFindPreviousClick(object sender, RoutedEventArgs e) => FindPrevious();
+
+    private void OnFindCloseClick(object sender, RoutedEventArgs e) => CloseFind();
+
+    private async void OnFindTextChanged(object sender, TextChangedEventArgs e) => await FindAsync(FindBox.Text);
+
+    private void OnFindKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case VirtualKey.Enter:
+                FindNext();
+                break;
+            case VirtualKey.Escape:
+                CloseFind();
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    /// <summary>« Rechercher dans ce mail » : la barre s'ouvre, prête à taper.</summary>
+    internal void OpenFind()
+    {
+        FindBar.Visibility = Visibility.Visible;
+        FindBox.Focus(FocusState.Programmatic);
+        FindBox.SelectAll();
+    }
+
+    /// <summary>F3 : ouvre la recherche, ou passe au mot suivant.</summary>
+    private void FindNext()
+    {
+        if (FindBar.Visibility == Visibility.Collapsed)
+        {
+            OpenFind();
+        }
+        else if (FindMatches > 0)
+        {
+            Find(find => find.FindNext());
+        }
+    }
+
+    private void FindPrevious()
+    {
+        if (FindBar.Visibility == Visibility.Visible && FindMatches > 0)
+        {
+            Find(find => find.FindPrevious());
+        }
+    }
+
+    internal void CloseFind()
+    {
+        if (FindBar.Visibility == Visibility.Visible)
+        {
+            FindBar.Visibility = Visibility.Collapsed;
+            FindBox.Text = string.Empty;
+            StopFind();
+        }
+    }
+
+    private void StopFind()
+    {
+        Find(find => find.Stop());
+        FindMatches = 0;
+        FindCount.Text = string.Empty;
+    }
+
+    private void Find(Action<CoreWebView2Find> action)
+    {
+        try
+        {
+            if (_find is { } find)
+            {
+                action(find);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Recherche dans le mail interrompue ({Error})", ex.GetType().Name);
+        }
+    }
+
+    /// <summary>Surligne un texte dans le mail affiché (recherche de la WebView2 : aucun script, rien ne change dans la page).</summary>
+    internal async Task FindAsync(string text)
+    {
+        if (Body.CoreWebView2 is not { } core)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            StopFind();
+            return;
+        }
+
+        try
+        {
+            if (_find is null)
+            {
+                _find = core.Find;
+                _find.MatchCountChanged += (_, _) => ShowFindCount();
+                _find.ActiveMatchIndexChanged += (_, _) => ShowFindCount();
+            }
+
+            var options = core.Environment.CreateFindOptions();
+            options.FindTerm = text;
+            options.ShouldHighlightAllMatches = true;
+            options.SuppressDefaultFindDialog = true;
+            await _find.StartAsync(options);
+            ShowFindCount();
+        }
+        catch (Exception ex)
+        {
+            // Runtime WebView2 trop ancien pour cette recherche (il se met à jour tout seul avec Edge).
+            _logger.LogWarning("Recherche dans le mail indisponible ({Error})", ex.GetType().Name);
+            _find = null;
+            FindMatches = 0;
+            FindCount.Text = Loc.Get("Reader_FindUnavailable");
+        }
+    }
+
+    private void ShowFindCount() => Find(find =>
+    {
+        FindMatches = find.MatchCount;
+        FindCount.Text = FindMatches > 0 ? Loc.Format("Reader_FindCount", Math.Max(1, find.ActiveMatchIndex), FindMatches) : Loc.Get("Reader_FindNone");
+    });
 
     private void OnPrintClick(object sender, RoutedEventArgs e) => Print();
 
@@ -380,6 +522,7 @@ public sealed partial class ReaderView : UserControl
         }
 
         LoadedPage = null;
+        CloseFind();
         if (string.IsNullOrEmpty(Reader.Page))
         {
             // Aucun mail : la WebView2 est masquée (l'ancien mail ne reste pas visible derrière l'état vide).

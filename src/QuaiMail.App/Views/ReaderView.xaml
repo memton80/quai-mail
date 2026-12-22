@@ -109,6 +109,14 @@
                             <FontIcon Glyph="&#xE749;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
+                    <AppBarButton
+                        Click="OnFindClick"
+                        KeyboardAcceleratorTextOverride="{l:Str Key=Shortcut_Find}"
+                        Label="{l:Str Key=Reader_Find}">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE721;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
                     <AppBarSeparator />
                     <AppBarButton
                         Command="{x:Bind Reader.LargerTextCommand}"
@@ -306,6 +314,56 @@
         <Border Grid.Row="7" Style="{StaticResource ReaderBodyStyle}">
             <WebView2 x:Name="Body" AutomationProperties.Name="{l:Str Key=Reader_Body}" />
         </Border>
+
+        <!-- Recherche dans le mail affiché (F3) : les mots trouvés sont surlignés par la WebView2 elle-même. -->
+        <Grid
+            x:Name="FindBar"
+            Grid.Row="7"
+            Style="{StaticResource FindBarStyle}"
+            Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox
+                x:Name="FindBox"
+                AutomationProperties.Name="{l:Str Key=Reader_Find}"
+                KeyDown="OnFindKeyDown"
+                PlaceholderText="{l:Str Key=Reader_Find}"
+                TextChanged="OnFindTextChanged" />
+            <TextBlock
+                x:Name="FindCount"
+                Grid.Column="1"
+                AutomationProperties.LiveSetting="Polite"
+                Style="{StaticResource FindCountStyle}" />
+            <Button
+                Grid.Column="2"
+                AutomationProperties.Name="{l:Str Key=Reader_FindPrevious}"
+                Click="OnFindPreviousClick"
+                Style="{StaticResource ReaderActionButtonStyle}"
+                ToolTipService.ToolTip="{l:Str Key=Reader_FindPrevious}">
+                <FontIcon Glyph="&#xE70E;" Style="{StaticResource ButtonIconStyle}" />
+            </Button>
+            <Button
+                Grid.Column="3"
+                AutomationProperties.Name="{l:Str Key=Reader_FindNext}"
+                Click="OnFindNextClick"
+                Style="{StaticResource ReaderActionButtonStyle}"
+                ToolTipService.ToolTip="{l:Str Key=Reader_FindNext}">
+                <FontIcon Glyph="&#xE70D;" Style="{StaticResource ButtonIconStyle}" />
+            </Button>
+            <Button
+                Grid.Column="4"
+                AutomationProperties.Name="{l:Str Key=Common_Close}"
+                Click="OnFindCloseClick"
+                Style="{StaticResource ReaderActionButtonStyle}"
+                ToolTipService.ToolTip="{l:Str Key=Common_Close}">
+                <FontIcon Glyph="&#xE711;" Style="{StaticResource ButtonIconStyle}" />
+            </Button>
+        </Grid>
 
         <InfoBar
             x:Name="RuntimeMissing"

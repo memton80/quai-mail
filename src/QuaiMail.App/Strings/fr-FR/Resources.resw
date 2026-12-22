@@ -668,6 +668,24 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Reader_NormalText" xml:space="preserve">
     <value>Taille normale</value>
   </data>
+  <data name="Reader_Find" xml:space="preserve">
+    <value>Rechercher dans ce mail</value>
+  </data>
+  <data name="Reader_FindNext" xml:space="preserve">
+    <value>Mot suivant (F3)</value>
+  </data>
+  <data name="Reader_FindPrevious" xml:space="preserve">
+    <value>Mot précédent (Maj+F3)</value>
+  </data>
+  <data name="Reader_FindCount" xml:space="preserve">
+    <value>{0} sur {1}</value>
+  </data>
+  <data name="Reader_FindNone" xml:space="preserve">
+    <value>Aucun résultat</value>
+  </data>
+  <data name="Reader_FindUnavailable" xml:space="preserve">
+    <value>Indisponible</value>
+  </data>
   <data name="Composer_Send" xml:space="preserve">
     <value>Envoyer</value>
   </data>
@@ -1466,5 +1484,8 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="Shortcut_NormalText" xml:space="preserve">
     <value>Ctrl+0</value>
+  </data>
+  <data name="Shortcut_Find" xml:space="preserve">
+    <value>F3</value>
   </data>
 </root>
