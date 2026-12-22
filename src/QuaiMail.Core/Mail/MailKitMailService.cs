@@ -155,6 +155,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
         {
             ReadFilter.Unread => MailKit.Search.SearchQuery.NotSeen.And(MailKit.Search.SearchQuery.NotDeleted),
             ReadFilter.Read => MailKit.Search.SearchQuery.Seen.And(MailKit.Search.SearchQuery.NotDeleted),
+            ReadFilter.Flagged => MailKit.Search.SearchQuery.Flagged.And(MailKit.Search.SearchQuery.NotDeleted),
             _ => MailKit.Search.SearchQuery.NotDeleted,
         };
         var next = mailFolder.UidNext?.Id ?? 0;

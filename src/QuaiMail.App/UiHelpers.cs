@@ -88,6 +88,9 @@ public static class UiHelpers
     public static Style UnreadStyle(bool isRead, string name) =>
         (Style)Application.Current.Resources[isRead ? name + "Style" : name + "UnreadStyle"];
 
+    /// <summary>Étoile d'un mail de la liste : pleine et colorée si elle est posée, sinon discrète.</summary>
+    public static Style StarStyle(bool isFlagged) => (Style)Application.Current.Resources[isFlagged ? "StarIconSetStyle" : "StarIconStyle"];
+
     /// <summary>Nom d'accessibilité d'un mail de la liste (« Non lu, Camille Martin, Réunion de jeudi, 9:30 »).</summary>
     public static string MessageName(string sender, string subject, string date, bool isRead) =>
         Loc.Format(isRead ? "Messages_ItemName" : "Messages_ItemNameUnread", sender, subject, date);

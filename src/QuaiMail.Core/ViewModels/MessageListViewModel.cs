@@ -80,6 +80,7 @@ public sealed partial class MessageListViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsFilterAll))]
     [NotifyPropertyChangedFor(nameof(IsFilterUnread))]
     [NotifyPropertyChangedFor(nameof(IsFilterRead))]
+    [NotifyPropertyChangedFor(nameof(IsFilterFlagged))]
     [NotifyPropertyChangedFor(nameof(FilterLabel))]
     [NotifyPropertyChangedFor(nameof(EmptyTitle))]
     public partial ReadFilter Filter { get; set; }
@@ -92,11 +93,14 @@ public sealed partial class MessageListViewModel : ObservableObject
 
     public bool IsFilterRead => Filter == ReadFilter.Read;
 
+    public bool IsFilterFlagged => Filter == ReadFilter.Flagged;
+
     /// <summary>Texte du bouton de filtre : le filtre en cours.</summary>
     public string FilterLabel => _strings.Get(Filter switch
     {
         ReadFilter.Unread => "Filter_Unread",
         ReadFilter.Read => "Filter_Read",
+        ReadFilter.Flagged => "Filter_Flagged",
         _ => "Filter_All",
     });
 
@@ -105,6 +109,7 @@ public sealed partial class MessageListViewModel : ObservableObject
     {
         ReadFilter.Unread => "Filter_NoUnread",
         ReadFilter.Read => "Filter_NoRead",
+        ReadFilter.Flagged => "Filter_NoFlagged",
         _ => "Pane_NoMessagesTitle",
     });
 
@@ -119,6 +124,9 @@ public sealed partial class MessageListViewModel : ObservableObject
 
     [RelayCommand]
     private Task ShowReadOnlyAsync() => ApplyFilterAsync(ReadFilter.Read);
+
+    [RelayCommand]
+    private Task ShowFlaggedOnlyAsync() => ApplyFilterAsync(ReadFilter.Flagged);
 
     /// <summary>Change le filtre et recharge le dossier affiché (le cache filtré d'abord, puis le serveur).</summary>
     public async Task ApplyFilterAsync(ReadFilter filter)
@@ -556,9 +564,11 @@ public sealed partial class MessageListViewModel : ObservableObject
             }
         }
 
-        if (changed.Count > 0 && _account?.Id == accountId && _folder?.FullName == folder && _uidValidity != 0)
+        // Dossier affiché, boîte unifiée ou résultats de recherche : le cache suit dans tous les cas.
+        var validity = _account?.Id == accountId && _folder?.FullName == folder ? _uidValidity : _cache.GetUidValidity(accountId, folder) ?? 0;
+        if (changed.Count > 0 && validity != 0)
         {
-            _cache.SaveMessages(accountId, folder, _uidValidity, changed);
+            _cache.SaveMessages(accountId, folder, validity, changed);
         }
 
         return previous;

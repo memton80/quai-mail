@@ -497,6 +497,7 @@ public sealed class MailCache
                 {
                     ReadFilter.Unread => " AND is_read = 0",
                     ReadFilter.Read => " AND is_read = 1",
+                    ReadFilter.Flagged => " AND is_flagged = 1",
                     _ => string.Empty,
                 }}
                 ORDER BY uid DESC LIMIT $take OFFSET $skip

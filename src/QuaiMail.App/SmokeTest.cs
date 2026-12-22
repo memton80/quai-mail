@@ -765,8 +765,19 @@ internal static class SmokeTest
         window.ChooseReadFilter(2);
         await WaitForAsync(() => messages.Filter == ReadFilter.Read && !messages.IsLoading, "filtre « Lus »");
         Check(messages.Messages.Count > 0 && messages.Messages.All(m => m.IsRead), "filtre « Lus » : liste vide ou mail non lu affiché");
+        window.ChooseReadFilter(3);
+        await WaitForAsync(() => messages.Filter == ReadFilter.Flagged && !messages.IsLoading, "filtre « Avec étoile »");
+        Check(messages.Messages.Count > 0 && messages.Messages.All(m => m.IsFlagged), "filtre « Avec étoile » : liste vide ou mail sans étoile affiché");
         window.ChooseReadFilter(0);
         await WaitForAsync(() => messages.Filter == ReadFilter.All && !messages.IsLoading, "filtre retiré");
+
+        // Étoile de la liste, par son vrai bouton : posée sans ouvrir le mail.
+        var starred = messages.Messages.First(m => !m.IsFlagged && m.Uid != reader.Uid);
+        var openUid = ShownUid();
+        await ClickAsync(window.Content, (Button b) => ReferenceEquals(b.Tag, starred), "étoile d'un mail de la liste");
+        await WaitForAsync(() => starred.IsFlagged, "étoile posée depuis la liste");
+        Check(mail.FlagChanges.Contains((starred.Uid, null, true)) && ShownUid() == openUid, "étoile non demandée au serveur, ou mail ouvert par le clic");
+        report.Add("Étoile : posée depuis la liste sans ouvrir le mail, filtre « Avec étoile »");
         Check(messages.Messages.Any(m => m.IsRead) && messages.Messages.Any(m => !m.IsRead), "« Tous » ne remontre pas lus et non lus");
         report.Add("Filtre : « Non lus » et « Lus » cherchés sur le serveur par le vrai menu, puis retour à « Tous »");
 

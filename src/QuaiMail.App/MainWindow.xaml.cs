@@ -707,6 +707,35 @@ public sealed partial class MainWindow : Window
 
     private async void OnMarkUnreadClick(object sender, RoutedEventArgs e) => await SetReadAsync(_menuTargets, read: false);
 
+    private async void OnFlagClick(object sender, RoutedEventArgs e) => await SetFlaggedAsync(_menuTargets, flagged: true);
+
+    private async void OnUnflagClick(object sender, RoutedEventArgs e) => await SetFlaggedAsync(_menuTargets, flagged: false);
+
+    /// <summary>Clic sur l'étoile d'un mail : ce mail-là seulement, sans l'ouvrir.</summary>
+    private async void OnStarClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is MessageItemViewModel message)
+        {
+            await SetFlaggedAsync([message], !message.IsFlagged);
+        }
+    }
+
+    /// <summary>Pose ou retire l'étoile (étoile de la liste, clic droit sur un mail ou une sélection).</summary>
+    internal async Task SetFlaggedAsync(IReadOnlyList<MessageItemViewModel> messages, bool flagged)
+    {
+        try
+        {
+            if (messages.Count > 0)
+            {
+                await Mailbox.SetFlaggedAsync(messages, flagged);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Étoile non changée");
+        }
+    }
+
     private void OnSelectAllClick(object sender, RoutedEventArgs e) => SelectAllMessages();
 
     /// <summary>Choisit tous les mails affichés (Ctrl+A, clic droit, test de fumée).</summary>
@@ -715,7 +744,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Bouton du filtre lu / non lu affiché (test de fumée).</summary>
     internal bool IsReadFilterShown => ReadFilterButton.Visibility == Visibility.Visible;
 
-    /// <summary>Choisit un filtre par la commande de son vrai menu : 0 = tous, 1 = non lus, 2 = lus (test de fumée).</summary>
+    /// <summary>Choisit un filtre par la commande de son vrai menu : 0 = tous, 1 = non lus, 2 = lus, 3 = avec étoile (test de fumée).</summary>
     internal void ChooseReadFilter(int index)
     {
         var item = (MenuFlyoutItem)((MenuFlyout)ReadFilterButton.Flyout).Items[index];
@@ -786,6 +815,14 @@ public sealed partial class MainWindow : Window
                 case MenuFlyoutItem { Tag: "MarkUnread" } markUnread:
                     markUnread.Text = count > 1 ? Loc.Format("Messages_MarkUnreadMany", count) : Loc.Get("Messages_MarkUnread");
                     markUnread.Visibility = UiHelpers.VisibleIf(targets.Any(m => m.IsRead));
+                    break;
+                case MenuFlyoutItem { Tag: "Flag" } flag:
+                    flag.Text = count > 1 ? Loc.Format("Messages_FlagMany", count) : Loc.Get("Reader_Flag");
+                    flag.Visibility = UiHelpers.VisibleIf(targets.Any(m => !m.IsFlagged));
+                    break;
+                case MenuFlyoutItem { Tag: "Unflag" } unflag:
+                    unflag.Text = count > 1 ? Loc.Format("Messages_UnflagMany", count) : Loc.Get("Reader_Unflag");
+                    unflag.Visibility = UiHelpers.VisibleIf(targets.Any(m => m.IsFlagged));
                     break;
                 case MenuFlyoutItem { Tag: "Delete" } delete:
                     delete.Text = count > 1 ? Loc.Format("Messages_DeleteMany", count) : Loc.Get("Messages_Delete");
@@ -986,7 +1023,7 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            if ((e.OriginalSource as FrameworkElement)?.DataContext is MessageItemViewModel message && Mailbox.IsDraft(message)
+            if ((e.OriginalSource as FrameworkElement)?.DataContext is MessageItemViewModel message && !IsInButton(e.OriginalSource) && Mailbox.IsDraft(message)
                 && _services.GetRequiredService<AccountStore>().Find(message.AccountId) is { } account)
             {
                 e.Handled = true;
@@ -1001,10 +1038,27 @@ public sealed partial class MainWindow : Window
 
     private void OnMessageTapped(object sender, TappedRoutedEventArgs e)
     {
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is MessageItemViewModel message)
+        if ((e.OriginalSource as FrameworkElement)?.DataContext is MessageItemViewModel message && !IsInButton(e.OriginalSource))
         {
             Mailbox.OnMessageTapped(message);
         }
+    }
+
+    /// <summary>Le clic vise un bouton de la ligne (l'étoile), pas le mail.</summary>
+    private bool IsInButton(object? source)
+    {
+        var element = source as DependencyObject;
+        while (element is not null and not ListViewItem && !ReferenceEquals(element, MessageList))
+        {
+            if (element is Button)
+            {
+                return true;
+            }
+
+            element = VisualTreeHelper.GetParent(element);
+        }
+
+        return false;
     }
 
     /// <summary>

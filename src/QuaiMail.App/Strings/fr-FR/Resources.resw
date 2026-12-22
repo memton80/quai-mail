@@ -705,7 +705,7 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
     <value>Dossier {0} sur {1}…</value>
   </data>
   <data name="Filter_Button" xml:space="preserve">
-    <value>Filtrer les mails : tous, non lus ou lus</value>
+    <value>Filtrer les mails : tous, non lus, lus ou avec étoile</value>
   </data>
   <data name="Filter_All" xml:space="preserve">
     <value>Tous</value>
@@ -721,6 +721,12 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="Filter_NoRead" xml:space="preserve">
     <value>Aucun mail lu</value>
+  </data>
+  <data name="Filter_Flagged" xml:space="preserve">
+    <value>Avec étoile</value>
+  </data>
+  <data name="Filter_NoFlagged" xml:space="preserve">
+    <value>Aucun mail avec étoile</value>
   </data>
   <data name="Messages_MoveTo" xml:space="preserve">
     <value>Déplacer vers</value>
@@ -757,6 +763,12 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="Messages_DeleteShortcut" xml:space="preserve">
     <value>Suppr</value>
+  </data>
+  <data name="Messages_FlagMany" xml:space="preserve">
+    <value>Ajouter une étoile aux {0} mails</value>
+  </data>
+  <data name="Messages_UnflagMany" xml:space="preserve">
+    <value>Retirer l'étoile des {0} mails</value>
   </data>
   <data name="DeleteForever_Title" xml:space="preserve">
     <value>Supprimer définitivement ?</value>

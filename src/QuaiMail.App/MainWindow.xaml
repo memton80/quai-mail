@@ -496,6 +496,11 @@
                                             GroupName="ReadFilter"
                                             IsChecked="{x:Bind Messages.IsFilterRead, Mode=OneWay}"
                                             Text="{l:Str Key=Filter_Read}" />
+                                        <RadioMenuFlyoutItem
+                                            Command="{x:Bind Messages.ShowFlaggedOnlyCommand}"
+                                            GroupName="ReadFilter"
+                                            IsChecked="{x:Bind Messages.IsFilterFlagged, Mode=OneWay}"
+                                            Text="{l:Str Key=Filter_Flagged}" />
                                     </MenuFlyout>
                                 </DropDownButton.Flyout>
                             </DropDownButton>
@@ -551,6 +556,22 @@
                                                         <FontIcon Glyph="&#xE715;" />
                                                     </MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
+                                                <MenuFlyoutItem
+                                                    Click="OnFlagClick"
+                                                    Tag="Flag"
+                                                    Text="{l:Str Key=Reader_Flag}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE734;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem
+                                                    Click="OnUnflagClick"
+                                                    Tag="Unflag"
+                                                    Text="{l:Str Key=Reader_Unflag}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE8D9;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
                                                 <MenuFlyoutSubItem Text="{l:Str Key=Messages_MoveTo}">
                                                     <MenuFlyoutSubItem.Icon>
                                                         <FontIcon Glyph="&#xE8DE;" />
@@ -593,18 +614,24 @@
                                             Style="{x:Bind ui:UiHelpers.UnreadStyle(IsRead, 'MessageSender'), Mode=OneWay}"
                                             Text="{x:Bind Sender}" />
                                         <StackPanel Grid.Column="2" Style="{StaticResource MessageMetaStyle}">
-                                            <FontIcon
-                                                Glyph="&#xE734;"
-                                                Style="{StaticResource FlagIconStyle}"
-                                                Visibility="{x:Bind ui:UiHelpers.VisibleIf(IsFlagged), Mode=OneWay}" />
                                             <TextBlock Style="{x:Bind ui:UiHelpers.UnreadStyle(IsRead, 'MessageDate'), Mode=OneWay}" Text="{x:Bind DateText}" />
                                         </StackPanel>
                                         <TextBlock
                                             Grid.Row="1"
                                             Grid.Column="1"
-                                            Grid.ColumnSpan="2"
                                             Style="{x:Bind ui:UiHelpers.UnreadStyle(IsRead, 'MessageSubject'), Mode=OneWay}"
                                             Text="{x:Bind Subject}" />
+                                        <!-- Étoile : un clic la pose ou la retire, sans ouvrir le mail. -->
+                                        <Button
+                                            Grid.Row="1"
+                                            Grid.Column="2"
+                                            AutomationProperties.Name="{x:Bind ui:UiHelpers.FlagToggleText(IsFlagged), Mode=OneWay}"
+                                            Click="OnStarClick"
+                                            Style="{StaticResource StarButtonStyle}"
+                                            Tag="{x:Bind}"
+                                            ToolTipService.ToolTip="{x:Bind ui:UiHelpers.FlagToggleText(IsFlagged), Mode=OneWay}">
+                                            <FontIcon Glyph="{x:Bind ui:UiHelpers.FlagGlyph(IsFlagged), Mode=OneWay}" Style="{x:Bind ui:UiHelpers.StarStyle(IsFlagged), Mode=OneWay}" />
+                                        </Button>
                                     </Grid>
                                 </DataTemplate>
                             </ListView.ItemTemplate>

@@ -942,6 +942,39 @@ public sealed partial class MailboxViewModel : ObservableObject
         return changed;
     }
 
+    /// <summary>
+    /// Pose ou retire l'étoile (clic sur l'étoile d'un mail, clic droit sur une sélection) : une commande par dossier, puis
+    /// les lignes, le cache et le mail ouvert suivent.
+    /// </summary>
+    /// <returns>Le nombre de mails changés.</returns>
+    public async Task<int> SetFlaggedAsync(IReadOnlyList<MessageItemViewModel> messages, bool flagged)
+    {
+        var changed = 0;
+        foreach (var (account, folder, items) in Groups(messages.Where(m => m.IsFlagged != flagged)))
+        {
+            try
+            {
+                await _mail.SetFlagsAsync(account, folder, Uids(items), seen: null, flagged: flagged);
+            }
+            catch (MailConnectionException ex)
+            {
+                ShowError(account, ex);
+                continue;
+            }
+
+            var headers = items.Select(m => m.Header with { IsFlagged = flagged }).ToList();
+            Messages.UpdateHeaders(account.Id, folder, headers);
+            foreach (var header in headers)
+            {
+                Reader.SyncHeader(account.Id, folder, header);
+            }
+
+            changed += items.Count;
+        }
+
+        return changed;
+    }
+
     /// <summary>Mails groupés par compte et dossier (une commande au serveur par groupe) ; ceux d'un compte retiré sont écartés.</summary>
     private List<(Account Account, string Folder, List<MessageItemViewModel> Items)> Groups(IEnumerable<MessageItemViewModel> messages) =>
         [.. messages.Distinct()

@@ -19,12 +19,13 @@ public enum FolderRole
 /// <param name="CanSelect">Faux pour un simple conteneur (\Noselect) : pas de mails dedans.</param>
 public sealed record MailFolderInfo(string FullName, string Name, int Depth, FolderRole Role, bool CanSelect, int Unread, int Total);
 
-/// <summary>Filtre de la liste des mails : tous, seulement les non lus, ou seulement les lus.</summary>
+/// <summary>Filtre de la liste des mails : tous, seulement les non lus, les lus, ou ceux qui ont une étoile.</summary>
 public enum ReadFilter
 {
     All,
     Unread,
     Read,
+    Flagged,
 }
 
 /// <summary>En-tête d'un mail dans une liste (rien du corps).</summary>
@@ -59,11 +60,12 @@ public sealed record MessageHeader(
     /// <summary>Expéditeur tel qu'affiché : son nom, sinon son adresse.</summary>
     public string Sender => string.IsNullOrWhiteSpace(FromName) ? FromAddress : FromName;
 
-    /// <summary>Le mail passe le filtre (lu / non lu).</summary>
+    /// <summary>Le mail passe le filtre (lu / non lu, étoile).</summary>
     public bool Matches(ReadFilter filter) => filter switch
     {
         ReadFilter.Unread => !IsRead,
         ReadFilter.Read => IsRead,
+        ReadFilter.Flagged => IsFlagged,
         _ => true,
     };
 }

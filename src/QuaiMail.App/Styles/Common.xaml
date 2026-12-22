@@ -400,10 +400,30 @@
         <Setter Property="Spacing" Value="6" />
     </Style>
 
-    <Style x:Key="FlagIconStyle" TargetType="FontIcon">
-        <Setter Property="FontSize" Value="12" />
+    <!-- Étoile d'un mail de la liste : discrète tant qu'elle n'est pas posée, couleur d'accent ensuite. -->
+    <Style
+        x:Key="StarButtonStyle"
+        BasedOn="{StaticResource DefaultButtonStyle}"
+        TargetType="Button">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="IsTabStop" Value="False" />
+    </Style>
+
+    <Style x:Key="StarIconStyle" TargetType="FontIcon">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+    </Style>
+
+    <Style
+        x:Key="StarIconSetStyle"
+        BasedOn="{StaticResource StarIconStyle}"
+        TargetType="FontIcon">
         <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-        <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
     <Style

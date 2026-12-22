@@ -74,6 +74,20 @@ public sealed partial class MailKitMailServiceTests
         Assert.Equal(10, filtered.Messages.Count);
     }
 
+    [Fact]
+    public async Task The_star_filter_is_searched_on_the_server()
+    {
+        var account = Account();
+        _credentials.SetPassword(account.Id, _imap.Password);
+        var inbox = _imap.Folder("INBOX");
+        inbox.Messages[4] = inbox.Messages[4] with { Flagged = true };
+        inbox.Messages[99] = inbox.Messages[99] with { Flagged = true };
+
+        var page = await _service.GetMessagesAsync(account, "INBOX", 0, 10, ReadFilter.Flagged, TestContext.Current.CancellationToken);
+
+        Assert.Equal((2, "100,5"), (page.Total, string.Join(',', page.Messages.Select(m => m.Uid))));
+    }
+
     private static byte[] WithAttachment(string name) => Encoding.UTF8.GetBytes(
         $"From: x@example.org\r\nSubject: Objet\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=B\r\n\r\n--B\r\nContent-Type: text/plain\r\n\r\nVoici la pièce.\r\n"
         + $"--B\r\nContent-Type: application/pdf; name={name}\r\nContent-Disposition: attachment; filename={name}\r\n\r\n%PDF\r\n--B--\r\n");
