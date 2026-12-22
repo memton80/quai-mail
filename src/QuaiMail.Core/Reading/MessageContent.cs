@@ -33,8 +33,10 @@ public sealed class MessageContent
         CcAddresses = [.. message.Cc.Mailboxes.Select(m => new MailboxAddress(m.Name, m.Address))];
         ReplyToAddresses = [.. message.ReplyTo.Mailboxes.Select(m => new MailboxAddress(m.Name, m.Address))];
         Date = message.Date;
-        Html = message.HtmlBody;
-        Text = message.TextBody;
+        var html = MessageParts.Body(message, TextFormat.Html);
+        var text = MessageParts.Body(message, TextFormat.Plain);
+        Html = MessageParts.JoinHtml(html);
+        Text = MessageParts.JoinText(text);
         AuthenticationFailed = Safety.MessageSafety.AuthenticationFailed(message);
         Links = Safety.MessageSafety.Links(Html);
 
@@ -49,7 +51,11 @@ public sealed class MessageContent
             && signed[1] is MimePart signature && signature.ContentType.IsMimeType("application", "pgp-signature")
             ? signed
             : null;
-        _attachments = [.. message.Attachments.Where(a => PgpSigned is null || !ReferenceEquals(a, PgpSigned[1]))];
+
+        // Tout ce qui n'est ni le texte montré, ni une image montrée dans le corps : y compris les PDF et photos envoyés
+        // « dans le corps » (Content-Disposition: inline, fréquent avec Apple Mail).
+        _attachments = [.. MessageParts.Attachments(message, html.Concat(text).ToHashSet(), Html)
+            .Where(a => PgpSigned is null || !ReferenceEquals(a, PgpSigned[1]))];
         Attachments = [.. _attachments.Select((entity, index) =>
         {
             var name = AttachmentRules.AttachmentFileName(
@@ -138,9 +144,7 @@ public sealed class MessageContent
             return new CleanedHtml(string.Empty, 0);
         }
 
-        var converter = new TextToHtml { OutputHtmlFragment = true };
-        var html = $"<div class=\"mail-plain\">{converter.Convert(Text)}</div>";
-        return HtmlCleaner.Clean(html, allowRemoteImages, ContentIds);
+        return HtmlCleaner.Clean(MessageParts.PlainToHtml(Text), allowRemoteImages, ContentIds);
     }
 
     /// <summary>Image jointe (<c>cid:</c>) décodée, pour l'hôte local de la page.</summary>
