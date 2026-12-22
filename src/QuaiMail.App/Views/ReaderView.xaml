@@ -136,12 +136,20 @@
             </InfoBar.ActionButton>
         </InfoBar>
 
-        <InfoBar
-            Grid.Row="4"
-            IsOpen="{x:Bind Reader.HasError, Mode=OneWay}"
-            Message="{x:Bind Reader.ErrorMessage, Mode=OneWay}"
-            Severity="Warning"
-            Style="{StaticResource ListInfoBarStyle}" />
+        <StackPanel Grid.Row="4">
+            <!-- Mail chiffré (OpenPGP, S/MIME) : pourquoi rien ne s'affiche, et avec quoi le lire. -->
+            <InfoBar
+                IsOpen="{x:Bind Reader.IsEncrypted, Mode=OneWay}"
+                Message="{x:Bind Reader.EncryptionMessage, Mode=OneWay}"
+                Severity="Warning"
+                Style="{StaticResource ListInfoBarStyle}"
+                Title="{x:Bind Reader.EncryptionTitle, Mode=OneWay}" />
+            <InfoBar
+                IsOpen="{x:Bind Reader.HasError, Mode=OneWay}"
+                Message="{x:Bind Reader.ErrorMessage, Mode=OneWay}"
+                Severity="Warning"
+                Style="{StaticResource ListInfoBarStyle}" />
+        </StackPanel>
 
         <!-- Images distantes bloquées (pas de pixel espion) : affichées seulement sur demande, pour ce mail. -->
         <InfoBar

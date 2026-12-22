@@ -82,6 +82,8 @@ public sealed partial class ReaderViewModel : ObservableObject
         SignatureTitle = string.Empty;
         SignatureMessage = string.Empty;
         LookUpKeyText = string.Empty;
+        EncryptionTitle = string.Empty;
+        EncryptionMessage = string.Empty;
         if (trusted is not null)
         {
             trusted.Changed += (_, _) => OnTrustChanged();
@@ -186,6 +188,16 @@ public sealed partial class ReaderViewModel : ObservableObject
 
     public bool HasError => ErrorMessage is not null;
 
+    /// <summary>Mail chiffré (OpenPGP, S/MIME) : un bandeau explique pourquoi rien ne s'affiche et quoi faire.</summary>
+    [ObservableProperty]
+    public partial bool IsEncrypted { get; set; }
+
+    [ObservableProperty]
+    public partial string EncryptionTitle { get; set; }
+
+    [ObservableProperty]
+    public partial string EncryptionMessage { get; set; }
+
     /// <summary>Confiance dans l'expéditeur du mail affiché.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSafetyNotice))]
@@ -265,6 +277,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         HasAttachments = false;
         ResetSender();
         ResetSignature();
+        ExplainEncryption(null);
         SetPage(string.Empty);
 
         IsLoading = true;
@@ -297,6 +310,7 @@ public sealed partial class ReaderViewModel : ObservableObject
             }
 
             HasAttachments = Attachments.Count > 0;
+            ExplainEncryption(content);
             EvaluateSender();
             Render();
 
@@ -509,7 +523,26 @@ public sealed partial class ReaderViewModel : ObservableObject
         HasAttachments = false;
         ResetSender();
         ResetSignature();
+        ExplainEncryption(null);
         SetPage(string.Empty);
+    }
+
+    /// <summary>Mail que Quai Mail ne sait pas ouvrir : ce qu'il est, et avec quoi le lire (la pièce jointe à enregistrer).</summary>
+    private void ExplainEncryption(MessageContent? content)
+    {
+        var kind = content?.Encryption ?? MailEncryption.None;
+        var file = content?.Attachments is [.., var last] ? last.FileName : null;
+        EncryptionTitle = kind == MailEncryption.None ? string.Empty
+            : _strings.Get(kind == MailEncryption.SmimeSigned ? "Encrypted_SignedTitle" : "Encrypted_Title");
+        EncryptionMessage = (kind, file) switch
+        {
+            (MailEncryption.None, _) => string.Empty,
+            (MailEncryption.OpenPgp, null) => _strings.Get("Encrypted_OpenPgpInline"),
+            (MailEncryption.OpenPgp, _) => _strings.Format("Encrypted_OpenPgp", file),
+            (MailEncryption.SmimeSigned, _) => _strings.Format("Encrypted_SmimeSigned", file ?? "smime.p7m"),
+            _ => _strings.Format("Encrypted_Smime", file ?? "smime.p7m"),
+        };
+        IsEncrypted = kind != MailEncryption.None;
     }
 
     /// <summary>« Chercher sur keys.openpgp.org » / « Réessayer » : la clé inconnue est demandée au serveur de clés.</summary>

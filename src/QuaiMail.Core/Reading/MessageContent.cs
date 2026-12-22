@@ -8,6 +8,21 @@ namespace QuaiMail.Core.Reading;
 /// <param name="IsExecutable">Type qui exécute du code à l'ouverture : avertissement avant de l'enregistrer.</param>
 public sealed record AttachmentInfo(int Index, string FileName, string ContentType, long Size, bool IsExecutable);
 
+/// <summary>Protection qui empêche Quai Mail de montrer le contenu d'un mail.</summary>
+public enum MailEncryption
+{
+    None,
+
+    /// <summary>Chiffré en OpenPGP (PGP/MIME, ou bloc « BEGIN PGP MESSAGE » dans le texte).</summary>
+    OpenPgp,
+
+    /// <summary>Chiffré en S/MIME (certificat).</summary>
+    Smime,
+
+    /// <summary>Signé en S/MIME « opaque » : le contenu est enfermé dans la signature.</summary>
+    SmimeSigned,
+}
+
 /// <summary>
 /// Un mail ouvert : en-têtes à afficher, corps (HTML et / ou texte), pièces jointes et images jointes. Lu par MimeKit ;
 /// le HTML n'est jamais affiché tel quel (voir <see cref="BodyHtml"/>).
@@ -37,6 +52,7 @@ public sealed class MessageContent
         var text = MessageParts.Body(message, TextFormat.Plain);
         Html = MessageParts.JoinHtml(html);
         Text = MessageParts.JoinText(text);
+        Encryption = MessageParts.DetectEncryption(message, Text);
         AuthenticationFailed = Safety.MessageSafety.AuthenticationFailed(message);
         Links = Safety.MessageSafety.Links(Html);
 
@@ -113,6 +129,9 @@ public sealed class MessageContent
 
     /// <summary>Le corps signé et sa signature, tels que reçus (ils ne doivent pas être modifiés avant la vérification).</summary>
     internal MultipartSigned? PgpSigned { get; }
+
+    /// <summary>Contenu que Quai Mail ne sait pas ouvrir (chiffré, ou signé S/MIME « opaque ») : à expliquer, pas à montrer vide.</summary>
+    public MailEncryption Encryption { get; }
 
     /// <summary>Le serveur de réception n'a pas pu confirmer l'expéditeur (voir <see cref="Safety.MessageSafety"/>).</summary>
     public bool AuthenticationFailed { get; }

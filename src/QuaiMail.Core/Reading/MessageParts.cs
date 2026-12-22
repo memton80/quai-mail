@@ -32,6 +32,29 @@ internal static partial class MessageParts
         return parts;
     }
 
+    /// <summary>
+    /// Mail chiffré ? OpenPGP : <c>multipart/encrypted</c>, sa marque <c>application/pgp-encrypted</c> où qu'elle soit
+    /// (Exchange démonte l'enveloppe), ou un bloc « BEGIN PGP MESSAGE » dans le texte. S/MIME : <c>application/pkcs7-mime</c>.
+    /// </summary>
+    public static MailEncryption DetectEncryption(MimeMessage message, string? text)
+    {
+        if (message.Body is MultipartEncrypted
+            || message.BodyParts.Any(p => p.ContentType.IsMimeType("application", "pgp-encrypted"))
+            || text?.TrimStart().StartsWith("-----BEGIN PGP MESSAGE-----", StringComparison.Ordinal) == true)
+        {
+            return MailEncryption.OpenPgp;
+        }
+
+        if (message.Body?.ContentType is not { } type || !(type.IsMimeType("application", "pkcs7-mime") || type.IsMimeType("application", "x-pkcs7-mime")))
+        {
+            return MailEncryption.None;
+        }
+
+        return type.Parameters.TryGetValue("smime-type", out string? kind) && kind.StartsWith("signed", StringComparison.OrdinalIgnoreCase)
+            ? MailEncryption.SmimeSigned
+            : MailEncryption.Smime;
+    }
+
     /// <summary>HTML des morceaux, à la suite (un morceau en texte brut devient un paragraphe) ; <c>null</c> s'il n'y en a pas.</summary>
     public static string? JoinHtml(IReadOnlyList<TextPart> parts) =>
         parts.Count == 0 ? null : string.Join("\n", parts.Select(p => p.IsHtml ? GetText(p) : PlainToHtml(GetText(p))));

@@ -455,6 +455,24 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Attachment_NameDanger" xml:space="preserve">
     <value>{0}, {1}, pièce jointe exécutable</value>
   </data>
+  <data name="Encrypted_Title" xml:space="preserve">
+    <value>Mail chiffré : Quai Mail ne peut pas l'afficher</value>
+  </data>
+  <data name="Encrypted_SignedTitle" xml:space="preserve">
+    <value>Mail signé en S/MIME : Quai Mail ne peut pas l'afficher</value>
+  </data>
+  <data name="Encrypted_OpenPgp" xml:space="preserve">
+    <value>Ce mail est chiffré avec OpenPGP (GPG), que Quai Mail ne sait pas encore déchiffrer. Enregistrez la pièce jointe « {0} », puis ouvrez-la avec Kleopatra (Gpg4win) ou le logiciel qui a votre clé secrète.</value>
+  </data>
+  <data name="Encrypted_OpenPgpInline" xml:space="preserve">
+    <value>Ce mail est chiffré avec OpenPGP (GPG), que Quai Mail ne sait pas encore déchiffrer. Copiez tout le texte ci-dessous, lignes BEGIN et END comprises, puis dans Kleopatra : Bloc-notes, coller, Déchiffrer.</value>
+  </data>
+  <data name="Encrypted_Smime" xml:space="preserve">
+    <value>Ce mail est chiffré avec S/MIME, que Quai Mail ne sait pas encore déchiffrer. Lisez-le dans un logiciel où votre certificat est installé (Outlook, Thunderbird). Son contenu est dans la pièce jointe « {0} ».</value>
+  </data>
+  <data name="Encrypted_SmimeSigned" xml:space="preserve">
+    <value>Ce mail n'est pas chiffré, mais son texte est enfermé dans une signature S/MIME que Quai Mail ne sait pas encore lire (pièce jointe « {0} »). Lisez-le avec Outlook ou Thunderbird, ou demandez à l'expéditeur de signer « en clair ».</value>
+  </data>
   <data name="Reader_TemplateError" xml:space="preserve">
     <value>Le gabarit de lecture est introuvable ou modifié : réinstallez Quai Mail.</value>
   </data>
