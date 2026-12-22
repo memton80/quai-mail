@@ -99,3 +99,7 @@ Une ligne par décision : date, choix, raison.
 - 2026-12-22 : pièces jointes de la liste lues dans `BODYSTRUCTURE`, sans télécharger les mails ; un serveur qui la décrit mal ferait échouer toute la liste : elle est relue sans, une fois pour toutes. La réception en direct (partagée avec l'agent) ne la demande pas.
 - 2026-12-22 : **transfert HTML** : le corps d'origine passe par `HtmlCleaner.CleanForSending` (mêmes interdits qu'à la lecture), images `cid:` rejointes ; aucun style ajouté par Quai Mail.
 - 2026-12-22 : **séparateurs de volets** écrits à la main (`Views/PaneSplitter.cs`, une centaine de lignes) : WinUI n'a pas de `GridSplitter`, et celui du Windows Community Toolkit ajouterait deux paquets (`Sizers`, `Extensions`) pour ce seul contrôle.
+- 2026-12-22 : **annulation d'envoi** par la boîte d'envoi (motif `Undo`, délai court) plutôt qu'un second mécanisme : mêmes garanties (jamais deux fois, jamais perdu), et le message survit à un arrêt pendant le délai.
+- 2026-12-22 : **aperçus** par `PreviewText` de MailKit (début de la partie texte, `BODY.PEEK[…]<0.n>`), après la liste et une seule fois par mail ; gardés dans le cache.
+- 2026-12-22 : **carnet d'adresses** dans `contacts.json` (même forme que les expéditeurs sûrs), à part du cache : vider le cache ne l'efface pas. Pas d'accès aux contacts de Windows ni à un serveur CardDAV : une dépendance et une connexion de plus.
+- 2026-12-22 : actions de lecture dans une `CommandBar` (débordement automatique dans « … ») : la rangée de boutons ne tenait plus dans un volet étroit.

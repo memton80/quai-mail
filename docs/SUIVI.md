@@ -46,13 +46,13 @@ Ce qui touche à l'interface Windows n'est jamais « vérifié » ici : voir [`A
 
 ## Lot 4 : confort du quotidien
 
-- [ ] 4.1 Signature de texte
-- [ ] 4.2 Carnet d'adresses et autocomplétion
-- [ ] 4.3 Boutons Archiver et Indésirable
-- [ ] 4.4 Trombone et aperçu dans la liste
-- [ ] 4.5 Alertes « objet vide » et « pièce jointe oubliée »
-- [ ] 4.6 Annulation d'envoi
-- [ ] 4.7 Raccourcis répondre / transférer
+- [x] 4.1 Signature de texte
+- [x] 4.2 Carnet d'adresses et autocomplétion
+- [x] 4.3 Boutons Archiver et Indésirable
+- [x] 4.4 Trombone et aperçu dans la liste
+- [x] 4.5 Alertes « objet vide » et « pièce jointe oubliée »
+- [x] 4.6 Annulation d'envoi
+- [x] 4.7 Raccourcis répondre / transférer
 
 ## Lot 5 : le reste
 
@@ -119,6 +119,13 @@ Choix faits seul, l'option la plus sûre et la plus simple à chaque fois (les c
 - 3.8 : la mise en forme d'un transfert est jointe sous le texte sans être modifiable ; « Le mettre dans le texte » la remplace par du texte. Les réponses gardent la citation en texte.
 - 3.11 : pas de question avant d'ouvrir la rédaction sur un lien `mailto:` : l'adresse réelle s'y voit, et rien ne part sans Envoyer.
 - 3.12 : toutes les six heures ; un bandeau fermé ne revient que pour une version encore plus récente.
+- Bug trouvé en chemin (hors des 9) : les champs de texte de Windows séparent les lignes par un simple retour chariot, qui partait tel quel dans les mails. Corrigé, avec un test qui échouait avant.
+- 4.1 : une signature par compte, au-dessus de la citation, précédée de « -- » comme le veut l'usage. Un message qui ne contient qu'elle compte comme vide (pas de « Garder ce brouillon ? »).
+- 4.2 : le carnet retient les adresses à qui l'on écrit (désactivable) ; les expéditeurs déjà reçus sont proposés en complément, sauf les adresses automatiques (« noreply »…) et les indésirables. Il ne quitte pas l'ordinateur.
+- 4.3 : pas de dossier Archives (ou Indésirables) sur le serveur : sa création est proposée, jamais faite d'office. Chez Gmail, archiver va dans « Tous les messages », comme sur leur site.
+- 4.4 : aperçu et trombone sont lus après la liste ; l'aperçu se coupe dans les Réglages.
+- 4.6 : 10 secondes d'origine, réglable de 0 à 30. Fermer Quai Mail pendant ce délai envoie tout de suite : l'utilisateur a déjà cliqué sur Envoyer.
+- 4.7 : `Ctrl+R`, `Ctrl+Maj+R`, `Ctrl+L` (`Ctrl+F` reste la recherche). Envoyer n'a volontairement pas de raccourci (règle du projet).
 
 ## Dépendances ajoutées
 

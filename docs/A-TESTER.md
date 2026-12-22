@@ -41,3 +41,14 @@ Conseil : essayez sur une copie de votre profil ou un compte mail secondaire.
 - [ ] 3.11 Cliquer sur une adresse mail dans un mail : la rédaction s'ouvre, préremplie. (CI)
 - [ ] 3.13 Déplacer, redimensionner, agrandir la fenêtre, fermer, rouvrir : elle revient au même endroit. Essayer avec un deuxième écran, puis débranché.
 - [ ] 3.14 Glisser les séparateurs (curseur ↔), double-clic pour la largeur d'origine, flèches au clavier ; relancer : les largeurs sont gardées.
+
+## Lot 4 : confort du quotidien
+
+- [ ] Écrire un message de plusieurs lignes et se l'envoyer : les retours à la ligne sont là à l'arrivée (bug corrigé).
+- [ ] 4.1 Clic droit sur le compte, **Modifier ce compte…**, remplir la signature ; nouveau message, réponse, transfert : elle est au-dessus de la citation. Changer « De » : elle suit. (CI en partie)
+- [ ] 4.2 Taper deux lettres dans « À » : des noms sont proposés ; en choisir un à la souris, puis au clavier (flèche bas, Entrée) ; en ajouter un deuxième après la virgule. Réglages, Carnet d'adresses : ajouter, retirer.
+- [ ] 4.3 **Archiver** et **Indésirable** dans la barre du mail et par clic droit ; dans Indésirables, « Ce n'est pas un indésirable ». Rétrécir la fenêtre : les boutons en trop passent dans « … ».
+- [ ] 4.4 Trombone et aperçu dans la liste ; les couper dans les Réglages. (CI)
+- [ ] 4.5 Envoyer sans objet, puis en écrivant « ci-joint » sans fichier : une question à chaque fois. (CI en partie)
+- [ ] 4.6 Envoyer, puis **Annuler** dans le bandeau : le message revient. Laisser passer le délai : il part. Fermer la fenêtre pendant le délai : il part. (CI en partie)
+- [ ] 4.7 `Ctrl+R`, `Ctrl+Maj+R`, `Ctrl+L` sur un mail ouvert ; aucun effet pendant qu'on écrit.
