@@ -429,6 +429,9 @@ public sealed partial class MessageListViewModel : ObservableObject
         }
     }
 
+    /// <summary>Cache vidé : aperçus et trombones sont à relire.</summary>
+    internal void ForgetDetails() => _detailed.Clear();
+
     /// <summary>En-têtes relus sur le serveur (sans aperçu) complétés par ce que la liste affichait déjà.</summary>
     private List<MessageHeader> WithKnownDetails(string accountId, string folder, IEnumerable<MessageHeader> headers)
     {

@@ -596,6 +596,7 @@ public sealed partial class MailboxViewModel : ObservableObject
     {
         var shown = Messages.AccountId is { } account && Messages.FolderName is { } folder ? (account, folder) : default;
         _cache.Clear();
+        Messages.ForgetDetails();
         await RefreshAsync(withList: false);
         if (shown != default && _all.FirstOrDefault(i => i.Folder is { } f && (i.AccountId, f.FullName) == shown) is { } item
             && _accounts.Find(item.AccountId) is { } owner)

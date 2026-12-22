@@ -40,4 +40,25 @@ public sealed partial class MailViewModelsTests
         _settings.Update(s => s.ShowPreviews = true);
         Assert.True(list.Messages[0].HasPreview);
     }
+
+    [Fact]
+    public async Task Previews_come_back_after_the_cache_is_emptied()
+    {
+        var account = AddAccount("alice@example.org");
+        _mail.Folders[account.Id] = [new MailFolderInfo("INBOX", "INBOX", 0, FolderRole.Inbox, true, 2, 4), new MailFolderInfo("Autre", "Autre", 0, FolderRole.None, true, 0, 0)];
+        _mail.Messages["INBOX"] = [Header(1), Header(2), Header(3), Header(4)];
+        var list = new MessageListViewModel(_mail, _cache, new Support.KeyStrings(), new FixedTime(Now), settings: _settings);
+        var mailbox = new MailboxViewModel(_accounts, _credentials, _mail, _cache, _shell, list, Reader(), _dialogs, new Support.KeyStrings(), settings: _settings);
+        await mailbox.LoadAsync();
+        await WaitForAsync(() => list.Messages.Count == 4 && list.Messages.All(m => m.Preview.Length > 0));
+
+        // Cache vidé pendant qu'un autre dossier est affiché, puis retour à la boîte de réception.
+        mailbox.SelectedItem = mailbox.Items.First(i => i.Folder?.FullName == "Autre");
+        await WaitForAsync(() => !mailbox.Messages.IsLoading && mailbox.Messages.FolderName == "Autre");
+        await mailbox.ClearCacheAsync();
+        mailbox.SelectedItem = mailbox.Items.First(i => i.Folder?.FullName == "INBOX");
+        await WaitForAsync(() => !mailbox.Messages.IsLoading && mailbox.Messages.Messages.Count == 4);
+        await WaitForAsync(() => mailbox.Messages.Messages.All(m => m.Preview.Length > 0));
+        Assert.Equal(["Aperçu 4", "Aperçu 3", "Aperçu 2", "Aperçu 1"], mailbox.Messages.Messages.Select(m => m.Preview));
+    }
 }
