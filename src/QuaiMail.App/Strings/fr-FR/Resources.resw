@@ -148,7 +148,7 @@
     <value>Rechercher les mises à jour</value>
   </data>
   <data name="Settings_UpdatesDescription" xml:space="preserve">
-    <value>Au démarrage, Quai Mail demande à GitHub le numéro de la dernière version publiée (rien sur vous ni sur vos mails).</value>
+    <value>Au démarrage, puis toutes les six heures, Quai Mail demande à GitHub le numéro de la dernière version publiée (rien sur vous ni sur vos mails).</value>
   </data>
   <data name="Settings_Version" xml:space="preserve">
     <value>Quai Mail {0}</value>

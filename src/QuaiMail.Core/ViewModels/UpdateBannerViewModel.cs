@@ -112,6 +112,41 @@ public sealed partial class UpdateBannerViewModel : ObservableObject
         }
     }
 
+    /// <summary>Délai entre deux vérifications pendant que Quai Mail reste ouvert.</summary>
+    public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(6);
+
+    /// <summary>
+    /// Vérification suivante, Quai Mail resté ouvert (<see cref="CheckInterval"/>). Rien ne bouge pour une version déjà
+    /// proposée : un bandeau fermé le reste, un téléchargement en cours ou prêt aussi. Une version encore plus récente
+    /// rouvre le bandeau.
+    /// </summary>
+    public async Task CheckAgainAsync(CancellationToken cancellationToken = default)
+    {
+        if (_busy || !_settings.Current.CheckForUpdates)
+        {
+            return;
+        }
+
+        try
+        {
+            var update = await _checker.CheckAsync(cancellationToken);
+            if (update is null || update.Version == _update?.Version || _busy)
+            {
+                return;
+            }
+
+            _logger.LogInformation("Nouvelle version disponible : {Version}", update.Version);
+            _update = update;
+            _downloaded = null;
+            ShowAvailable();
+            IsOpen = true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogInformation("Vérification des mises à jour impossible ({Error})", ex.GetType().Name);
+        }
+    }
+
     /// <summary>Bouton du bandeau : annule le téléchargement en cours, sinon lance la mise à jour.</summary>
     public Task ActAsync()
     {

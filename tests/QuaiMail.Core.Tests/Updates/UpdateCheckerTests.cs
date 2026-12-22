@@ -225,6 +225,42 @@ public class UpdateCheckerTests
         Assert.True(new AppSettings().CheckForUpdates);
     }
 
+    [Fact]
+    public async Task While_the_app_stays_open_only_a_newer_version_reopens_a_closed_banner()
+    {
+        using var temp = new TempDirectory();
+        var source = new ChangingSource { Tag = "v0.0.1" };
+        var banner = Banner(source, temp);
+        await banner.CheckAsync(TestContext.Current.CancellationToken);
+        await banner.CheckAgainAsync(TestContext.Current.CancellationToken);
+        Assert.False(banner.IsOpen);
+
+        // Publiée pendant l'utilisation : proposée. Fermée : plus proposée pour cette version.
+        source.Tag = "v98.0.0";
+        await banner.CheckAgainAsync(TestContext.Current.CancellationToken);
+        Assert.True(banner.IsOpen);
+        banner.IsOpen = false;
+        await banner.CheckAgainAsync(TestContext.Current.CancellationToken);
+        Assert.False(banner.IsOpen);
+
+        // Pas de réseau : rien ne change. Encore plus récente : proposée.
+        source.Tag = null;
+        await banner.CheckAgainAsync(TestContext.Current.CancellationToken);
+        Assert.False(banner.IsOpen);
+        source.Tag = "v99.0.0";
+        await banner.CheckAgainAsync(TestContext.Current.CancellationToken);
+        Assert.True(banner.IsOpen);
+        Assert.Contains("99.0.0", banner.Message, StringComparison.Ordinal);
+    }
+
+    private sealed class ChangingSource : IReleaseSource
+    {
+        public string? Tag { get; set; }
+
+        public Task<ReleaseInfo?> GetLatestAsync(CancellationToken cancellationToken = default) =>
+            Tag is null ? Task.FromException<ReleaseInfo?>(new HttpRequestException("pas de réseau")) : Task.FromResult<ReleaseInfo?>(new ReleaseInfo(Tag, []));
+    }
+
     private static UpdateBannerViewModel Banner(IReleaseSource source, TempDirectory temp) =>
         new(
             new UpdateChecker(source, AppInfo.Version),

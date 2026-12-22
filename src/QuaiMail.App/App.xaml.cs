@@ -202,13 +202,36 @@ public partial class App : Application
         }
     }
 
-    /// <summary>Vérification des mises à jour, un peu après le démarrage pour ne pas le ralentir.</summary>
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _updateTimer;
+
+    /// <summary>
+    /// Vérification des mises à jour, un peu après le démarrage pour ne pas le ralentir, puis toutes les six heures :
+    /// Quai Mail reste souvent ouvert des jours entiers.
+    /// </summary>
     private async Task CheckForUpdatesAsync()
     {
         try
         {
+            var banner = Services.GetRequiredService<UpdateBannerViewModel>();
             await Task.Delay(TimeSpan.FromSeconds(3));
-            await Services.GetRequiredService<UpdateBannerViewModel>().CheckAsync();
+            await banner.CheckAsync();
+            _updateTimer = MainWindow?.DispatcherQueue.CreateTimer();
+            if (_updateTimer is not null)
+            {
+                _updateTimer.Interval = UpdateBannerViewModel.CheckInterval;
+                _updateTimer.Tick += async (_, _) =>
+                {
+                    try
+                    {
+                        await banner.CheckAgainAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "Vérification des mises à jour interrompue");
+                    }
+                };
+                _updateTimer.Start();
+            }
         }
         catch (Exception ex)
         {
