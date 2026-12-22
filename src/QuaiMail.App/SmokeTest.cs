@@ -857,6 +857,15 @@ internal static class SmokeTest
         Check(!settings.Current.NavPaneCompact && mailbox.SelectedItem == sentFolder, "volet redéployé : choix non gardé ou dossier changé");
         report.Add("Volet : bouton « menu » réduit le volet en rail d'icônes et le redéploie, choix gardé dans les réglages");
 
+        // Séparateurs : largeurs changées, gardées dans les réglages, puis remises.
+        window.ResizePanes(300, 420, save: true);
+        await WaitForAsync(() => Math.Abs(window.NavPaneWidth - 300) < 2 && Math.Abs(window.ListPaneWidth - 420) < 2, "volets redimensionnés");
+        Check(settings.Current is { NavPaneWidth: 300, ListPaneWidth: 420 }, "largeurs des volets non gardées dans les réglages");
+        await Task.Delay(500);
+        await CaptureAsync(hwnd, directory, "18-volets-redimensionnes.png", report);
+        window.ResizePanes(Core.Models.PaneWidths.DefaultNav, Core.Models.PaneWidths.DefaultList, save: true);
+        report.Add("Volets : largeurs réglées par les séparateurs, gardées dans les réglages");
+
         var removing = mailbox.RemoveAccountAsync(second.Id);
         await WaitForAsync(() => dialogs.Current is not null, "retrait du deuxième compte");
         dialogs.Choose(ContentDialogResult.Primary);

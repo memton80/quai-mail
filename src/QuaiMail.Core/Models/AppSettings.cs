@@ -49,6 +49,12 @@ public sealed class AppSettings
     /// <summary>Volet de gauche réduit en rail d'icônes (bouton « menu » en haut du volet). Déplié par défaut.</summary>
     public bool NavPaneCompact { get; set; }
 
+    /// <summary>Largeur du volet des comptes et dossiers (déployé).</summary>
+    public int NavPaneWidth { get; set; } = PaneWidths.DefaultNav;
+
+    /// <summary>Largeur de la liste des mails.</summary>
+    public int ListPaneWidth { get; set; } = PaneWidths.DefaultList;
+
     /// <summary>Taille et position de la fenêtre à la dernière fermeture (<c>null</c> : jamais notées).</summary>
     public WindowPlacement? Window { get; set; }
 
@@ -62,6 +68,8 @@ public sealed class AppSettings
             Theme = AppTheme.System;
         }
 
+        NavPaneWidth = Math.Clamp(NavPaneWidth, PaneWidths.MinNav, PaneWidths.MaxNav);
+        ListPaneWidth = Math.Clamp(ListPaneWidth, PaneWidths.MinList, PaneWidths.MaxList);
         if (Window is { IsValid: false })
         {
             Window = null;

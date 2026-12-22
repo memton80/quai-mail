@@ -57,6 +57,9 @@ public sealed partial class MainWindow : Window
 
         // Clic sur le mail déjà choisi pendant la rédaction : la sélection ne change pas, mais le mail doit se montrer.
         MessageList.AddHandler(UIElement.TappedEvent, new TappedEventHandler(OnMessageTapped), true);
+        _appSettings = _services.GetRequiredService<Core.Storage.ISettingsService>();
+        (_navWidth, _listWidth) = (_appSettings.Current.NavPaneWidth, _appSettings.Current.ListPaneWidth);
+        RootGrid.SizeChanged += (_, _) => ApplyPaneWidths();
         Mailbox.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MailboxViewModel.SelectedItem))
@@ -160,7 +163,6 @@ public sealed partial class MainWindow : Window
         // n'existe qu'une fois la fenêtre affichée : premier dessin après la première activation.
         _badge = _services.GetRequiredService<TaskbarBadge>();
         _badge.Attach(WinRT.Interop.WindowNative.GetWindowHandle(this));
-        _appSettings = _services.GetRequiredService<Core.Storage.ISettingsService>();
         _appSettings.Changed += (_, _) => DispatcherQueue.TryEnqueue(() => UpdateBadge());
         Activated += (_, _) =>
         {
@@ -616,7 +618,66 @@ public sealed partial class MainWindow : Window
         {
             NavPane.Style = paneStyle;
         }
+
+        ApplyPaneWidths();
     }
+
+    // Largeurs choisies (celles affichées peuvent être plus petites dans une fenêtre étroite), et celles du début d'un glissement.
+    private double _navWidth;
+    private double _listWidth;
+    private (double Nav, double List) _dragStart;
+
+    /// <summary>Largeur de la liste des mails (test de fumée).</summary>
+    internal double ListPaneWidth => ListPane.ActualWidth;
+
+    /// <summary>Largeurs choisies, réduites si la fenêtre est trop étroite pour laisser sa place à la lecture.</summary>
+    private void ApplyPaneWidths()
+    {
+        var available = RootGrid.ActualWidth;
+        if (available <= 0)
+        {
+            return;
+        }
+
+        if (Mailbox.IsPaneCompact)
+        {
+            // Rail d'icônes : la largeur vient du style.
+            NavPane.ClearValue(FrameworkElement.WidthProperty);
+            ListPane.Width = Core.Models.PaneWidths.Fit(available - NavPane.ActualWidth + Core.Models.PaneWidths.MinNav, Core.Models.PaneWidths.MinNav, _listWidth).List;
+            return;
+        }
+
+        (NavPane.Width, ListPane.Width) = Core.Models.PaneWidths.Fit(available, _navWidth, _listWidth);
+    }
+
+    /// <summary>Change les largeurs des volets et les garde dans les réglages (séparateurs, test de fumée).</summary>
+    internal void ResizePanes(double nav, double list, bool save)
+    {
+        _navWidth = Math.Clamp(nav, Core.Models.PaneWidths.MinNav, Core.Models.PaneWidths.MaxNav);
+        _listWidth = Math.Clamp(list, Core.Models.PaneWidths.MinList, Core.Models.PaneWidths.MaxList);
+        ApplyPaneWidths();
+        if (save)
+        {
+            _appSettings.Update(s =>
+            {
+                s.NavPaneWidth = (int)Math.Round(_navWidth);
+                s.ListPaneWidth = (int)Math.Round(_listWidth);
+            });
+        }
+    }
+
+    private void OnSplitterStarted(object? sender, EventArgs e) =>
+        _dragStart = (Mailbox.IsPaneCompact ? _navWidth : NavPane.ActualWidth, ListPane.ActualWidth);
+
+    private void OnNavSplitterDragged(object? sender, double offset) => ResizePanes(_dragStart.Nav + offset, _listWidth, save: false);
+
+    private void OnListSplitterDragged(object? sender, double offset) => ResizePanes(_navWidth, _dragStart.List + offset, save: false);
+
+    private void OnSplitterCompleted(object? sender, EventArgs e) => ResizePanes(_navWidth, _listWidth, save: true);
+
+    private void OnNavSplitterReset(object? sender, EventArgs e) => ResizePanes(Core.Models.PaneWidths.DefaultNav, _listWidth, save: true);
+
+    private void OnListSplitterReset(object? sender, EventArgs e) => ResizePanes(_navWidth, Core.Models.PaneWidths.DefaultList, save: true);
 
     private void OnTogglePaneAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {

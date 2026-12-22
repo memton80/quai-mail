@@ -387,7 +387,10 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <Grid AutomationProperties.Name="{l:Str Key=Pane_Messages}" Style="{StaticResource MessageListPaneStyle}">
+                    <Grid
+                        x:Name="ListPane"
+                        AutomationProperties.Name="{l:Str Key=Pane_Messages}"
+                        Style="{StaticResource MessageListPaneStyle}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
@@ -693,8 +696,27 @@
                             Grid.RowSpan="2"
                             Visibility="{x:Bind ui:UiHelpers.VisibleIf(Shell.ShowsDraft), Mode=OneWay}" />
                     </Grid>
+
+                    <views:PaneSplitter
+                        Grid.Column="1"
+                        AutomationProperties.Name="{l:Str Key=Pane_ListSplitter}"
+                        Completed="OnSplitterCompleted"
+                        Dragged="OnListSplitterDragged"
+                        ResetRequested="OnListSplitterReset"
+                        Started="OnSplitterStarted"
+                        Style="{StaticResource ListSplitterStyle}" />
                 </Grid>
             </Border>
+
+            <views:PaneSplitter
+                Grid.Column="1"
+                AutomationProperties.Name="{l:Str Key=Pane_NavSplitter}"
+                Completed="OnSplitterCompleted"
+                Dragged="OnNavSplitterDragged"
+                ResetRequested="OnNavSplitterReset"
+                Started="OnSplitterStarted"
+                Style="{StaticResource NavSplitterStyle}"
+                Visibility="{x:Bind ui:UiHelpers.VisibleIf(Mailbox.IsPaneExpanded), Mode=OneWay}" />
         </Grid>
     </Grid>
 </Window>

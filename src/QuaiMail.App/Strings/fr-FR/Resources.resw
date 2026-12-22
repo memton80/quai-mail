@@ -432,6 +432,12 @@
   <data name="Pane_NoFolderTitle" xml:space="preserve">
     <value>Aucun dossier choisi</value>
   </data>
+  <data name="Pane_NavSplitter" xml:space="preserve">
+    <value>Largeur du volet des dossiers (flèches gauche et droite)</value>
+  </data>
+  <data name="Pane_ListSplitter" xml:space="preserve">
+    <value>Largeur de la liste des mails (flèches gauche et droite)</value>
+  </data>
   <data name="Settings_ClearCache" xml:space="preserve">
     <value>Vider le cache</value>
   </data>
