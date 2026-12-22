@@ -10,8 +10,8 @@ namespace QuaiMail.App.Services;
 /// <summary>Notifications de Windows à l'arrivée de mails.</summary>
 internal interface INotifier
 {
-    /// <summary>Un clic sur une notification : le compte concerné (sa boîte de réception est affichée).</summary>
-    event EventHandler<string>? Invoked;
+    /// <summary>Un clic sur une notification, ou sur l'un de ses boutons.</summary>
+    event EventHandler<NotificationActivation>? Invoked;
 
     void Show(Account account, IReadOnlyList<MessageHeader> messages);
 }
@@ -23,6 +23,9 @@ internal interface INotifier
 internal sealed class AppNotifier : INotifier
 {
     private readonly ILogger _logger;
+    private readonly Lock _gate = new();
+    private EventHandler<NotificationActivation>? _invoked;
+    private NotificationActivation? _pending;
     private bool _registered;
 
     public AppNotifier(ILogger<AppNotifier> logger)
@@ -30,7 +33,48 @@ internal sealed class AppNotifier : INotifier
         _logger = logger;
     }
 
-    public event EventHandler<string>? Invoked;
+    /// <summary>
+    /// Une notification cliquée alors que Quai Mail était fermé le lance, et arrive avant la fenêtre : gardée jusqu'au
+    /// premier abonné.
+    /// </summary>
+    public event EventHandler<NotificationActivation>? Invoked
+    {
+        add
+        {
+            NotificationActivation? waiting;
+            lock (_gate)
+            {
+                _invoked += value;
+                waiting = _pending;
+                _pending = null;
+            }
+
+            if (waiting is not null)
+            {
+                value?.Invoke(this, waiting);
+            }
+        }
+
+        remove
+        {
+            lock (_gate)
+            {
+                _invoked -= value;
+            }
+        }
+    }
+
+    private void Raise(NotificationActivation activation)
+    {
+        EventHandler<NotificationActivation>? handlers;
+        lock (_gate)
+        {
+            handlers = _invoked;
+            _pending = handlers is null ? activation : null;
+        }
+
+        handlers?.Invoke(this, activation);
+    }
 
     /// <summary>Inscription auprès de Windows (au démarrage) ; un échec laisse simplement l'application sans notifications.</summary>
     public void Register()
@@ -39,9 +83,9 @@ internal sealed class AppNotifier : INotifier
         {
             AppNotificationManager.Default.NotificationInvoked += (_, args) =>
             {
-                if (args.Arguments.TryGetValue("account", out var account))
+                if (NotificationActivation.From(args.Arguments) is { } activation)
                 {
-                    Invoked?.Invoke(this, account);
+                    Raise(activation);
                 }
             };
             AppNotificationManager.Default.Register();
@@ -63,14 +107,23 @@ internal sealed class AppNotifier : INotifier
         try
         {
             var first = messages[0];
-            var builder = new AppNotificationBuilder().AddArgument("account", account.Id);
+            var target = new NotificationActivation(account.Id, [.. messages.Select(m => m.Uid)]);
+            var builder = new AppNotificationBuilder();
+            foreach (var (key, value) in target.ToArguments())
+            {
+                builder.AddArgument(key, value);
+            }
+
             if (messages.Count == 1)
             {
                 builder.AddText(first.Sender).AddText(string.IsNullOrWhiteSpace(first.Subject) ? Loc.Get("Draft_NoSubject") : first.Subject);
+                builder.AddButton(Button("Reader_Reply", target with { Action = NotificationAction.Reply }));
+                builder.AddButton(Button("Messages_MarkRead", target with { Action = NotificationAction.MarkRead }));
             }
             else
             {
                 builder.AddText(Loc.Format("Notification_Several", messages.Count, account.Title)).AddText(Loc.Format("Notification_Latest", first.Sender));
+                builder.AddButton(Button("Notification_MarkAllRead", target with { Action = NotificationAction.MarkRead }));
             }
 
             AppNotificationManager.Default.Show(builder.BuildNotification());
@@ -79,6 +132,17 @@ internal sealed class AppNotifier : INotifier
         {
             _logger.LogWarning("Notification non affichée ({Error})", ex.GetType().Name);
         }
+    }
+
+    private static AppNotificationButton Button(string text, NotificationActivation activation)
+    {
+        var button = new AppNotificationButton(Loc.Get(text));
+        foreach (var (key, value) in activation.ToArguments())
+        {
+            button.AddArgument(key, value);
+        }
+
+        return button;
     }
 
     /// <summary>Désinstallation : Quai Mail est retiré des notifications de Windows.</summary>
@@ -98,13 +162,14 @@ internal sealed class AppNotifier : INotifier
 /// <summary>Test de fumée : les notifications sont notées, jamais affichées.</summary>
 internal sealed class SmokeNotifier : INotifier
 {
-    public event EventHandler<string>? Invoked;
+    public event EventHandler<NotificationActivation>? Invoked;
 
     public List<(string AccountId, int Count)> Shown { get; } = [];
 
     public void Show(Account account, IReadOnlyList<MessageHeader> messages) => Shown.Add((account.Id, messages.Count));
 
-    public void Click(string accountId) => Invoked?.Invoke(this, accountId);
+    /// <summary>Clic simulé, passé par les mêmes paramètres texte que Windows.</summary>
+    public void Click(NotificationActivation activation) => Invoked?.Invoke(this, NotificationActivation.From(activation.ToArguments())!);
 }
 
 /// <summary>Test de fumée : réception en direct simulée (aucune connexion).</summary>

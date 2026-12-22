@@ -38,6 +38,8 @@ public sealed partial class MailboxViewModel : ObservableObject
     private const int SyncLimit = 500;
 
     private readonly TimeProvider _time;
+    private Task _showing = Task.CompletedTask;
+    private Task _opening = Task.CompletedTask;
     private DateTimeOffset _lastSync;
     private bool _synchronizing;
     private bool _rebuilding;
@@ -527,6 +529,75 @@ public sealed partial class MailboxViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Ouvre un mail précis (clic sur une notification) : son dossier s'il n'est pas déjà affiché (seul ou dans la boîte
+    /// unifiée), puis lui. Terminé quand le mail est lisible.
+    /// </summary>
+    /// <returns><c>false</c> si le mail n'est plus là : son dossier est affiché quand même.</returns>
+    public async Task<bool> OpenMessageAsync(string accountId, string folder, uint uid)
+    {
+        if (!Messages.Shows(accountId, folder))
+        {
+            if ((_all.FirstOrDefault(i => i.AccountId == accountId && i.Folder?.FullName == folder && i.CanSelect) ?? InboxOf(accountId)) is not { } item)
+            {
+                return false;
+            }
+
+            SelectedItem = item;
+        }
+
+        await _showing;
+        if (Messages.IsFiltered)
+        {
+            await Messages.ApplyFilterAsync(ReadFilter.All);
+        }
+
+        if (Messages.Find(accountId, folder, uid) is null)
+        {
+            FollowServer(await Messages.RefreshAsync());
+        }
+
+        if (Messages.Find(accountId, folder, uid) is not { } row)
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(Messages.SelectedMessage, row))
+        {
+            _shell.SetDraftAside();
+        }
+        else
+        {
+            Messages.SelectedMessage = row;
+        }
+
+        await _opening;
+        return Reader.Uid == uid && Reader.Content is not null;
+    }
+
+    /// <summary>« Marquer comme lu » sur une notification : ces mails, affichés ou non.</summary>
+    public async Task MarkReadAsync(string accountId, string folder, IReadOnlyList<uint> uids)
+    {
+        ArgumentNullException.ThrowIfNull(uids);
+        var rows = uids.Select(uid => Messages.Find(accountId, folder, uid)).OfType<MessageItemViewModel>().ToList();
+        await SetReadAsync(rows, read: true);
+        var others = uids.Except(rows.Select(r => r.Uid)).ToList();
+        if (others.Count == 0 || _accounts.Find(accountId) is not { } account)
+        {
+            return;
+        }
+
+        try
+        {
+            await _mail.SetFlagsAsync(account, folder, others, seen: true, flagged: null);
+            await OnInboxChangedAsync(account);
+        }
+        catch (MailConnectionException ex)
+        {
+            ShowError(account, ex);
+        }
+    }
+
     /// <summary>Titre affiché d'un dossier : nom français des dossiers particuliers à la racine, sinon son nom.</summary>
     public string FolderTitle(MailFolderInfo folder) =>
         folder.Depth == 0 && folder.Role != FolderRole.None ? _strings.Get("Folder_" + folder.Role) : folder.Name;
@@ -548,7 +619,7 @@ public sealed partial class MailboxViewModel : ObservableObject
             _shell.SelectedAccountId = NavItemViewModel.UnifiedId;
             _shell.SelectedFolderPath = "INBOX";
             Reader.Clear();
-            _ = Messages.ShowUnifiedAsync(_accounts.All, value.Title);
+            _showing = Messages.ShowUnifiedAsync(_accounts.All, value.Title);
             return;
         }
 
@@ -575,7 +646,7 @@ public sealed partial class MailboxViewModel : ObservableObject
 
         _shell.SelectedAccountId = account.Id;
         _shell.SelectedFolderPath = folder.FullName;
-        _ = ShowFolderAsync(account, folder, value.Title);
+        _showing = ShowFolderAsync(account, folder, value.Title);
     }
 
     /// <summary>Affiche un dossier, puis rouvre le mail noté dans l'état de la fenêtre (après une mise à jour).</summary>
@@ -632,7 +703,7 @@ public sealed partial class MailboxViewModel : ObservableObject
         }
 
         _shell.OpenMessageId = message.Uid.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        _ = Reader.ShowAsync(account, message.Folder, message.Header);
+        _opening = Reader.ShowAsync(account, message.Folder, message.Header);
     }
 
     /// <summary>Lu / non lu changé : ligne de la liste, cache et compteur du dossier.</summary>

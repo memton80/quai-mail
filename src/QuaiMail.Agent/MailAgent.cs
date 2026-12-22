@@ -35,6 +35,7 @@ internal sealed class MailAgent : IDisposable
     private MailKitMailWatcher? _watcher;
     private volatile bool _stopping;
     private volatile string? _lastAccountId;
+    private volatile uint _lastUid;
 
     public MailAgent(AppPaths paths, ILoggerFactory loggers)
     {
@@ -281,6 +282,7 @@ internal sealed class MailAgent : IDisposable
         if (NewMailSummary.For(e.Account.Title, e.Messages, AgentText.NoSubject) is { } summary)
         {
             _lastAccountId = e.Account.Id;
+            _lastUid = e.Messages.Count(m => !m.IsRead) == 1 ? e.Messages.First(m => !m.IsRead).Uid : 0;
             _tray.ShowBalloon(summary.Title, summary.Text);
             _logger.LogInformation("Notification affichée : {Count} nouveau(x) mail(s) non lu(s)", e.Messages.Count(m => !m.IsRead));
         }
@@ -334,6 +336,12 @@ internal sealed class MailAgent : IDisposable
             {
                 start.ArgumentList.Add(AgentLaunch.InboxSwitch);
                 start.ArgumentList.Add(accountId!);
+                if (_lastUid is var uid and > 0)
+                {
+                    // Un seul nouveau mail : Quai Mail s'ouvre directement dessus.
+                    start.ArgumentList.Add(AgentLaunch.MessageSwitch);
+                    start.ArgumentList.Add(uid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
             }
 
             using (Process.Start(start))

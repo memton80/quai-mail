@@ -150,7 +150,7 @@ public sealed partial class MainWindow : Window
                 _ = SynchronizeAsync(() => Mailbox.SynchronizeIfOlderThanAsync(TimeSpan.FromMinutes(2)));
             }
         };
-        _notifier.Invoked += (_, accountId) => DispatcherQueue.TryEnqueue(() => OnNotificationClicked(accountId));
+        _notifier.Invoked += (_, activation) => DispatcherQueue.TryEnqueue(() => OnNotificationClicked(activation));
         var accounts = _services.GetRequiredService<AccountStore>();
         accounts.Changed += (_, _) => DispatcherQueue.TryEnqueue(() => _watcher.Watch(accounts.All));
         Activated += (_, e) => _isActive = e.WindowActivationState != WindowActivationState.Deactivated;
@@ -220,8 +220,20 @@ public sealed partial class MainWindow : Window
     internal Task ShowSettingsAsync() => _dialogs.ShowSettingsAsync(
         _settings, Mailbox, _services.GetRequiredService<PgpKeysViewModel>(), _services.GetRequiredService<TrustedSendersViewModel>());
 
-    /// <summary>Démarre la réception en direct (après le premier chargement des comptes).</summary>
-    internal void StartWatching() => _watcher.Watch(_services.GetRequiredService<AccountStore>().All);
+    /// <summary>Démarre la réception en direct (après le premier chargement des comptes), et ouvre le mail d'une notification qui attendait.</summary>
+    internal void StartWatching()
+    {
+        _watcher.Watch(_services.GetRequiredService<AccountStore>().All);
+        _mailboxReady = true;
+        if (_waitingNotification is { } activation)
+        {
+            _waitingNotification = null;
+            OnNotificationClicked(activation);
+        }
+    }
+
+    private bool _mailboxReady;
+    private NotificationActivation? _waitingNotification;
 
     private async Task SynchronizeAsync(Func<Task> action)
     {
@@ -253,11 +265,44 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>Clic sur une notification : la fenêtre revient, sur la boîte de réception du compte.</summary>
-    private void OnNotificationClicked(string accountId)
+    /// <summary>
+    /// Clic sur une notification : la fenêtre revient sur le mail annoncé (ou sur la boîte de réception du compte s'il y en a
+    /// plusieurs) ; « Répondre » ouvre en plus une réponse ; « Marquer comme lu » ne dérange pas la fenêtre.
+    /// </summary>
+    internal async void OnNotificationClicked(NotificationActivation activation)
     {
-        Activate();
-        Mailbox.ShowInbox(accountId);
+        if (!_mailboxReady)
+        {
+            // Quai Mail vient d'être lancé par cette notification : les comptes ne sont pas encore chargés.
+            _waitingNotification = activation;
+            return;
+        }
+
+        try
+        {
+            if (activation.Action == NotificationAction.MarkRead)
+            {
+                await Mailbox.MarkReadAsync(activation.AccountId, "INBOX", activation.Uids);
+                return;
+            }
+
+            Activate();
+            if (activation.Uid is not { } uid)
+            {
+                Mailbox.ShowInbox(activation.AccountId);
+                return;
+            }
+
+            if (await Mailbox.OpenMessageAsync(activation.AccountId, "INBOX", uid) && activation.Action == NotificationAction.Reply
+                && Mailbox.Reader is { Content: { } content, Account: { } account })
+            {
+                await Composer.ReplyAsync(content, account, all: false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Notification sans effet");
+        }
     }
 
     /// <summary>« Ajouter un compte » : formulaire, vérification, puis le compte apparaît avec sa boîte de réception ouverte.</summary>

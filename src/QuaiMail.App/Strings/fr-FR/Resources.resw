@@ -779,6 +779,9 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Notification_Latest" xml:space="preserve">
     <value>Le plus récent : {0}</value>
   </data>
+  <data name="Notification_MarkAllRead" xml:space="preserve">
+    <value>Tout marquer comme lu</value>
+  </data>
   <data name="Settings_Notifications" xml:space="preserve">
     <value>Notifications des nouveaux mails</value>
   </data>

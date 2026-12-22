@@ -683,9 +683,22 @@ internal static class SmokeTest
         await WaitForAsync(() => badge.LastText == expected, "pastille revenue (réglage remis)");
         report.Add($"Pastille des non lus : « {expected} » sur l'icône de la barre des tâches ({(badge.TaskbarAvailable ? $"{badge.LastIconSize} px" : "barre des tâches absente")}), retirée puis remise par le réglage");
         mailbox.SelectedItem = mailbox.Items.First(i => i.Folder?.FullName == "Envoyés");
-        ((SmokeNotifier)services.GetRequiredService<INotifier>()).Click(account.Id);
-        await WaitForAsync(() => mailbox.SelectedItem == inbox && !messages.IsLoading, "clic sur une notification : boîte de réception");
-        report.Add("Réception en direct : mail ajouté en tête, compteur mis à jour, clic sur la notification vers la boîte de réception");
+        var notifier = (SmokeNotifier)services.GetRequiredService<INotifier>();
+        notifier.Click(new NotificationActivation(account.Id, [119, 118]));
+        await WaitForAsync(() => mailbox.SelectedItem == inbox && !messages.IsLoading, "clic sur une notification de plusieurs mails : boîte de réception");
+
+        // Un seul mail annoncé : il s'ouvre, depuis un autre dossier ; « Répondre » prépare la réponse ; « Marquer comme lu ».
+        mailbox.SelectedItem = mailbox.Items.First(i => i.Folder?.FullName == "Envoyés");
+        await WaitForAsync(() => !messages.IsLoading && messages.FolderName == "Envoyés", "autre dossier");
+        notifier.Click(new NotificationActivation(account.Id, [116]));
+        await WaitForAsync(() => mailbox.Reader.Content?.Uid == 116 && mailbox.SelectedItem == inbox, "clic sur une notification : le mail s'ouvre");
+        notifier.Click(new NotificationActivation(account.Id, [115], NotificationAction.Reply));
+        await WaitForAsync(() => window.Composer is { IsOpen: true } && window.Composer.Subject == "Re: Réunion de jeudi", "« Répondre » sur une notification");
+        await DiscardAsync(window.Composer, dialogs);
+        notifier.Click(new NotificationActivation(account.Id, [114], NotificationAction.MarkRead));
+        await WaitForAsync(() => messages.Messages.First(m => m.Uid == 114).IsRead, "« Marquer comme lu » sur une notification");
+        Check(mailbox.Reader.Uid == 115, "« Marquer comme lu » a changé le mail ouvert");
+        report.Add("Réception en direct : mail ajouté en tête, compteur mis à jour ; notification : ouvre le bon mail, répond, marque lu");
 
         // Supprimer : vers la corbeille, sans question.
         var victim = messages.Messages.First(m => m.Uid != SmokeMailService.TrappedUid);

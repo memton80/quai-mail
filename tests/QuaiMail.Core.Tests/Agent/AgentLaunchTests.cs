@@ -31,6 +31,20 @@ public sealed class AgentLaunchTests
     }
 
     [Fact]
+    public void The_announced_mail_comes_with_the_inbox()
+    {
+        Assert.True(AgentLaunch.TryGetMessage(["QuaiMail.exe", "--inbox", Id, "--message", "4211"], out var uid));
+        Assert.Equal(4211u, uid);
+        Assert.True(AgentLaunch.TryGetMessage([$"--inbox {Id} --message 7"], out uid));
+        Assert.Equal(7u, uid);
+        foreach (var arguments in new[] { "--message", "--message -3", "--message 0", "--message 12abc", "--message 99999999999", $"--inbox {Id}" })
+        {
+            Assert.False(AgentLaunch.TryGetMessage([arguments], out uid));
+            Assert.Equal(0u, uid);
+        }
+    }
+
+    [Fact]
     public void Building_arguments_for_something_else_than_an_id_fails()
     {
         Assert.Throws<ArgumentException>(() => AgentLaunch.InboxArguments("alice@example.org"));

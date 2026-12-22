@@ -164,10 +164,11 @@ public partial class App : Application
 
     private void ShowInboxFrom(IEnumerable<string> arguments)
     {
-        if (Core.Agent.AgentLaunch.TryGetInbox(arguments, out var accountId))
+        var all = arguments.ToList();
+        if (Core.Agent.AgentLaunch.TryGetInbox(all, out var accountId))
         {
-            _logger.LogInformation("Ouvert depuis une notification de l'agent : boîte de réception du compte");
-            Services.GetRequiredService<MailboxViewModel>().ShowInbox(accountId);
+            _logger.LogInformation("Ouvert depuis une notification de l'agent");
+            MainWindow?.OnNotificationClicked(new Core.Mail.NotificationActivation(accountId, Core.Agent.AgentLaunch.TryGetMessage(all, out var uid) ? [uid] : []));
         }
     }
 
