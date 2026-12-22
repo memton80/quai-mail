@@ -151,15 +151,8 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
     /// </summary>
     private async Task<MessagePage> SearchedPageAsync(Account account, IMailFolder mailFolder, int skip, int take, ReadFilter filter, CancellationToken cancellationToken)
     {
-        var query = filter switch
-        {
-            ReadFilter.Unread => MailKit.Search.SearchQuery.NotSeen.And(MailKit.Search.SearchQuery.NotDeleted),
-            ReadFilter.Read => MailKit.Search.SearchQuery.Seen.And(MailKit.Search.SearchQuery.NotDeleted),
-            ReadFilter.Flagged => MailKit.Search.SearchQuery.Flagged.And(MailKit.Search.SearchQuery.NotDeleted),
-            _ => MailKit.Search.SearchQuery.NotDeleted,
-        };
         var next = mailFolder.UidNext?.Id ?? 0;
-        var uids = await mailFolder.SearchAsync(query, cancellationToken).ConfigureAwait(false);
+        var uids = await mailFolder.SearchAsync(FilterQuery(filter), cancellationToken).ConfigureAwait(false);
         var page = uids.OrderByDescending(u => u.Id).Skip(skip).Take(take).ToList();
         if (page.Count == 0)
         {
@@ -169,6 +162,14 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
         var summaries = await FetchHeadersAsync(account, request => mailFolder.FetchAsync(page, request, cancellationToken)).ConfigureAwait(false);
         return new MessagePage(mailFolder.UidValidity, uids.Count, [.. summaries.Select(ToHeader).OrderByDescending(h => h.Uid)]) { UidNext = next };
     }
+
+    private static MailKit.Search.SearchQuery FilterQuery(ReadFilter filter) => filter switch
+    {
+        ReadFilter.Unread => MailKit.Search.SearchQuery.NotSeen.And(MailKit.Search.SearchQuery.NotDeleted),
+        ReadFilter.Read => MailKit.Search.SearchQuery.Seen.And(MailKit.Search.SearchQuery.NotDeleted),
+        ReadFilter.Flagged => MailKit.Search.SearchQuery.Flagged.And(MailKit.Search.SearchQuery.NotDeleted),
+        _ => MailKit.Search.SearchQuery.NotDeleted,
+    };
 
     /// <summary>
     /// En-têtes d'une liste, avec la structure des mails (trombone) et leur conversation. Un serveur qui décrit mal un mail
@@ -419,13 +420,85 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         return WithImapAsync(account, async (client, ct) =>
         {
-            var root = parent is null
-                ? client.GetFolder(client.PersonalNamespaces.Count > 0 ? client.PersonalNamespaces[0] : new FolderNamespace('/', string.Empty))
-                : await FolderAsync(client, parent, ct).ConfigureAwait(false);
-            var created = await root.CreateAsync(name, true, ct).ConfigureAwait(false) ?? throw new FolderNotFoundException(name);
+            var root = parent is null ? Root(client) : await FolderAsync(client, parent, ct).ConfigureAwait(false);
+            var created = await NamedAsync(account, () => root.CreateAsync(name, true, ct)).ConfigureAwait(false) ?? throw new FolderNotFoundException(name);
             await created.SubscribeAsync(ct).ConfigureAwait(false);
             return created.FullName;
         }, cancellationToken);
+    }
+
+    public Task<string> RenameFolderAsync(Account account, string folder, string name, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return WithImapAsync(account, async (client, ct) =>
+        {
+            var renamed = await FolderAsync(client, folder, ct).ConfigureAwait(false);
+            await NamedAsync(account, async () =>
+            {
+                await renamed.RenameAsync(renamed.ParentFolder ?? Root(client), name, ct).ConfigureAwait(false);
+                return true;
+            }).ConfigureAwait(false);
+            await renamed.SubscribeAsync(ct).ConfigureAwait(false);
+            return renamed.FullName;
+        }, cancellationToken);
+    }
+
+    public Task<bool> DeleteFolderAsync(Account account, string folder, CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, async (client, ct) =>
+        {
+            var doomed = await FolderAsync(client, folder, ct).ConfigureAwait(false);
+            if (!doomed.Attributes.HasFlag(FolderAttributes.NoSelect))
+            {
+                // Supprimer un dossier emporte ses mails : vérifié au dernier moment, un mail a pu y arriver.
+                await doomed.StatusAsync(StatusItems.Count, ct).ConfigureAwait(false);
+                if (doomed.Count > 0)
+                {
+                    return false;
+                }
+            }
+
+            await doomed.DeleteAsync(ct).ConfigureAwait(false);
+            try
+            {
+                await doomed.UnsubscribeAsync(ct).ConfigureAwait(false);
+            }
+            catch (ImapCommandException)
+            {
+                // Abonnement déjà parti avec le dossier.
+            }
+
+            return true;
+        }, cancellationToken);
+
+    public Task<IReadOnlyList<uint>> GetUidsAsync(Account account, string folder, ReadFilter filter, CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, async (client, ct) =>
+        {
+            var mailFolder = await OpenAsync(client, folder, FolderAccess.ReadOnly, ct).ConfigureAwait(false);
+            try
+            {
+                return (IReadOnlyList<uint>)[.. (await mailFolder.SearchAsync(FilterQuery(filter), ct).ConfigureAwait(false)).Select(u => u.Id)];
+            }
+            finally
+            {
+                await CloseAsync(client, mailFolder).ConfigureAwait(false);
+            }
+        }, cancellationToken);
+
+    /// <summary>Racine des dossiers du compte.</summary>
+    private static IMailFolder Root(ImapClient client) =>
+        client.GetFolder(client.PersonalNamespaces.Count > 0 ? client.PersonalNamespaces[0] : new FolderNamespace('/', string.Empty));
+
+    /// <summary>Nom de dossier refusé avant même d'être envoyé (il contient le séparateur du serveur) : erreur claire.</summary>
+    private static async Task<T> NamedAsync<T>(Account account, Func<Task<T>> action)
+    {
+        try
+        {
+            return await action().ConfigureAwait(false);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new MailConnectionException(MailError.InvalidFolderName, Describe(account.Imap), "IMAP", ex);
+        }
     }
 
     public Task MoveAsync(Account account, string folder, uint uid, string target, CancellationToken cancellationToken = default) =>

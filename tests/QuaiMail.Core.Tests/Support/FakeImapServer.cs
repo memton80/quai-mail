@@ -22,7 +22,7 @@ public sealed record FakeMessage(uint Uid, string Subject, string FromName, stri
 /// <summary>Un dossier du faux serveur.</summary>
 public sealed class FakeFolder(string name, params string[] attributes)
 {
-    public string Name { get; } = name;
+    public string Name { get; set; } = name;
 
     public string[] Attributes { get; } = attributes;
 
@@ -261,6 +261,21 @@ public sealed partial class FakeImapServer : FakeServer
                     }
 
                     await connection.WriteAsync(exists ? $"{tag} NO [ALREADYEXISTS] Ce dossier existe déjà\r\n" : $"{tag} OK CREATE terminé\r\n", cancellationToken);
+                    break;
+
+                case "RENAME" when authenticated && args.Count >= 3:
+                    var renamed = Find(args[1]) is not null && Find(args[2]) is null;
+                    foreach (var moving in Folders.Where(f => renamed && (f.Name == args[1] || f.Name.StartsWith(args[1] + Separator, StringComparison.Ordinal))))
+                    {
+                        moving.Name = args[2] + moving.Name[args[1].Length..];
+                    }
+
+                    await connection.WriteAsync($"{tag} {(renamed ? "OK" : "NO")} RENAME terminé\r\n", cancellationToken);
+                    break;
+
+                case "DELETE" when authenticated && args.Count >= 2:
+                    // Comme un vrai serveur : les mails du dossier partent avec lui.
+                    await connection.WriteAsync($"{tag} {(Folders.RemoveAll(f => f.Name == args[1]) == 1 ? "OK" : "NO")} DELETE terminé\r\n", cancellationToken);
                     break;
 
                 case "SUBSCRIBE" or "UNSUBSCRIBE" when authenticated && args.Count >= 2:

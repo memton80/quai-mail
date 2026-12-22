@@ -90,6 +90,28 @@ internal sealed class DialogService : IDialogService
             return passphrase;
         });
 
+    public Task<string?> AskTextAsync(string title, string label, string initial, string confirmText) =>
+        OnUiAsync(async () =>
+        {
+            var box = new TextBox { Header = label, Text = initial, MaxLength = 200 };
+            var dialog = new ContentDialog
+            {
+                Title = title,
+                Content = box,
+                PrimaryButtonText = confirmText,
+                CloseButtonText = Loc.Get("Common_Cancel"),
+                DefaultButton = ContentDialogButton.Primary,
+                IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(initial),
+            };
+            box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(box.Text);
+            dialog.Opened += (_, _) =>
+            {
+                box.Focus(FocusState.Programmatic);
+                box.SelectAll();
+            };
+            return await ShowAsync(dialog) == ContentDialogResult.Primary ? box.Text.Trim() : null;
+        });
+
     /// <summary>Réglages (thème, mises à jour, images distantes, cache, carnet d'adresses, clés OpenPGP).</summary>
     public Task ShowSettingsAsync(SettingsViewModel settings, MailboxViewModel mailbox, PgpKeysViewModel keys, TrustedSendersViewModel trusted, ContactsViewModel contacts) =>
         OnUiAsync(async () =>

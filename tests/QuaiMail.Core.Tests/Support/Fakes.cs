@@ -74,6 +74,17 @@ public sealed class FakeDialogService : QuaiMail.Core.Services.IDialogService
         return Task.FromResult(DraftAnswers.Count > 0 ? DraftAnswers.Dequeue() : QuaiMail.Core.Services.DraftChoice.Cancel);
     }
 
+    /// <summary>Textes saisis à l'avance (<c>null</c> = Annuler), et ce qui a été demandé.</summary>
+    public Queue<string?> Texts { get; } = new();
+
+    public List<(string Title, string Initial)> AskedTexts { get; } = [];
+
+    public Task<string?> AskTextAsync(string title, string label, string initial, string confirmText)
+    {
+        AskedTexts.Add((title, initial));
+        return Task.FromResult(Texts.Count > 0 ? Texts.Dequeue() : null);
+    }
+
     /// <summary>Réponses successives à la phrase de passe (<c>null</c> = Annuler).</summary>
     public Queue<string?> Passphrases { get; } = new();
 
@@ -276,6 +287,41 @@ public sealed class FakeMailService : QuaiMail.Core.Mail.IMailService
         var role = name switch { "Folder_Archive" => QuaiMail.Core.Mail.FolderRole.Archive, "Folder_Junk" => QuaiMail.Core.Mail.FolderRole.Junk, _ => QuaiMail.Core.Mail.FolderRole.None };
         Folders[account.Id].Add(new QuaiMail.Core.Mail.MailFolderInfo(path, name, path.Count(c => c == '/'), role, true, 0, 0));
         return Task.FromResult(path);
+    }
+
+    public Task<string> RenameFolderAsync(QuaiMail.Core.Accounts.Account account, string folder, string name, CancellationToken cancellationToken = default)
+    {
+        Calls.Add($"rename {folder}>{name}");
+        if (Failure is not null)
+        {
+            return Task.FromException<string>(Failure);
+        }
+
+        var path = folder[..(folder.LastIndexOf('/') + 1)] + name;
+        Folders[account.Id] = [.. Folders[account.Id].Select(f => f.FullName == folder ? f with { FullName = path, Name = name }
+            : f.FullName.StartsWith(folder + "/", StringComparison.Ordinal) ? f with { FullName = path + f.FullName[folder.Length..] } : f)];
+        foreach (var moved in Messages.Keys.Where(k => k == folder || k.StartsWith(folder + "/", StringComparison.Ordinal)).ToList())
+        {
+            Messages.Remove(moved, out var mails);
+            Messages[path + moved[folder.Length..]] = mails!;
+        }
+
+        return Task.FromResult(path);
+    }
+
+    public Task<bool> DeleteFolderAsync(QuaiMail.Core.Accounts.Account account, string folder, CancellationToken cancellationToken = default)
+    {
+        Calls.Add($"delete folder {folder}");
+        var left = (Messages.GetValueOrDefault(folder) ?? []).Where(m => !Moves.Any(x => x.Uid == m.Uid && x.From == folder) && !PermanentlyDeleted.Contains((folder, m.Uid)));
+        return Task.FromResult(!left.Any() && Folders[account.Id].RemoveAll(f => f.FullName == folder) == 1);
+    }
+
+    public Task<IReadOnlyList<uint>> GetUidsAsync(QuaiMail.Core.Accounts.Account account, string folder, QuaiMail.Core.Mail.ReadFilter filter, CancellationToken cancellationToken = default)
+    {
+        Calls.Add($"uids {folder} {filter}");
+        return Failure is not null
+            ? Task.FromException<IReadOnlyList<uint>>(Failure)
+            : Task.FromResult<IReadOnlyList<uint>>([.. (Messages.GetValueOrDefault(folder) ?? []).Where(m => m.Matches(filter)).Select(m => m.Uid)]);
     }
 
     /// <summary>Dossier corbeille du faux serveur (<c>null</c> : pas de corbeille).</summary>

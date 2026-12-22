@@ -962,6 +962,139 @@ public sealed partial class MailboxViewModel : ObservableObject
         return FolderOf(account.Id, role);
     }
 
+    /// <summary>Un dossier ordinaire peut être renommé ou supprimé ; pas la boîte de réception, Envoyés, Corbeille…</summary>
+    public static bool CanChange(NavItemViewModel item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item is { IsAccount: false, IsUnified: false, Role: FolderRole.None };
+    }
+
+    /// <summary>« Nouveau dossier… » : à la racine du compte (sur sa ligne), ou dans ce dossier.</summary>
+    public async Task<bool> CreateFolderAsync(NavItemViewModel parent)
+    {
+        ArgumentNullException.ThrowIfNull(parent);
+        if (parent.IsUnified || _accounts.Find(parent.AccountId) is not { } account)
+        {
+            return false;
+        }
+
+        var title = parent.IsAccount ? _strings.Get("NewFolder_Title") : _strings.Format("NewFolder_SubTitle", parent.Title);
+        return await _dialogs.AskTextAsync(title, _strings.Get("NewFolder_Name"), string.Empty, _strings.Get("CreateFolder_Confirm")) is { } name
+            && name.Trim().Length > 0
+            && await ChangeFoldersAsync(account, () => _mail.CreateFolderAsync(account, parent.Folder?.FullName, name.Trim())) is not null;
+    }
+
+    /// <summary>« Renommer ce dossier… » : ses sous-dossiers suivent ; affiché, il le reste sous son nouveau nom.</summary>
+    public async Task<bool> RenameFolderAsync(NavItemViewModel item)
+    {
+        if (!CanChange(item) || _accounts.Find(item.AccountId) is not { } account)
+        {
+            return false;
+        }
+
+        var folder = item.Folder!;
+        var name = (await _dialogs.AskTextAsync(_strings.Format("RenameFolder_Title", item.Title), _strings.Get("NewFolder_Name"), folder.Name, _strings.Get("RenameFolder_Confirm")))?.Trim();
+        if (string.IsNullOrEmpty(name) || name == folder.Name)
+        {
+            return false;
+        }
+
+        var shown = SelectedItem is { IsUnified: false, Folder: { } selected } && SelectedItem.AccountId == account.Id && (selected.FullName == folder.FullName || IsInside(selected, folder)) ? selected : null;
+        if (await ChangeFoldersAsync(account, () => _mail.RenameFolderAsync(account, folder.FullName, name)) is not { } path)
+        {
+            return false;
+        }
+
+        if (shown is not null)
+        {
+            var now = path + shown.FullName[folder.FullName.Length..];
+            SelectedItem = _all.FirstOrDefault(i => i.AccountId == account.Id && i.Folder?.FullName == now) ?? InboxOf(account.Id);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// « Supprimer ce dossier… », après confirmation : ses mails vont d'abord dans la corbeille (pour de bon s'il n'y en a pas,
+    /// ce que la question dit), puis le dossier, vide, est supprimé. Refusé s'il a des sous-dossiers.
+    /// </summary>
+    public async Task<bool> DeleteFolderAsync(NavItemViewModel item)
+    {
+        if (!CanChange(item) || _accounts.Find(item.AccountId) is not { } account)
+        {
+            return false;
+        }
+
+        var folder = item.Folder!;
+        var title = _strings.Format("DeleteFolder_Title", item.Title);
+        if (_all.Any(i => i.AccountId == account.Id && i.Folder is { } other && IsInside(other, folder)))
+        {
+            await _dialogs.ShowErrorAsync(title, _strings.Get("DeleteFolder_HasChildren"));
+            return false;
+        }
+
+        try
+        {
+            var uids = folder.CanSelect ? await _mail.GetUidsAsync(account, folder.FullName, ReadFilter.All) : [];
+            var hasTrash = FolderOf(account.Id, FolderRole.Trash) is not null;
+            var message = uids.Count == 0 ? _strings.Get("DeleteFolder_Empty") : _strings.Format(hasTrash ? "DeleteFolder_Message" : "DeleteFolder_Forever", uids.Count);
+            if (!await _dialogs.ConfirmAsync(title, message, _strings.Get("DeleteFolder_Confirm"), isDestructive: true))
+            {
+                return false;
+            }
+
+            if (uids.Count > 0 && !(hasTrash && await _mail.MoveToTrashAsync(account, folder.FullName, uids)))
+            {
+                if (hasTrash)
+                {
+                    // Corbeille annoncée mais introuvable : la question ne parlait pas d'effacer pour de bon.
+                    return false;
+                }
+
+                await _mail.DeletePermanentlyAsync(account, folder.FullName, uids);
+            }
+
+            var deleted = await _mail.DeleteFolderAsync(account, folder.FullName);
+            ShowFolders(account.Id, await _mail.GetFoldersAsync(account));
+            if (!deleted)
+            {
+                await _dialogs.ShowErrorAsync(title, _strings.Get("DeleteFolder_NotEmpty"));
+                FollowServer(await Messages.RefreshAsync(quiet: true));
+                return false;
+            }
+        }
+        catch (MailConnectionException ex)
+        {
+            ShowError(account, ex);
+            return false;
+        }
+
+        SelectedItem ??= InboxOf(account.Id);
+        return true;
+    }
+
+    /// <summary>Change les dossiers d'un compte sur son serveur, puis relit leur liste.</summary>
+    /// <returns>Le chemin rendu par le serveur, <c>null</c> en cas d'échec (affiché).</returns>
+    private async Task<string?> ChangeFoldersAsync(Account account, Func<Task<string>> change)
+    {
+        try
+        {
+            var path = await change();
+            ShowFolders(account.Id, await _mail.GetFoldersAsync(account));
+            return path;
+        }
+        catch (MailConnectionException ex)
+        {
+            ShowError(account, ex);
+            return null;
+        }
+    }
+
+    /// <summary>Sous-dossier, à n'importe quelle profondeur (le séparateur, propre au serveur, précède le nom du dossier).</summary>
+    private static bool IsInside(MailFolderInfo child, MailFolderInfo parent) =>
+        child.Depth > parent.Depth && child.FullName.Length > child.Name.Length
+        && child.FullName.StartsWith(parent.FullName + child.FullName[^(child.Name.Length + 1)], StringComparison.Ordinal);
+
     /// <summary>
     /// Marque lus (ou non lus) plusieurs mails d'un coup (clic droit sur une sélection) : une commande par dossier,
     /// puis les lignes, le cache, les compteurs et le mail ouvert suivent.

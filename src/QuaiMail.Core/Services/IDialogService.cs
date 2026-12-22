@@ -31,4 +31,7 @@ public interface IDialogService
     /// <param name="key">La clé (identité et empreinte), pour que l'utilisateur sache laquelle.</param>
     /// <param name="retry">La phrase précédente a été refusée.</param>
     Task<string?> AskPassphraseAsync(string key, bool retry);
+
+    /// <summary>Un texte court (nom de dossier…), <c>null</c> si l'utilisateur annule.</summary>
+    Task<string?> AskTextAsync(string title, string label, string initial, string confirmText);
 }

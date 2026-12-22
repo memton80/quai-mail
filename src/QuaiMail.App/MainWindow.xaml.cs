@@ -680,6 +680,48 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>Ligne du volet dont le menu est ouvert.</summary>
+    private NavItemViewModel? _navTarget;
+
+    /// <summary>Menu d'une ligne du volet : ce qui a un sens pour elle (un dossier ordinaire, la corbeille, un compte…).</summary>
+    private void OnNavMenuOpening(object? sender, object e)
+    {
+        if (sender is not MenuFlyout menu || menu.Target?.DataContext is not NavItemViewModel item)
+        {
+            return;
+        }
+
+        _navTarget = item;
+        foreach (var entry in menu.Items.OfType<MenuFlyoutItem>())
+        {
+            switch (entry.Tag)
+            {
+                case "NewFolder":
+                    entry.Text = Loc.Get(item.IsAccount ? "Nav_NewFolder" : "Nav_NewSubfolder");
+                    entry.Visibility = UiHelpers.CollapsedIf(item.IsUnified);
+                    break;
+                case "ChangeFolder":
+                    entry.Visibility = UiHelpers.VisibleIf(MailboxViewModel.CanChange(item));
+                    break;
+                case "Reconnect":
+                    entry.Visibility = UiHelpers.VisibleIfBoth(item.IsAccount, item.UsesBrowserSignIn);
+                    break;
+                case "Account":
+                    entry.Visibility = UiHelpers.VisibleIf(item.IsAccount);
+                    break;
+            }
+        }
+    }
+
+    private async void OnNewFolderClick(object sender, RoutedEventArgs e) => await OnNavTargetAsync(Mailbox.CreateFolderAsync, "Dossier non créé");
+
+    private async void OnRenameFolderClick(object sender, RoutedEventArgs e) => await OnNavTargetAsync(Mailbox.RenameFolderAsync, "Dossier non renommé");
+
+    private async void OnDeleteFolderClick(object sender, RoutedEventArgs e) => await OnNavTargetAsync(Mailbox.DeleteFolderAsync, "Dossier non supprimé");
+
+    private Task OnNavTargetAsync(Func<NavItemViewModel, Task> action, string failure) =>
+        _navTarget is { } item ? ActAsync(() => action(item), failure) : Task.CompletedTask;
+
     /// <summary>Largeur du volet de gauche (déployé ou rail d'icônes), pour le test de fumée.</summary>
     internal double NavPaneWidth => NavPane.ActualWidth;
 

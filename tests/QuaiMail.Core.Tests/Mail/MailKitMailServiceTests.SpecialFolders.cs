@@ -7,6 +7,37 @@ namespace QuaiMail.Core.Tests.Mail;
 public sealed partial class MailKitMailServiceTests
 {
     [Fact]
+    public async Task A_folder_is_renamed_with_its_children_and_only_deleted_once_empty()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var account = Account();
+        _credentials.SetPassword(account.Id, _imap.Password);
+        var projects = new FakeFolder("Projets");
+        FakeImapServer.Fill(projects, 3, Newest);
+        _imap.Folders.Add(projects);
+        _imap.Folders.Add(new FakeFolder("Projets/Maison"));
+
+        Assert.Equal("Chantiers", await _service.RenameFolderAsync(account, "Projets", "Chantiers", ct));
+        Assert.Equal("Chantiers/Jardin", await _service.RenameFolderAsync(account, "Chantiers/Maison", "Jardin", ct));
+        Assert.Equal(["Chantiers", "Chantiers/Jardin"], _imap.Folders.Select(f => f.Name).Where(n => n.StartsWith("Chantiers", StringComparison.Ordinal)));
+        Assert.Contains("SUBSCRIBE Chantiers", _imap.Commands);
+
+        // Le séparateur du serveur n'est pas permis dans un nom : dit clairement, et la connexion sert encore.
+        var refused = await Assert.ThrowsAsync<MailConnectionException>(() => _service.RenameFolderAsync(account, "Chantiers", "a/b", ct));
+        Assert.Equal(MailError.InvalidFolderName, refused.Error);
+        Assert.Equal(MailError.InvalidFolderName, (await Assert.ThrowsAsync<MailConnectionException>(() => _service.CreateFolderAsync(account, null, "a/b", ct))).Error);
+
+        Assert.Equal([1u, 2, 3], await _service.GetUidsAsync(account, "Chantiers", ReadFilter.All, ct));
+        Assert.Equal([1u, 2], await _service.GetUidsAsync(account, "Chantiers", ReadFilter.Unread, ct));
+        Assert.True(await _service.DeleteFolderAsync(account, "Chantiers/Jardin", ct));
+        Assert.False(await _service.DeleteFolderAsync(account, "Chantiers", ct));
+        Assert.Equal(3, projects.Messages.Count);
+        projects.Messages.Clear();
+        Assert.True(await _service.DeleteFolderAsync(account, "Chantiers", ct));
+        Assert.DoesNotContain(_imap.Folders, f => f.Name.StartsWith("Chantiers", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Gmail_archives_to_all_mail_and_a_created_archive_folder_gets_its_role()
     {
         var ct = TestContext.Current.CancellationToken;

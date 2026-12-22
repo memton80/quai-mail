@@ -41,13 +41,15 @@ internal sealed class SmokeMailService : IMailService
             : Task.FromException(new MailConnectionException(MailError.Authentication, $"{account.Imap.Host}:{account.Imap.Port}", "IMAP"));
 
     public Task<IReadOnlyList<MailFolderInfo>> GetFoldersAsync(Account account, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<MailFolderInfo>>(Folders);
+        Task.FromResult<IReadOnlyList<MailFolderInfo>>([.. _folders]);
+
+    private readonly List<MailFolderInfo> _folders = [.. Folders];
 
     public async Task<MessagePage> GetMessagesAsync(Account account, string folder, int skip, int take, ReadFilter filter, CancellationToken cancellationToken = default)
     {
         // Un peu de délai, comme un vrai serveur : la barre de chargement apparaît.
         await Task.Delay(150, cancellationToken);
-        var total = Folders.FirstOrDefault(f => f.FullName == folder)?.Total ?? 0;
+        var total = _folders.FirstOrDefault(f => f.FullName == folder)?.Total ?? 0;
         var all = Enumerable.Range(1, total).Reverse().Select(uid => Header(folder, uid, total)).Where(h => h.Matches(filter)).ToList();
         return new MessagePage(1, all.Count, [.. all.Skip(skip).Take(take)]);
     }
@@ -214,13 +216,28 @@ internal sealed class SmokeMailService : IMailService
 
     public List<(string Folder, uint Uid)> PermanentlyDeleted { get; } = [];
 
-    /// <summary>Dossiers créés (notés seulement).</summary>
+    /// <summary>Dossiers créés.</summary>
     public List<string> CreatedFolders { get; } = [];
+
+    public Task<string> RenameFolderAsync(Account account, string folder, string name, CancellationToken cancellationToken = default)
+    {
+        var at = _folders.FindIndex(f => f.FullName == folder);
+        var path = folder[..(folder.LastIndexOf('/') + 1)] + name;
+        _folders[at] = _folders[at] with { FullName = path, Name = name };
+        return Task.FromResult(path);
+    }
+
+    public Task<bool> DeleteFolderAsync(Account account, string folder, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_folders.RemoveAll(f => f.FullName == folder && f.Total == 0) == 1);
+
+    public async Task<IReadOnlyList<uint>> GetUidsAsync(Account account, string folder, ReadFilter filter, CancellationToken cancellationToken = default) =>
+        [.. (await GetMessagesAsync(account, folder, 0, int.MaxValue, filter, cancellationToken)).Messages.Select(m => m.Uid)];
 
     public Task<string> CreateFolderAsync(Account account, string? parent, string name, CancellationToken cancellationToken = default)
     {
         var path = parent is null ? name : $"{parent}/{name}";
         CreatedFolders.Add(path);
+        _folders.Add(new MailFolderInfo(path, name, path.Count(c => c == '/'), FolderRole.None, true, 0, 0));
         return Task.FromResult(path);
     }
 

@@ -62,6 +62,17 @@ public interface IMailService
     /// <returns>Son chemin complet.</returns>
     Task<string> CreateFolderAsync(Account account, string? parent, string name, CancellationToken cancellationToken = default);
 
+    /// <summary>Renomme un dossier (ses sous-dossiers suivent).</summary>
+    /// <returns>Son nouveau chemin complet.</returns>
+    Task<string> RenameFolderAsync(Account account, string folder, string name, CancellationToken cancellationToken = default);
+
+    /// <summary>Supprime un dossier vide.</summary>
+    /// <returns><c>false</c> s'il contient encore des mails : rien n'est supprimé.</returns>
+    Task<bool> DeleteFolderAsync(Account account, string folder, CancellationToken cancellationToken = default);
+
+    /// <summary>UID de tous les mails du dossier qui passent le filtre, au moment de la demande.</summary>
+    Task<IReadOnlyList<uint>> GetUidsAsync(Account account, string folder, ReadFilter filter, CancellationToken cancellationToken = default);
+
     /// <summary>Déplace un mail vers un autre dossier du même compte.</summary>
     Task MoveAsync(Account account, string folder, uint uid, string target, CancellationToken cancellationToken = default);
 

@@ -283,21 +283,52 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <Grid.ContextFlyout>
-                                    <MenuFlyout>
+                                    <!-- Selon la ligne : un dossier, un compte ou la boîte unifiée (voir OnNavMenuOpening). -->
+                                    <MenuFlyout Opening="OnNavMenuOpening">
+                                        <MenuFlyoutItem
+                                            Click="OnNewFolderClick"
+                                            Tag="NewFolder"
+                                            Text="{l:Str Key=Nav_NewFolder}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE8F4;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem
+                                            Click="OnRenameFolderClick"
+                                            Tag="ChangeFolder"
+                                            Text="{l:Str Key=Nav_RenameFolder}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE8AC;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem
+                                            Click="OnDeleteFolderClick"
+                                            Tag="ChangeFolder"
+                                            Text="{l:Str Key=Nav_DeleteFolder}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE74D;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
                                         <MenuFlyoutItem
                                             Click="OnReconnectAccountClick"
-                                            Text="{l:Str Key=Mailbox_Reconnect}"
-                                            Visibility="{x:Bind ui:UiHelpers.VisibleIf(UsesBrowserSignIn)}">
+                                            Tag="Reconnect"
+                                            Text="{l:Str Key=Mailbox_Reconnect}">
                                             <MenuFlyoutItem.Icon>
                                                 <FontIcon Glyph="&#xE8D7;" />
                                             </MenuFlyoutItem.Icon>
                                         </MenuFlyoutItem>
-                                        <MenuFlyoutItem Click="OnEditAccountClick" Text="{l:Str Key=Mailbox_EditAccount}">
+                                        <MenuFlyoutItem
+                                            Click="OnEditAccountClick"
+                                            Tag="Account"
+                                            Text="{l:Str Key=Mailbox_EditAccount}">
                                             <MenuFlyoutItem.Icon>
                                                 <FontIcon Glyph="&#xE70F;" />
                                             </MenuFlyoutItem.Icon>
                                         </MenuFlyoutItem>
-                                        <MenuFlyoutItem Click="OnRemoveAccountClick" Text="{l:Str Key=Mailbox_RemoveAccount}">
+                                        <MenuFlyoutItem
+                                            Click="OnRemoveAccountClick"
+                                            Tag="Account"
+                                            Text="{l:Str Key=Mailbox_RemoveAccount}">
                                             <MenuFlyoutItem.Icon>
                                                 <FontIcon Glyph="&#xE74D;" />
                                             </MenuFlyoutItem.Icon>

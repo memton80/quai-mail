@@ -29,6 +29,9 @@ public enum MailError
 
     /// <summary>Connexion par le navigateur (Gmail, Outlook.com) expirée ou retirée : il faut se reconnecter.</summary>
     SignInExpired,
+
+    /// <summary>Nom de dossier impossible sur ce serveur (séparateur dans le nom).</summary>
+    InvalidFolderName,
 }
 
 /// <summary>Échec d'une connexion à un serveur mail : le type d'erreur et le serveur, rien d'autre.</summary>

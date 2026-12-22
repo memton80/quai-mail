@@ -798,6 +798,30 @@ internal static class SmokeTest
         Check(mail.Moves.Contains((moved.Uid, "INBOX", "Archives/2026")), "déplacement non demandé au serveur");
         report.Add("Supprimer : corbeille d'abord ; définitif seulement après confirmation (refusée) ; déplacer : OK");
 
+        // Dossiers : créé, renommé puis supprimé (vide), le volet suit à chaque fois.
+        async Task AnswerTextAsync(string text)
+        {
+            await WaitForAsync(() => dialogs.Current is { Content: TextBox }, "nom du dossier demandé");
+            ((TextBox)dialogs.Current!.Content).Text = text;
+            await Task.Delay(300);
+            dialogs.Choose(ContentDialogResult.Primary);
+        }
+
+        var creating = mailbox.CreateFolderAsync(mailbox.Items.First(i => i.IsAccount));
+        await AnswerTextAsync("Factures");
+        Check(await WithTimeout(creating, "dossier créé") && mail.CreatedFolders.SequenceEqual(["Factures"]), "dossier non créé");
+        var renaming = mailbox.RenameFolderAsync(mailbox.Items.First(i => i.Folder?.FullName == "Factures"));
+        await AnswerTextAsync("Factures payées");
+        Check(await WithTimeout(renaming, "dossier renommé"), "dossier non renommé");
+        await Task.Delay(300);
+        await CaptureAsync(hwnd, directory, "17-dossier-cree.png", report);
+        var deletingFolder = mailbox.DeleteFolderAsync(mailbox.Items.First(i => i.Folder?.FullName == "Factures payées"));
+        await WaitForAsync(() => dialogs.Current is not null, "suppression du dossier confirmée");
+        dialogs.Choose(ContentDialogResult.Primary);
+        Check(await WithTimeout(deletingFolder, "dossier supprimé") && mailbox.Items.All(i => i.Folder?.FullName != "Factures payées"), "dossier non supprimé");
+        mail.CreatedFolders.Clear();
+        report.Add("Dossiers : créé, renommé, supprimé après confirmation");
+
         // Archiver sans dossier Archives sur le serveur : sa création est proposée ; refusée, rien ne bouge.
         var archiving = mailbox.ArchiveAsync([messages.Messages[0]]);
         await WaitForAsync(() => dialogs.Current is not null, "création du dossier Archives proposée");
