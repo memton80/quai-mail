@@ -1518,4 +1518,76 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Block_Remove" xml:space="preserve">
     <value>Débloquer {0}</value>
   </data>
+  <data name="Rules_Section" xml:space="preserve">
+    <value>Règles de tri</value>
+  </data>
+  <data name="Rules_Intro" xml:space="preserve">
+    <value>Quai Mail les applique aux nouveaux mails de la boîte de réception quand il est ouvert, et rattrape à son ouverture ceux arrivés entre-temps. Les mails déjà là ne bougent pas.</value>
+  </data>
+  <data name="Rules_New" xml:space="preserve">
+    <value>Nouvelle règle</value>
+  </data>
+  <data name="Rules_Account" xml:space="preserve">
+    <value>Compte</value>
+  </data>
+  <data name="Rules_From" xml:space="preserve">
+    <value>Si l'expéditeur contient</value>
+  </data>
+  <data name="Rules_Subject" xml:space="preserve">
+    <value>Si l'objet contient</value>
+  </data>
+  <data name="Rules_Folder" xml:space="preserve">
+    <value>Ranger dans</value>
+  </data>
+  <data name="Rules_KeepInInbox" xml:space="preserve">
+    <value>(laisser dans la boîte de réception)</value>
+  </data>
+  <data name="Rules_MarkRead" xml:space="preserve">
+    <value>Marquer comme lu</value>
+  </data>
+  <data name="Rules_Flag" xml:space="preserve">
+    <value>Mettre une étoile</value>
+  </data>
+  <data name="Rules_Add" xml:space="preserve">
+    <value>Ajouter la règle</value>
+  </data>
+  <data name="Rules_NoCondition" xml:space="preserve">
+    <value>Indiquez au moins un expéditeur ou un objet : sans condition, la règle viserait tous vos mails.</value>
+  </data>
+  <data name="Rules_NoAction" xml:space="preserve">
+    <value>Choisissez ce que fait la règle : un dossier, marquer comme lu, ou une étoile.</value>
+  </data>
+  <data name="Rules_NotSaved" xml:space="preserve">
+    <value>La règle n'a pas pu être enregistrée (disque plein ou protégé).</value>
+  </data>
+  <data name="Rules_IfFrom" xml:space="preserve">
+    <value>De « {0} »</value>
+  </data>
+  <data name="Rules_IfSubject" xml:space="preserve">
+    <value>objet « {0} »</value>
+  </data>
+  <data name="Rules_ThenMove" xml:space="preserve">
+    <value>ranger dans « {0} »</value>
+  </data>
+  <data name="Rules_ThenRead" xml:space="preserve">
+    <value>marquer comme lu</value>
+  </data>
+  <data name="Rules_ThenFlag" xml:space="preserve">
+    <value>mettre une étoile</value>
+  </data>
+  <data name="Rules_Remove" xml:space="preserve">
+    <value>Retirer la règle : {0}</value>
+  </data>
+  <data name="Rules_Always" xml:space="preserve">
+    <value>Toujours ranger dans</value>
+  </data>
+  <data name="Rules_AlwaysTitle" xml:space="preserve">
+    <value>Toujours ranger dans « {0} » ?</value>
+  </data>
+  <data name="Rules_AlwaysMessage" xml:space="preserve">
+    <value>Les mails choisis y vont tout de suite, puis tous les prochains mails de {0}. La règle se retire dans les Réglages.</value>
+  </data>
+  <data name="Rules_AlwaysConfirm" xml:space="preserve">
+    <value>Toujours ranger</value>
+  </data>
 </root>

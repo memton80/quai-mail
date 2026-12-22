@@ -3,6 +3,7 @@
     x:Class="QuaiMail.App.Views.SettingsDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:accounts="using:QuaiMail.Core.Accounts"
     xmlns:l="using:QuaiMail.App.Localization"
     xmlns:ui="using:QuaiMail.App"
     xmlns:vm="using:QuaiMail.Core.ViewModels"
@@ -127,6 +128,70 @@
                             </ItemsRepeater.ItemTemplate>
                         </ItemsRepeater>
                     </ScrollViewer>
+                </Expander>
+            </StackPanel>
+
+            <!-- Règles de tri : appliquées par Quai Mail aux nouveaux mails. -->
+            <StackPanel Style="{StaticResource PgpSectionStyle}">
+                <TextBlock Style="{StaticResource DialogSectionStyle}" Text="{l:Str Key=Rules_Section}" />
+                <TextBlock Style="{StaticResource DialogHintStyle}" Text="{l:Str Key=Rules_Intro}" />
+                <ItemsRepeater x:Name="RulesRepeater" ItemsSource="{x:Bind Rules.Items}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="4" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RuleItem">
+                            <Grid Style="{StaticResource TrustedRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource TrustedNameStyle}" Text="{x:Bind Title}" />
+                                    <TextBlock Style="{StaticResource FlyoutWrappedDetailsStyle}" Text="{x:Bind Details}" />
+                                </StackPanel>
+                                <Button
+                                    Grid.Column="1"
+                                    AutomationProperties.Name="{x:Bind RemoveName}"
+                                    Click="OnRemoveRuleClick"
+                                    Style="{StaticResource ReaderActionButtonStyle}"
+                                    Tag="{x:Bind}"
+                                    ToolTipService.ToolTip="{x:Bind RemoveName}">
+                                    <FontIcon Glyph="&#xE711;" Style="{StaticResource ButtonIconStyle}" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+                <Expander Header="{l:Str Key=Rules_New}" Style="{StaticResource DialogExpanderStyle}">
+                    <StackPanel Style="{StaticResource PgpSectionStyle}">
+                        <ComboBox
+                            Header="{l:Str Key=Rules_Account}"
+                            ItemsSource="{x:Bind Rules.Accounts}"
+                            SelectedIndex="{x:Bind Rules.AccountIndex, Mode=TwoWay}"
+                            Style="{StaticResource ComposerFromStyle}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="accounts:Account">
+                                    <TextBlock Text="{x:Bind Title}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBox Header="{l:Str Key=Rules_From}" Text="{x:Bind Rules.From, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBox Header="{l:Str Key=Rules_Subject}" Text="{x:Bind Rules.Subject, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <ComboBox
+                            Header="{l:Str Key=Rules_Folder}"
+                            ItemsSource="{x:Bind Rules.Folders}"
+                            SelectedIndex="{x:Bind Rules.FolderIndex, Mode=TwoWay}"
+                            Style="{StaticResource ComposerFromStyle}" />
+                        <ToggleSwitch Header="{l:Str Key=Rules_MarkRead}" IsOn="{x:Bind Rules.MarkRead, Mode=TwoWay}" />
+                        <ToggleSwitch Header="{l:Str Key=Rules_Flag}" IsOn="{x:Bind Rules.Flag, Mode=TwoWay}" />
+                        <InfoBar
+                            IsClosable="False"
+                            IsOpen="{x:Bind Rules.HasError, Mode=OneWay}"
+                            Message="{x:Bind Rules.ErrorMessage, Mode=OneWay}"
+                            Severity="Warning" />
+                        <Button Command="{x:Bind Rules.AddCommand}" Content="{l:Str Key=Rules_Add}" />
+                    </StackPanel>
                 </Expander>
             </StackPanel>
 

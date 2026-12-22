@@ -732,6 +732,11 @@
                                                         <FontIcon Glyph="&#xE8DE;" />
                                                     </MenuFlyoutSubItem.Icon>
                                                 </MenuFlyoutSubItem>
+                                                <MenuFlyoutSubItem Tag="Always" Text="{l:Str Key=Rules_Always}">
+                                                    <MenuFlyoutSubItem.Icon>
+                                                        <FontIcon Glyph="&#xE8CB;" />
+                                                    </MenuFlyoutSubItem.Icon>
+                                                </MenuFlyoutSubItem>
                                                 <MenuFlyoutItem
                                                     Click="OnDeleteMessageClick"
                                                     KeyboardAcceleratorTextOverride="{l:Str Key=Messages_DeleteShortcut}"

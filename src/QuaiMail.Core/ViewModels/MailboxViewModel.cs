@@ -34,6 +34,7 @@ public sealed partial class MailboxViewModel : ObservableObject
     private readonly ISettingsService? _settings;
     private readonly Safety.BlockedSenders? _blocked;
     private readonly Safety.TrustedSenders? _trusted;
+    private readonly Rules.RuleStore? _rules;
     private readonly HashSet<string> _collapsed;
     private List<NavItemViewModel> _all = [];
     /// <summary>Mails comparés au serveur dans chaque dossier du cache, les plus récents, à chaque synchronisation.</summary>
@@ -62,8 +63,10 @@ public sealed partial class MailboxViewModel : ObservableObject
         ISettingsService? settings = null,
         TimeProvider? time = null,
         Safety.BlockedSenders? blocked = null,
-        Safety.TrustedSenders? trusted = null)
+        Safety.TrustedSenders? trusted = null,
+        Rules.RuleStore? rules = null)
     {
+        _rules = rules;
         _blocked = blocked;
         _trusted = trusted;
         _time = time ?? TimeProvider.System;
@@ -229,14 +232,18 @@ public sealed partial class MailboxViewModel : ObservableObject
             }
 
             Rebuild();
+            var sorted = await CatchUpAsync(unreachable);
             if (SelectedItem is null)
             {
                 SelectInitial();
             }
-            else if (withList)
+            else if (withList || sorted)
             {
                 FollowServer(await Messages.RefreshAsync());
-                await SynchronizeOtherFoldersAsync(unreachable);
+                if (withList)
+                {
+                    await SynchronizeOtherFoldersAsync(unreachable);
+                }
             }
         }
         finally
@@ -278,6 +285,7 @@ public sealed partial class MailboxViewModel : ObservableObject
                 }
             }
 
+            await CatchUpAsync(unreachable);
             FollowServer(await Messages.RefreshAsync(quiet: true));
             await SynchronizeOtherFoldersAsync(unreachable);
         }
@@ -285,6 +293,58 @@ public sealed partial class MailboxViewModel : ObservableObject
         {
             _synchronizing = false;
         }
+    }
+
+    /// <summary>Mails non lus examinés au plus dans chaque boîte de réception, après une absence.</summary>
+    private const int CatchUpLimit = 200;
+
+    /// <summary>
+    /// Mails arrivés sans que Quai Mail les voie (il était fermé) : blocages et règles s'appliquent à ceux qui sont plus
+    /// récents que le dernier vu, jamais aux plus anciens.
+    /// </summary>
+    /// <returns><c>true</c> si des mails ont été rangés ou marqués.</returns>
+    private async Task<bool> CatchUpAsync(HashSet<string> unreachable)
+    {
+        if (_rules is not { } rules)
+        {
+            return false;
+        }
+
+        var changed = false;
+        foreach (var account in _accounts.All.Where(a => !unreachable.Contains(a.Id)))
+        {
+            if (!rules.HasFor(account.Id) && _blocked is not { IsEmpty: false })
+            {
+                // Rien à ranger : le repère est oublié, pour qu'une règle créée plus tard ne vise pas les mails arrivés d'ici là.
+                rules.SetMark(account.Id, null);
+                continue;
+            }
+
+            try
+            {
+                var page = await _mail.GetMessagesAsync(account, "INBOX", 0, CatchUpLimit, ReadFilter.Unread);
+                var last = rules.MarkOf(account.Id) is { } mark && mark.UidValidity == page.UidValidity ? mark.Uid : (uint?)null;
+                var fresh = last is null ? [] : page.Messages.Where(m => m.Uid > last).ToList();
+                var (kept, complete) = await SortIncomingAsync(account, fresh);
+                if (fresh.Count(m => kept.All(k => k.Uid != m.Uid)) is var gone and > 0)
+                {
+                    AdjustUnread(account.Id, "INBOX", -gone);
+                }
+
+                changed |= !kept.SequenceEqual(fresh);
+                if (complete)
+                {
+                    var newest = Math.Max(page.UidNext > 0 ? page.UidNext - 1 : 0, page.Messages.Select(m => m.Uid).DefaultIfEmpty().Max());
+                    rules.SetMark(account.Id, new Rules.InboxMark(page.UidValidity, Math.Max(newest, last ?? 0)));
+                }
+            }
+            catch (MailConnectionException)
+            {
+                // Rattrapé à la prochaine synchronisation.
+            }
+        }
+
+        return changed;
     }
 
     /// <summary>
@@ -502,6 +562,7 @@ public sealed partial class MailboxViewModel : ObservableObject
         _accounts.Remove(accountId);
         _credentials.Remove(accountId);
         _tokens?.Forget(accountId);
+        _rules?.RemoveAccount(accountId);
         _cache.RemoveAccount(accountId);
         if (_collapsed.Remove(accountId))
         {
@@ -860,13 +921,20 @@ public sealed partial class MailboxViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(account);
         ArgumentNullException.ThrowIfNull(messages);
-        return OnNewMail(account, await SortIncomingAsync(account, messages));
+        var (kept, complete) = await SortIncomingAsync(account, messages);
+        if (complete && messages.Count > 0 && _rules?.MarkOf(account.Id) is { } mark)
+        {
+            _rules.SetMark(account.Id, mark with { Uid = Math.Max(mark.Uid, messages.Max(m => m.Uid)) });
+        }
+
+        return OnNewMail(account, kept);
     }
 
     /// <summary>Range les nouveaux mails d'une boîte de réception. Un échec ne perd rien : le mail reste où il est.</summary>
-    /// <returns>Ceux qui restent en boîte de réception, du plus récent au plus ancien.</returns>
-    private async Task<List<MessageHeader>> SortIncomingAsync(Account account, IReadOnlyList<MessageHeader> messages)
+    /// <returns>Ceux qui restent en boîte de réception, du plus récent au plus ancien ; et si tout a pu être rangé.</returns>
+    private async Task<(List<MessageHeader> Kept, bool Complete)> SortIncomingAsync(Account account, IReadOnlyList<MessageHeader> messages)
     {
+        var complete = true;
         var kept = new List<MessageHeader>();
         var plans = new Dictionary<(string? Target, bool Read, bool Flag), List<MessageHeader>>();
         foreach (var message in messages)
@@ -911,10 +979,11 @@ public sealed partial class MailboxViewModel : ObservableObject
             {
                 _logger.LogInformation("Nouveaux mails non rangés ({Error})", ex.Error);
                 kept.AddRange(group);
+                complete = false;
             }
         }
 
-        return [.. kept.OrderByDescending(m => m.Uid)];
+        return ([.. kept.OrderByDescending(m => m.Uid)], complete);
     }
 
     /// <summary>
@@ -929,7 +998,29 @@ public sealed partial class MailboxViewModel : ObservableObject
             return (junk, junk is null, false);
         }
 
-        return null;
+        return _rules?.Match(account.Id, message) is { } rule ? (rule.TargetFolder == "INBOX" ? null : rule.TargetFolder, rule.MarkRead, rule.Flag) : null;
+    }
+
+    /// <summary>« Toujours ranger dans… » : proposé pour les mails d'un seul expéditeur.</summary>
+    public bool CanAlwaysMove(IReadOnlyList<MessageItemViewModel> messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return _rules is not null && SenderOf(messages) is not null && MoveTargets(messages).Count > 0;
+    }
+
+    /// <summary>Crée, après confirmation, une règle qui range les mails de cet expéditeur dans ce dossier ; ceux-ci y vont tout de suite.</summary>
+    public async Task<bool> AlwaysMoveAsync(IReadOnlyList<MessageItemViewModel> messages, NavItemViewModel target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (!CanAlwaysMove(messages) || SenderOf(messages) is not { } address || target.Folder is not { } folder
+            || !await _dialogs.ConfirmAsync(_strings.Format("Rules_AlwaysTitle", target.Title), _strings.Format("Rules_AlwaysMessage", address), _strings.Get("Rules_AlwaysConfirm")))
+        {
+            return false;
+        }
+
+        _rules!.Add(new Rules.MailRule { AccountId = target.AccountId, From = address, TargetFolder = folder.FullName });
+        await MoveAsync(messages, target);
+        return true;
     }
 
     /// <summary>« Bloquer cet expéditeur » : proposé pour les mails d'une seule adresse, qui n'est ni la vôtre, ni déjà bloquée.</summary>
@@ -1282,9 +1373,15 @@ public sealed partial class MailboxViewModel : ObservableObject
         }
 
         var shown = SelectedItem is { IsUnified: false, Folder: { } selected } && SelectedItem.AccountId == account.Id && (selected.FullName == folder.FullName || IsInside(selected, folder)) ? selected : null;
+        var renamed = _all.Where(i => i.AccountId == account.Id && i.Folder is { } f && (f.FullName == folder.FullName || IsInside(f, folder))).Select(i => i.Folder!.FullName).ToList();
         if (await ChangeFoldersAsync(account, () => _mail.RenameFolderAsync(account, folder.FullName, name)) is not { } path)
         {
             return false;
+        }
+
+        foreach (var old in renamed)
+        {
+            _rules?.RenameFolder(account.Id, old, path + old[folder.FullName.Length..]);
         }
 
         if (shown is not null)
@@ -1351,6 +1448,7 @@ public sealed partial class MailboxViewModel : ObservableObject
             return false;
         }
 
+        _rules?.RemoveFolder(account.Id, folder.FullName);
         SelectedItem ??= InboxOf(account.Id);
         return true;
     }

@@ -123,6 +123,8 @@ internal static class AppServices
         services.AddSingleton<TrustedSendersViewModel>();
         services.AddSingleton(provider => new BlockedSenders(paths, provider.GetService<ILogger<BlockedSenders>>()));
         services.AddSingleton<BlockedSendersViewModel>();
+        services.AddSingleton(provider => new Core.Rules.RuleStore(paths, provider.GetService<ILogger<Core.Rules.RuleStore>>()));
+        services.AddSingleton<RulesViewModel>();
         services.AddSingleton<IAttachmentSafety>(provider => provider.GetRequiredService<AttachmentSafety>());
         services.AddSingleton(new ReaderTemplate(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets", "Mail", "reader.html"))));
         if (testing)

@@ -21,6 +21,8 @@ public sealed partial class SettingsDialog : ContentDialog
         Keys = services.GetRequiredService<PgpKeysViewModel>();
         Trusted = services.GetRequiredService<TrustedSendersViewModel>();
         Blocked = services.GetRequiredService<BlockedSendersViewModel>();
+        Rules = services.GetRequiredService<RulesViewModel>();
+        Rules.Refresh();
         _mailbox = services.GetRequiredService<MailboxViewModel>();
         InitializeComponent();
 
@@ -32,6 +34,7 @@ public sealed partial class SettingsDialog : ContentDialog
             GnuPgRepeater.ItemsSource = null;
             TrustedRepeater.ItemsSource = null;
             BlockedRepeater.ItemsSource = null;
+            RulesRepeater.ItemsSource = null;
             ContactsRepeater.ItemsSource = null;
             Bindings.StopTracking();
         };
@@ -60,6 +63,17 @@ public sealed partial class SettingsDialog : ContentDialog
 
     /// <summary>Expéditeurs sûrs (lus sans le mode méfiant).</summary>
     public TrustedSendersViewModel Trusted { get; }
+
+    /// <summary>Règles de tri.</summary>
+    public RulesViewModel Rules { get; }
+
+    private void OnRemoveRuleClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is RuleItem item)
+        {
+            Rules.Remove(item);
+        }
+    }
 
     /// <summary>Expéditeurs bloqués.</summary>
     public BlockedSendersViewModel Blocked { get; }

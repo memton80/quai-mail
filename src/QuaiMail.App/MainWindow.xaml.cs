@@ -1274,15 +1274,19 @@ public sealed partial class MainWindow : Window
                 case MenuFlyoutItem { Tag: "Delete" } delete:
                     delete.Text = count > 1 ? Loc.Format("Messages_DeleteMany", count) : Loc.Get("Messages_Delete");
                     break;
+                case MenuFlyoutSubItem { Tag: "Always" } always:
+                    always.Visibility = UiHelpers.VisibleIf(Mailbox.CanAlwaysMove(targets));
+                    FillMoveTargets(always, targets, Mailbox.AlwaysMoveAsync);
+                    break;
                 case MenuFlyoutSubItem moveTo:
                     moveTo.Text = count > 1 ? Loc.Format("Messages_MoveToMany", count) : Loc.Get("Messages_MoveTo");
-                    FillMoveTargets(moveTo, targets);
+                    FillMoveTargets(moveTo, targets, Mailbox.MoveAsync);
                     break;
             }
         }
     }
 
-    private void FillMoveTargets(MenuFlyoutSubItem moveTo, IReadOnlyList<MessageItemViewModel> messages)
+    private void FillMoveTargets(MenuFlyoutSubItem moveTo, IReadOnlyList<MessageItemViewModel> messages, Func<IReadOnlyList<MessageItemViewModel>, NavItemViewModel, Task> action)
     {
         moveTo.Items.Clear();
         foreach (var target in Mailbox.MoveTargets(messages))
@@ -1292,7 +1296,7 @@ public sealed partial class MainWindow : Window
             {
                 try
                 {
-                    await Mailbox.MoveAsync(messages, target);
+                    await action(messages, target);
                 }
                 catch (Exception ex)
                 {
