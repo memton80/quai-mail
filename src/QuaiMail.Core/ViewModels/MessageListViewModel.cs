@@ -782,10 +782,23 @@ public sealed partial class MessageListViewModel : ObservableObject
     [ObservableProperty]
     public partial string? SearchText { get; set; }
 
-    /// <summary>La recherche peut aussi être faite sur le serveur, dans le dossier d'où elle est partie.</summary>
+    /// <summary>
+    /// La recherche peut aussi être faite sur les serveurs : dans tous les dossiers du compte affiché, ou de tous les
+    /// comptes depuis la boîte de réception unifiée.
+    /// </summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SearchServerCommand))]
     public partial bool CanSearchServer { get; set; }
+
+    /// <summary>« Dossier 3 sur 12 » pendant la recherche sur les serveurs, <c>null</c> sinon.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSearchingServer))]
+    public partial string? SearchProgress { get; set; }
+
+    public bool IsSearchingServer => SearchProgress is not null;
+
+    /// <summary>Résultats demandés à chaque dossier.</summary>
+    private const int SearchLimit = 200;
 
     /// <summary>Compte d'un résultat de recherche (posé par <see cref="MailboxViewModel"/>).</summary>
     internal Func<string, Account?>? FindAccount { get; set; }
@@ -863,7 +876,8 @@ public sealed partial class MessageListViewModel : ObservableObject
         }
 
         HasFolder = true;
-        CanSearchServer = _account is not null && _folder is not null;
+        SearchProgress = null;
+        CanSearchServer = SearchedFolders().Count > 0;
         IsLoading = hits.Count > 0;
         OnPropertyChanged(nameof(IsEmpty));
         await ConfirmHitsAsync(hits, cancellation);
@@ -961,36 +975,56 @@ public sealed partial class MessageListViewModel : ObservableObject
         return left;
     }
 
-    /// <summary>Même recherche sur le serveur, dans le dossier d'où elle est partie (texte complet de tous les mails).</summary>
+    /// <summary>
+    /// Même recherche sur les serveurs (texte complet de tous les mails), dossier par dossier : les résultats s'ajoutent au
+    /// fur et à mesure, à leur date. Un compte injoignable n'arrête pas les autres ; il reste proposé de recommencer.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanSearchServer))]
     public async Task SearchServerAsync()
     {
-        if (_account is not { } account || _folder is not { } folder || _search.IsEmpty)
+        var places = SearchedFolders();
+        if (_search.IsEmpty || places.Count == 0)
         {
             return;
         }
 
+        var search = _search;
         var cancellation = Restart();
+        var unreachable = new HashSet<string>(StringComparer.Ordinal);
+        var complete = true;
         IsLoading = true;
+        ErrorMessage = null;
+        CanSearchServer = false;
         try
         {
-            var found = await _mail.SearchAsync(account, folder.FullName, _search, 200, cancellation.Token);
-            if (cancellation.IsCancellationRequested)
+            for (var i = 0; i < places.Count; i++)
             {
-                return;
+                var (account, folder) = places[i];
+                if (unreachable.Contains(account.Id))
+                {
+                    continue;
+                }
+
+                SearchProgress = _strings.Format("Search_Progress", i + 1, places.Count);
+                try
+                {
+                    var found = await _mail.SearchAsync(account, folder, search, SearchLimit, cancellation.Token);
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    AddFound(account.Id, folder, found);
+                }
+                catch (MailConnectionException ex) when (!cancellation.IsCancellationRequested)
+                {
+                    complete = false;
+                    ErrorMessage = MailErrors.Describe(_strings, ex);
+                    if (ex.Error != MailError.Protocol)
+                    {
+                        // Serveur injoignable : inutile d'essayer ses autres dossiers. Un seul dossier refusé : les autres suivent.
+                        unreachable.Add(account.Id);
+                    }
+                }
             }
 
-            var now = _time.GetUtcNow();
-            foreach (var header in found.Where(h => Find(account.Id, folder.FullName, h.Uid) is null))
-            {
-                Messages.Add(new MessageItemViewModel(account.Id, folder.FullName, header, _strings.Get("Draft_NoSubject"), now));
-            }
-
-            CanSearchServer = false;
-        }
-        catch (MailConnectionException ex) when (!cancellation.IsCancellationRequested)
-        {
-            ErrorMessage = MailErrors.Describe(_strings, ex);
+            CanSearchServer = !complete;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -999,9 +1033,62 @@ public sealed partial class MessageListViewModel : ObservableObject
         {
             if (!cancellation.IsCancellationRequested)
             {
+                SearchProgress = null;
                 IsLoading = false;
                 OnPropertyChanged(nameof(IsEmpty));
             }
+        }
+    }
+
+    /// <summary>
+    /// Dossiers où chercher : celui d'où la recherche est partie, puis la boîte de réception et les autres ; Indésirables et
+    /// Corbeille en dernier.
+    /// </summary>
+    private List<(Account Account, string Folder)> SearchedFolders()
+    {
+        IReadOnlyList<Account> accounts = _account is { } one ? [one] : _unified;
+        var places = new List<(Account, string)>();
+        foreach (var account in accounts)
+        {
+            var folders = _cache.GetFolders(account.Id)
+                .Where(f => f.CanSelect)
+                .OrderBy(f => f.FullName == _folder?.FullName ? 0 : f.Role switch { FolderRole.Inbox => 1, FolderRole.Junk or FolderRole.Trash => 3, _ => 2 })
+                .Select(f => f.FullName)
+                .ToList();
+            places.AddRange((folders.Count > 0 ? folders : [_folder?.FullName ?? "INBOX"]).Select(f => (account, f)));
+        }
+
+        return places;
+    }
+
+    /// <summary>
+    /// Mails trouvés sur un serveur, chacun à sa date. Un mail déjà là n'est pas répété, même vu par un autre dossier
+    /// (« Tous les messages » de Gmail montre aussi ceux de la boîte de réception).
+    /// </summary>
+    private void AddFound(string accountId, string folder, IReadOnlyList<MessageHeader> found)
+    {
+        var known = Messages.Where(m => m.AccountId == accountId && m.Header.MessageId.Length > 0).Select(m => m.Header.MessageId).ToHashSet(StringComparer.Ordinal);
+        var now = _time.GetUtcNow();
+        foreach (var header in found)
+        {
+            if (Find(accountId, folder, header.Uid) is { } row)
+            {
+                row.Header = header;
+                continue;
+            }
+
+            if (header.MessageId.Length > 0 && !known.Add(header.MessageId))
+            {
+                continue;
+            }
+
+            var at = 0;
+            while (at < Messages.Count && Messages[at].Header.Date >= header.Date)
+            {
+                at++;
+            }
+
+            Messages.Insert(at, new MessageItemViewModel(accountId, folder, header, _strings.Get("Draft_NoSubject"), now));
         }
     }
 
@@ -1016,6 +1103,7 @@ public sealed partial class MessageListViewModel : ObservableObject
         IsSearching = false;
         SearchText = null;
         CanSearchServer = false;
+        SearchProgress = null;
         _search = new MailSearch();
         ResetSearchFilters();
         if (_account is { } account && _folder is { } folder)

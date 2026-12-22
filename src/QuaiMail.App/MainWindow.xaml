@@ -462,6 +462,11 @@
                                 Content="{l:Str Key=Search_Server}"
                                 Style="{StaticResource SearchServerLinkStyle}"
                                 Visibility="{x:Bind ui:UiHelpers.VisibleIf(Messages.CanSearchServer), Mode=OneWay}" />
+                            <TextBlock
+                                Grid.Column="1"
+                                Style="{StaticResource SearchProgressStyle}"
+                                Text="{x:Bind Messages.SearchProgress, Mode=OneWay}"
+                                Visibility="{x:Bind ui:UiHelpers.VisibleIf(Messages.IsSearchingServer), Mode=OneWay}" />
                             <!-- Filtre lu / non lu du dossier affiché (recherché sur le serveur). -->
                             <DropDownButton
                                 x:Name="ReadFilterButton"

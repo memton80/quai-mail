@@ -654,7 +654,7 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
     <value>Résultats pour « {0} »</value>
   </data>
   <data name="Search_Server" xml:space="preserve">
-    <value>Chercher aussi sur le serveur</value>
+    <value>Chercher aussi sur le serveur (tous les dossiers)</value>
   </data>
   <data name="Search_Filters" xml:space="preserve">
     <value>Filtres de recherche : expéditeur, dates, pièce jointe</value>
@@ -700,6 +700,9 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="Search_FilterAttachment" xml:space="preserve">
     <value>avec pièce jointe</value>
+  </data>
+  <data name="Search_Progress" xml:space="preserve">
+    <value>Dossier {0} sur {1}…</value>
   </data>
   <data name="Filter_Button" xml:space="preserve">
     <value>Filtrer les mails : tous, non lus ou lus</value>

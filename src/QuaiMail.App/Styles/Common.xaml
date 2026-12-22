@@ -313,6 +313,15 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <Style
+        x:Key="SearchProgressStyle"
+        BasedOn="{StaticResource CaptionTextBlockStyle}"
+        TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Margin" Value="0,12,12,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
     <!-- Filtre lu / non lu : bouton discret (sans fond) à droite du titre de la liste, icône puis filtre en cours. -->
     <Style x:Key="ListFilterButtonStyle" TargetType="DropDownButton">
         <Setter Property="Margin" Value="0,8,8,0" />

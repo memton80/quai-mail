@@ -325,9 +325,24 @@ public sealed class FakeMailService : QuaiMail.Core.Mail.IMailService
 
     public List<QuaiMail.Core.Mail.MessageHeader> ServerSearchResults { get; } = [];
 
+    /// <summary>Résultats de la recherche sur le serveur, par dossier (à défaut : <see cref="ServerSearchResults"/>).</summary>
+    public Dictionary<string, List<QuaiMail.Core.Mail.MessageHeader>> FoundByFolder { get; } = [];
+
+    /// <summary>Recherches refusées, par « compte dossier ».</summary>
+    public Dictionary<string, QuaiMail.Core.Mail.MailConnectionException> SearchFailures { get; } = [];
+
     public Task<IReadOnlyList<QuaiMail.Core.Mail.MessageHeader>> SearchAsync(QuaiMail.Core.Accounts.Account account, string folder, QuaiMail.Core.Mail.MailSearch search, int limit, CancellationToken cancellationToken = default)
     {
         Calls.Add($"search {folder} {search.Text}");
+        if (SearchFailures.GetValueOrDefault($"{account.Id} {folder}") is { } failure)
+        {
+            return Task.FromException<IReadOnlyList<QuaiMail.Core.Mail.MessageHeader>>(failure);
+        }
+
+        if (FoundByFolder.TryGetValue(folder, out var found))
+        {
+            return Task.FromResult<IReadOnlyList<QuaiMail.Core.Mail.MessageHeader>>([.. found]);
+        }
         return Task.FromResult<IReadOnlyList<QuaiMail.Core.Mail.MessageHeader>>([.. ServerSearchResults]);
     }
 
