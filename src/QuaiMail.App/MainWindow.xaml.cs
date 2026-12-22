@@ -26,6 +26,7 @@ public sealed partial class MainWindow : Window
     private readonly SettingsViewModel _settings;
 
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _autoSave;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _synchronize;
     private readonly IMailWatcher _watcher;
     private readonly INotifier _notifier;
     private readonly TaskbarBadge _badge;
@@ -125,6 +126,21 @@ public sealed partial class MainWindow : Window
         _watcher = _services.GetRequiredService<IMailWatcher>();
         _notifier = _services.GetRequiredService<INotifier>();
         _watcher.NewMail += (_, e) => DispatcherQueue.TryEnqueue(() => OnNewMail(e));
+        _watcher.InboxChanged += (_, e) => DispatcherQueue.TryEnqueue(() => _ = SynchronizeAsync(() => Mailbox.OnInboxChangedAsync(e.Account)));
+
+        // Lu, étoile et suppressions faits ailleurs dans les autres dossiers : toutes les 5 minutes, et au retour au
+        // premier plan. Discret : ni barre de chargement, ni message si un serveur ne répond pas.
+        _synchronize = DispatcherQueue.CreateTimer();
+        _synchronize.Interval = TimeSpan.FromMinutes(5);
+        _synchronize.Tick += (_, _) => _ = SynchronizeAsync(Mailbox.SynchronizeAsync);
+        _synchronize.Start();
+        Activated += (_, e) =>
+        {
+            if (e.WindowActivationState != WindowActivationState.Deactivated)
+            {
+                _ = SynchronizeAsync(() => Mailbox.SynchronizeIfOlderThanAsync(TimeSpan.FromMinutes(2)));
+            }
+        };
         _notifier.Invoked += (_, accountId) => DispatcherQueue.TryEnqueue(() => OnNotificationClicked(accountId));
         var accounts = _services.GetRequiredService<AccountStore>();
         accounts.Changed += (_, _) => DispatcherQueue.TryEnqueue(() => _watcher.Watch(accounts.All));
@@ -194,6 +210,18 @@ public sealed partial class MainWindow : Window
 
     /// <summary>Démarre la réception en direct (après le premier chargement des comptes).</summary>
     internal void StartWatching() => _watcher.Watch(_services.GetRequiredService<AccountStore>().All);
+
+    private async Task SynchronizeAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Synchronisation interrompue");
+        }
+    }
 
     private void OnNewMail(NewMailEventArgs e)
     {

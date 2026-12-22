@@ -112,7 +112,11 @@ internal sealed class SmokeMailWatcher : IMailWatcher
 {
     public event EventHandler<NewMailEventArgs>? NewMail;
 
+    public event EventHandler<InboxChangedEventArgs>? InboxChanged;
+
     public IReadOnlyList<Account> Watched { get; private set; } = [];
+
+    public void Touch(Account account) => InboxChanged?.Invoke(this, new InboxChangedEventArgs(account));
 
     public void Watch(IReadOnlyList<Account> accounts) => Watched = accounts;
 

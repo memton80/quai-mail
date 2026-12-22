@@ -175,13 +175,14 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             var mailFolder = await OpenAsync(client, folder, FolderAccess.ReadOnly, ct).ConfigureAwait(false);
             try
             {
+                var unread = await mailFolder.SearchAsync(MailKit.Search.SearchQuery.NotSeen.And(MailKit.Search.SearchQuery.NotDeleted), ct).ConfigureAwait(false);
                 if (uids.Count == 0)
                 {
-                    return new FolderStates(mailFolder.UidValidity, []);
+                    return new FolderStates(mailFolder.UidValidity, []) { Unread = unread.Count };
                 }
 
                 var summaries = await mailFolder.FetchAsync(Ids(uids), new FetchRequest(MessageSummaryItems.UniqueId | MessageSummaryItems.Flags), ct).ConfigureAwait(false);
-                return new FolderStates(mailFolder.UidValidity, [.. summaries.Where(s => s.Flags?.HasFlag(MessageFlags.Deleted) != true).Select(ToState)]);
+                return new FolderStates(mailFolder.UidValidity, [.. summaries.Where(s => s.Flags?.HasFlag(MessageFlags.Deleted) != true).Select(ToState)]) { Unread = unread.Count };
             }
             finally
             {

@@ -26,7 +26,7 @@ public interface IMailService
 
     /// <summary>
     /// État actuel de ces mails sur le serveur (lu, étoile) ; ceux qu'il n'a plus (supprimés ou déplacés depuis un autre
-    /// appareil) manquent à la réponse.
+    /// appareil) manquent à la réponse, qui donne aussi le nombre de non lus du dossier.
     /// </summary>
     Task<FolderStates> GetStatesAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default);
 

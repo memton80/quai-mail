@@ -156,7 +156,7 @@ public sealed class FakeMailService : QuaiMail.Core.Mail.IMailService
         var states = Messages.TryGetValue(folder, out var known)
             ? known.Where(m => uids.Contains(m.Uid)).Select(m => new QuaiMail.Core.Mail.MessageState(m.Uid, m.IsRead, m.IsFlagged)).ToList()
             : null;
-        return Task.FromResult(new QuaiMail.Core.Mail.FolderStates(states is null ? 0u : 1u, states ?? []));
+        return Task.FromResult(new QuaiMail.Core.Mail.FolderStates(states is null ? 0u : 1u, states ?? []) { Unread = known?.Count(m => !m.IsRead) });
     }
 
     /// <summary>Mails complets par UID.</summary>

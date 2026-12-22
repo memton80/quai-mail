@@ -220,6 +220,34 @@ public sealed class MailCache
         return gone;
     }
 
+    /// <summary>UID en cache de chaque dossier d'un compte, les <paramref name="limit"/> plus récents (à comparer au serveur).</summary>
+    public IReadOnlyDictionary<string, List<uint>> GetCachedUids(string accountId, int limit) =>
+        Query(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT folder, uid FROM (
+                    SELECT folder, uid, ROW_NUMBER() OVER (PARTITION BY folder ORDER BY uid DESC) AS rank FROM messages WHERE account = $account)
+                WHERE rank <= $limit ORDER BY folder, uid DESC
+                """;
+            command.Parameters.AddWithValue("$account", accountId);
+            command.Parameters.AddWithValue("$limit", limit);
+            using var reader = command.ExecuteReader();
+            var folders = new Dictionary<string, List<uint>>(StringComparer.Ordinal);
+            while (reader.Read())
+            {
+                var folder = reader.GetString(0);
+                if (!folders.TryGetValue(folder, out var uids))
+                {
+                    folders[folder] = uids = [];
+                }
+
+                uids.Add((uint)reader.GetInt64(1));
+            }
+
+            return folders;
+        }) ?? [];
+
     /// <summary>UIDVALIDITY des mails en cache d'un dossier, ou <c>null</c> s'il n'y en a aucun.</summary>
     public uint? GetUidValidity(string accountId, string folder) =>
         (uint?)(Query(connection =>

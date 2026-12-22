@@ -20,11 +20,23 @@ public sealed class NewMailEventArgs(Account account, IReadOnlyList<MessageHeade
     public IReadOnlyList<MessageHeader> Messages { get; } = messages;
 }
 
+/// <summary>Boîte de réception d'un compte changée autrement que par un nouveau mail.</summary>
+public sealed class InboxChangedEventArgs(Account account) : EventArgs
+{
+    public Account Account { get; } = account;
+}
+
 /// <summary>Réception en direct : surveille la boîte de réception de chaque compte.</summary>
 public interface IMailWatcher : IAsyncDisposable
 {
     /// <summary>Déclenché depuis un fil de fond : l'interface le ramène sur son fil.</summary>
     event EventHandler<NewMailEventArgs>? NewMail;
+
+    /// <summary>
+    /// Mails lus, marqués d'une étoile, supprimés ou déplacés, depuis un autre appareil ou d'ici (le serveur ne dit pas
+    /// d'où). Plusieurs changements rapprochés n'en font qu'un. Fil de fond, comme <see cref="NewMail"/>.
+    /// </summary>
+    event EventHandler<InboxChangedEventArgs>? InboxChanged;
 
     /// <summary>Surveille exactement ces comptes (les autres sont arrêtés).</summary>
     void Watch(IReadOnlyList<Account> accounts);
@@ -70,6 +82,11 @@ public sealed class MailKitMailWatcher : IMailWatcher
     }
 
     public event EventHandler<NewMailEventArgs>? NewMail;
+
+    public event EventHandler<InboxChangedEventArgs>? InboxChanged;
+
+    /// <summary>Attente après un changement (lu, étoile, suppression) : une rafale n'est annoncée qu'une fois.</summary>
+    internal TimeSpan SettleTime { get; init; } = TimeSpan.FromSeconds(2);
 
     /// <summary>Durée maximale d'un IDLE avant de le relancer (les serveurs coupent vers 30 min).</summary>
     internal TimeSpan IdleTimeout { get; init; } = TimeSpan.FromMinutes(9);
@@ -167,8 +184,32 @@ public sealed class MailKitMailWatcher : IMailWatcher
                 {
                     using var changed = CancellationTokenSource.CreateLinkedTokenSource(Volatile.Read(ref _wake).Token);
                     changed.CancelAfter(IdleTimeout);
-                    void OnCount(object? sender, EventArgs e) => changed.Cancel();
+                    var touched = false;
+                    var count = inbox.Count;
+                    void OnCount(object? sender, EventArgs e)
+                    {
+                        // Moins de mails : supprimés ou déplacés ailleurs. Plus de mails : à annoncer tout de suite.
+                        if (inbox.Count > count)
+                        {
+                            changed.Cancel();
+                        }
+
+                        count = inbox.Count;
+                    }
+
+                    void OnTouched(object? sender, EventArgs e)
+                    {
+                        // Personne n'écoute (l'agent de notification) : l'IDLE continue, sans réveil inutile.
+                        if (InboxChanged is not null && !touched)
+                        {
+                            touched = true;
+                            changed.CancelAfter(SettleTime);
+                        }
+                    }
+
                     inbox.CountChanged += OnCount;
+                    inbox.MessageFlagsChanged += OnTouched;
+                    inbox.MessageExpunged += OnTouched;
                     try
                     {
                         if (client.Capabilities.Contains(ImapCapability.Idle))
@@ -192,9 +233,15 @@ public sealed class MailKitMailWatcher : IMailWatcher
                     finally
                     {
                         inbox.CountChanged -= OnCount;
+                        inbox.MessageFlagsChanged -= OnTouched;
+                        inbox.MessageExpunged -= OnTouched;
                     }
 
                     lastSeen = await AnnounceAsync(account, inbox, lastSeen.Value, stop).ConfigureAwait(false);
+                    if (touched)
+                    {
+                        InboxChanged?.Invoke(this, new InboxChangedEventArgs(account));
+                    }
                 }
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)

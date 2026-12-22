@@ -103,6 +103,35 @@ public sealed partial class FakeImapServer : FakeServer
         }
     }
 
+    /// <summary>Un mail change depuis un autre appareil (lu, étoile…), ou est supprimé (<c>null</c>) : annoncé aux connexions en IDLE.</summary>
+    public async Task ChangeAsync(string folderName, uint uid, Func<FakeMessage, FakeMessage?> change)
+    {
+        var folder = Folder(folderName);
+        List<Connection> listeners;
+        string line;
+        lock (_idlers)
+        {
+            var index = folder.Messages.FindIndex(m => m.Uid == uid);
+            if (change(folder.Messages[index]) is { } changed)
+            {
+                folder.Messages[index] = changed;
+                line = $"* {index + 1} FETCH (FLAGS ({(changed.Seen ? "\\Seen " : string.Empty)}{(changed.Flagged ? "\\Flagged" : string.Empty)}))\r\n".Replace(" ))", "))", StringComparison.Ordinal);
+            }
+            else
+            {
+                folder.Messages.RemoveAt(index);
+                line = $"* {index + 1} EXPUNGE\r\n";
+            }
+
+            listeners = [.. _idlers.Where(i => i.Folder == folder).Select(i => i.Connection)];
+        }
+
+        foreach (var connection in listeners)
+        {
+            await connection.WriteAsync(line, CancellationToken.None);
+        }
+    }
+
     public FakeFolder Folder(string name) => Folders.Single(f => f.Name == name);
 
     /// <summary>Remplit un dossier de <paramref name="count"/> mails (UID 1 à count, du plus ancien au plus récent).</summary>

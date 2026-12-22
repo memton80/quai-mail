@@ -285,17 +285,25 @@ public sealed partial class MessageListViewModel : ObservableObject
     /// ont disparu partent, lu / non lu et étoile suivent ; la sélection, le défilement et les pages déjà chargées
     /// restent. Les résultats d'une recherche ne bougent pas.
     /// </summary>
+    /// <param name="quiet">
+    /// Synchronisation en arrière-plan : ni barre de chargement, ni message d'erreur, et rien si un chargement est en cours.
+    /// </param>
     /// <returns>Les mails que le serveur n'a plus (supprimés ou déplacés depuis un autre appareil).</returns>
-    public async Task<IReadOnlyList<MessageItemViewModel>> RefreshAsync()
+    public async Task<IReadOnlyList<MessageItemViewModel>> RefreshAsync(bool quiet = false)
     {
-        if (IsSearching || !HasFolder)
+        if (IsSearching || !HasFolder || (quiet && IsLoading))
         {
             return [];
         }
 
+        var error = ErrorMessage;
         var cancellation = Restart();
-        ErrorMessage = null;
-        IsLoading = true;
+        if (!quiet)
+        {
+            ErrorMessage = null;
+            IsLoading = true;
+        }
+
         try
         {
             var wanted = IsUnified ? await ReadUnifiedAgainAsync(cancellation.Token) : await ReadFolderAgainAsync(cancellation.Token);
@@ -315,11 +323,21 @@ public sealed partial class MessageListViewModel : ObservableObject
         {
             if (!cancellation.IsCancellationRequested)
             {
+                if (quiet)
+                {
+                    // Un échec en arrière-plan ne s'affiche pas ; une erreur déjà affichée reste tant que rien n'a marché.
+                    ErrorMessage = ErrorMessage is null ? null : error;
+                }
+
                 IsLoading = false;
                 OnPropertyChanged(nameof(IsEmpty));
             }
         }
     }
+
+    /// <summary>Ce dossier est affiché (seul, ou dans la boîte unifiée).</summary>
+    public bool Shows(string accountId, string folder) =>
+        !IsSearching && ((_account?.Id == accountId && _folder?.FullName == folder) || (folder == "INBOX" && _unified.Any(a => a.Id == accountId)));
 
     private async Task<List<(string AccountId, string Folder, MessageHeader Header)>> ReadFolderAgainAsync(CancellationToken cancellationToken)
     {
@@ -696,9 +714,7 @@ public sealed partial class MessageListViewModel : ObservableObject
     /// </summary>
     public void InsertNewest(string accountId, string folder, IReadOnlyList<MessageHeader> headers)
     {
-        var shown = !IsSearching
-            && ((_account?.Id == accountId && _folder?.FullName == folder) || (folder == "INBOX" && _unified.Any(a => a.Id == accountId)));
-        if (!shown)
+        if (!Shows(accountId, folder))
         {
             return;
         }
@@ -851,16 +867,23 @@ public sealed partial class MessageListViewModel : ObservableObject
     }
 
     /// <summary>Lignes d'un dossier mises dans l'état donné par le serveur ; celles des mails partis s'en vont.</summary>
-    private void ShowStates(string accountId, string folder, FolderStates states, IReadOnlyList<uint> gone)
+    /// <returns>Les lignes parties.</returns>
+    internal IReadOnlyList<MessageItemViewModel> ShowStates(string accountId, string folder, FolderStates states, IReadOnlyList<uint> gone)
     {
-        RemoveRows([.. Messages.Where(m => m.AccountId == accountId && m.Folder == folder && gone.Contains(m.Uid))]);
-        foreach (var state in states.States)
+        var left = Messages.Where(m => m.AccountId == accountId && m.Folder == folder && gone.Contains(m.Uid)).ToList();
+        RemoveRows(left);
+        var known = states.States.ToDictionary(s => s.Uid);
+        foreach (var row in Messages.Where(m => m.AccountId == accountId && m.Folder == folder))
         {
-            if (Find(accountId, folder, state.Uid) is { } row && (row.IsRead != state.IsRead || row.IsFlagged != state.IsFlagged))
+            if (known.TryGetValue(row.Uid, out var state) && (row.IsRead != state.IsRead || row.IsFlagged != state.IsFlagged))
             {
                 row.Header = row.Header with { IsRead = state.IsRead, IsFlagged = state.IsFlagged };
             }
         }
+
+        _total = Math.Max(0, _total - left.Count);
+        OnPropertyChanged(nameof(IsEmpty));
+        return left;
     }
 
     /// <summary>Même recherche sur le serveur, dans le dossier d'où elle est partie (texte complet de tous les mails).</summary>

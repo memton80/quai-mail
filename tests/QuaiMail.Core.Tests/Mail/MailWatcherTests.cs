@@ -54,6 +54,32 @@ public sealed class MailWatcherTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Changes_made_on_another_device_are_announced_once_and_are_not_new_mail()
+    {
+        await _watcher.DisposeAsync();
+        _watcher = new MailKitMailWatcher(_credentials, null, TestCertificate.Pinned) { SettleTime = TimeSpan.FromMilliseconds(300) };
+        var changes = new List<Account>();
+        _watcher.InboxChanged += (_, e) => changes.Add(e.Account);
+        _watcher.NewMail += (_, e) => _events.Add(e);
+        _watcher.Watch([_account]);
+        await WaitForAsync(() => _imap.Idling == 1);
+
+        await _imap.ChangeAsync("INBOX", 1, m => m with { Seen = true });
+        await _imap.ChangeAsync("INBOX", 2, m => m with { Flagged = true });
+        await _imap.ChangeAsync("INBOX", 3, _ => null);
+        await WaitForAsync(() => changes.Count == 1);
+
+        Assert.Equal([_account], changes);
+        Assert.Empty(_events);
+
+        // La surveillance continue : un nouveau mail est toujours annoncé.
+        await WaitForAsync(() => _imap.Idling == 1);
+        await _imap.DeliverAsync("INBOX", new FakeMessage(4, "Tout frais", "Léa", "lea@example.org", Now.AddMinutes(1)));
+        await WaitForAsync(() => _events.Count == 1);
+        Assert.Single(changes);
+    }
+
+    [Fact]
     public async Task Mails_that_arrive_during_a_cut_are_announced_after_the_automatic_reconnection()
     {
         _watcher.Watch([_account]);

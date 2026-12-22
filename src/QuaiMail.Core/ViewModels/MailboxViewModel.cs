@@ -34,6 +34,12 @@ public sealed partial class MailboxViewModel : ObservableObject
     private readonly ISettingsService? _settings;
     private readonly HashSet<string> _collapsed;
     private List<NavItemViewModel> _all = [];
+    /// <summary>Mails comparés au serveur dans chaque dossier du cache, les plus récents, à chaque synchronisation.</summary>
+    private const int SyncLimit = 500;
+
+    private readonly TimeProvider _time;
+    private DateTimeOffset _lastSync;
+    private bool _synchronizing;
     private bool _rebuilding;
     private bool _reopening;
 
@@ -49,8 +55,10 @@ public sealed partial class MailboxViewModel : ObservableObject
         IStrings strings,
         ILogger<MailboxViewModel>? logger = null,
         AccessTokens? tokens = null,
-        ISettingsService? settings = null)
+        ISettingsService? settings = null,
+        TimeProvider? time = null)
     {
+        _time = time ?? TimeProvider.System;
         _tokens = tokens;
         _settings = settings;
         _collapsed = new HashSet<string>(settings?.Current.CollapsedAccounts ?? [], StringComparer.Ordinal);
@@ -156,6 +164,7 @@ public sealed partial class MailboxViewModel : ObservableObject
     {
         IsRefreshing = true;
         ErrorMessage = null;
+        var unreachable = new HashSet<string>(StringComparer.Ordinal);
         try
         {
             foreach (var account in _accounts.All)
@@ -167,6 +176,7 @@ public sealed partial class MailboxViewModel : ObservableObject
                 }
                 catch (MailConnectionException ex)
                 {
+                    unreachable.Add(account.Id);
                     ErrorMessage = _strings.Format("Mailbox_AccountError", account.Title, MailErrors.Describe(_strings, ex));
                 }
             }
@@ -179,11 +189,149 @@ public sealed partial class MailboxViewModel : ObservableObject
             else if (withList)
             {
                 FollowServer(await Messages.RefreshAsync());
+                await SynchronizeOtherFoldersAsync(unreachable);
             }
         }
         finally
         {
+            _lastSync = _time.GetUtcNow();
             IsRefreshing = false;
+        }
+    }
+
+    /// <summary>Synchronise si la dernière fois est plus ancienne que <paramref name="age"/> (retour au premier plan).</summary>
+    public Task SynchronizeIfOlderThanAsync(TimeSpan age) =>
+        _time.GetUtcNow() - _lastSync >= age ? SynchronizeAsync() : Task.CompletedTask;
+
+    /// <summary>
+    /// Synchronisation discrète, sans rien déranger : compteurs de tous les dossiers, liste affichée, puis lu / étoile /
+    /// supprimés des autres dossiers déjà ouverts ici. Un serveur injoignable est ignoré jusqu'à la fois suivante.
+    /// </summary>
+    public async Task SynchronizeAsync()
+    {
+        if (_synchronizing || IsRefreshing || !HasAccounts)
+        {
+            return;
+        }
+
+        _synchronizing = true;
+        _lastSync = _time.GetUtcNow();
+        var unreachable = new HashSet<string>(StringComparer.Ordinal);
+        try
+        {
+            foreach (var account in _accounts.All)
+            {
+                try
+                {
+                    ShowFolders(account.Id, await _mail.GetFoldersAsync(account));
+                }
+                catch (MailConnectionException)
+                {
+                    unreachable.Add(account.Id);
+                }
+            }
+
+            FollowServer(await Messages.RefreshAsync(quiet: true));
+            await SynchronizeOtherFoldersAsync(unreachable);
+        }
+        finally
+        {
+            _synchronizing = false;
+        }
+    }
+
+    /// <summary>
+    /// Boîte de réception changée ailleurs, annoncé en direct par le serveur : mails lus, étoile, supprimés, et compteur.
+    /// </summary>
+    public async Task OnInboxChangedAsync(Account account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        const string inbox = "INBOX";
+        try
+        {
+            var uids = _cache.GetCachedUids(account.Id, SyncLimit).GetValueOrDefault(inbox) ?? [];
+            var states = await _mail.GetStatesAsync(account, inbox, uids);
+            FollowServer(Messages.ShowStates(account.Id, inbox, states, _cache.ApplyStates(account.Id, inbox, uids, states)));
+            if (states.Unread is { } unread)
+            {
+                SetUnread(account.Id, inbox, unread);
+            }
+        }
+        catch (MailConnectionException)
+        {
+            // Rattrapé à la prochaine synchronisation.
+        }
+    }
+
+    /// <summary>
+    /// Dossiers du cache autres que celui affiché : ce qui a été lu, marqué ou supprimé ailleurs suit, pour que la
+    /// recherche et l'affichage hors connexion soient justes.
+    /// </summary>
+    private async Task SynchronizeOtherFoldersAsync(HashSet<string> unreachable)
+    {
+        foreach (var account in _accounts.All.Where(a => !unreachable.Contains(a.Id)))
+        {
+            foreach (var (folder, uids) in _cache.GetCachedUids(account.Id, SyncLimit))
+            {
+                if (Messages.Shows(account.Id, folder))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    var states = await _mail.GetStatesAsync(account, folder, uids);
+                    _cache.ApplyStates(account.Id, folder, uids, states);
+                    if (states.Unread is { } unread)
+                    {
+                        SetUnread(account.Id, folder, unread);
+                    }
+                }
+                catch (MailConnectionException ex) when (ex.Error == MailError.Protocol)
+                {
+                    // Ce dossier seulement (disparu, refusé) : les autres suivent quand même.
+                }
+                catch (MailConnectionException)
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Dossiers relus en arrière-plan : seuls les compteurs changent, sauf si des dossiers ont été ajoutés, renommés ou
+    /// supprimés (le volet est alors reconstruit).
+    /// </summary>
+    private void ShowFolders(string accountId, IReadOnlyList<MailFolderInfo> folders)
+    {
+        _cache.SaveFolders(accountId, folders);
+        var shown = _all.Where(i => i.AccountId == accountId && !i.IsAccount).ToList();
+        var sorted = FolderOrder.Sort(folders);
+        if (!shown.Select(Identity).SequenceEqual(sorted.Select(f => (f.FullName, f.Role, f.CanSelect))))
+        {
+            Rebuild();
+            return;
+        }
+
+        foreach (var (item, folder) in shown.Zip(sorted))
+        {
+            item.Unread = folder.Unread;
+        }
+
+        UpdateAccountUnread(accountId);
+        UpdateInboxUnread();
+
+        static (string, FolderRole, bool) Identity(NavItemViewModel item) => (item.Folder!.FullName, item.Role, item.CanSelect);
+    }
+
+    private void SetUnread(string accountId, string folder, int unread)
+    {
+        if (_all.FirstOrDefault(i => i.AccountId == accountId && i.Folder?.FullName == folder) is { } item && item.Unread != unread)
+        {
+            item.Unread = unread;
+            UpdateAccountUnread(accountId);
+            UpdateInboxUnread();
         }
     }
 
@@ -506,11 +654,6 @@ public sealed partial class MailboxViewModel : ObservableObject
             UpdateAccountUnread(accountId);
         }
 
-        if (folder == "INBOX" && _all.FirstOrDefault(i => i.IsUnified) is { } unified)
-        {
-            unified.Unread = Math.Max(0, unified.Unread + delta);
-        }
-
         UpdateInboxUnread();
     }
 
@@ -521,8 +664,14 @@ public sealed partial class MailboxViewModel : ObservableObject
     [ObservableProperty]
     public partial int InboxUnread { get; private set; }
 
-    private void UpdateInboxUnread() =>
+    private void UpdateInboxUnread()
+    {
         InboxUnread = _all.Where(i => !i.IsUnified && i.Role == FolderRole.Inbox && i.CanSelect).Sum(i => i.Unread);
+        if (_all.FirstOrDefault(i => i.IsUnified) is { } unified)
+        {
+            unified.Unread = InboxUnread;
+        }
+    }
 
     /// <summary>Compte replié : sa ligne montre les non lus de ses dossiers (sans Indésirables ni Corbeille) ; déplié : rien.</summary>
     private void UpdateAccountUnread(string accountId)
