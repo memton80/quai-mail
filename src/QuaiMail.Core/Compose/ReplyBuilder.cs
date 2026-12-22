@@ -15,13 +15,18 @@ public static class ReplyBuilder
     /// <summary>« TR: objet » (préfixe français des transferts).</summary>
     public static string ForwardSubject(string subject) => Prefixed("TR: ", subject, ["tr:", "tr :", "fw:", "fwd:"]);
 
-    /// <summary>Réponse à l'expéditeur (ou à l'adresse de réponse qu'il demande) ; à tous : plus les autres destinataires, sauf soi.</summary>
+    /// <summary>
+    /// Réponse à l'expéditeur (ou à l'adresse de réponse qu'il demande) ; à tous : plus les autres destinataires, sauf
+    /// soi. Mail envoyé par soi-même (relance depuis « Envoyés ») : la réponse va à ses destinataires ; s'il n'y en a pas
+    /// d'autre (note à soi-même), elle revient à soi. « À » n'est donc jamais vide.
+    /// </summary>
     public static Draft Reply(MessageContent original, Account account, bool all)
     {
         var self = account.Address;
-        var to = original.ReplyToAddresses.Count > 0
-            ? original.ReplyToAddresses.ToList()
-            : [new MailboxAddress(original.FromName, original.FromAddress)];
+        var sender = new MailboxAddress(original.FromName, original.FromAddress);
+        var to = original.ReplyToAddresses.Any(a => !IsSelf(a, self)) ? original.ReplyToAddresses.ToList()
+            : IsSelf(sender, self) ? [.. original.ToAddresses]
+            : [sender];
         var cc = new List<MailboxAddress>();
         if (all)
         {
@@ -29,11 +34,12 @@ public static class ReplyBuilder
             cc.AddRange(original.CcAddresses);
         }
 
+        var recipients = Distinct(to, self, []).ToList();
         return new Draft
         {
             AccountId = account.Id,
             Kind = all ? DraftKind.ReplyAll : DraftKind.Reply,
-            To = Recipients.Format(Distinct(to, self, [])),
+            To = Recipients.Format(recipients.Count > 0 ? recipients : [sender]),
             Cc = Recipients.Format(Distinct(cc, self, to)),
             Subject = ReplySubject(original.Subject),
             Body = "\n\n" + Quote(original),
@@ -84,6 +90,9 @@ public static class ReplyBuilder
 
         return references;
     }
+
+    private static bool IsSelf(MailboxAddress address, string self) =>
+        string.Equals(address.Address, self, StringComparison.OrdinalIgnoreCase);
 
     private static IEnumerable<MailboxAddress> Distinct(IEnumerable<MailboxAddress> addresses, string self, IEnumerable<MailboxAddress> already)
     {

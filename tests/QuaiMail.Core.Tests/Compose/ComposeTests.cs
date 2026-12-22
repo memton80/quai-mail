@@ -69,6 +69,35 @@ public sealed class ComposeTests
     }
 
     [Fact]
+    public void A_reply_to_a_mail_sent_by_oneself_goes_to_its_recipients()
+    {
+        // Relancer quelqu'un depuis « Envoyés » : l'expéditeur, c'est soi ; la réponse va aux destinataires du mail.
+        var original = SentByAlice(["lea@example.org", "ALICE@example.org"], ["jean@example.org"]);
+
+        var reply = ReplyBuilder.Reply(original, Alice, all: false);
+        var all = ReplyBuilder.Reply(original, Alice, all: true);
+
+        Assert.Equal("lea@example.org", reply.To);
+        Assert.Equal(string.Empty, reply.Cc);
+        Assert.Equal("lea@example.org", all.To);
+        Assert.Equal("jean@example.org", all.Cc);
+    }
+
+    [Fact]
+    public void A_reply_to_a_note_to_oneself_goes_back_to_oneself()
+    {
+        Assert.Equal("Alice Martin <alice@example.org>", ReplyBuilder.Reply(SentByAlice(["alice@example.org"], []), Alice, all: false).To);
+        Assert.Equal("Alice Martin <alice@example.org>", ReplyBuilder.Reply(SentByAlice([], []), Alice, all: true).To);
+    }
+
+    private static MessageContent SentByAlice(string[] to, string[] cc)
+    {
+        var message = new MimeMessage([new MailboxAddress("Alice Martin", "Alice@Example.org".ToLowerInvariant())], to.Select(a => new MailboxAddress(string.Empty, a)), "Relance", new TextPart("plain") { Text = "Alors ?" });
+        message.Cc.AddRange(cc.Select(a => new MailboxAddress(string.Empty, a)));
+        return MessageContent.FromMime(8, message);
+    }
+
+    [Fact]
     public void A_forward_carries_the_original_headers_and_text()
     {
         var draft = ReplyBuilder.Forward(Original(replyTo: null), Alice);
