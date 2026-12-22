@@ -17,7 +17,10 @@ public sealed record CleanedHtml(string Html, int BlockedImages);
 public static class HtmlCleaner
 {
     /// <summary>Hôte local qui sert la page du mail et ses images jointes (jamais un vrai serveur : <c>.example</c> est réservé).</summary>
-    public const string MessageHost = "message.quaimail.example";
+    public const string MessageHost = "message." + LocalDomain;
+
+    /// <summary>Domaine des pages servies par Quai Mail lui-même (« .example » n'existe pas sur Internet).</summary>
+    public const string LocalDomain = "quaimail.example";
 
     public const string MessageOrigin = "https://" + MessageHost;
 

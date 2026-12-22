@@ -653,6 +653,23 @@ public sealed partial class MailViewModelsTests : IDisposable
         Assert.Empty(Launcher.Opened);
     }
 
+    /// <summary>
+    /// Deux mails montrés coup sur coup : l'affichage signale la page du premier, abandonnée, comme une adresse à ouvrir.
+    /// </summary>
+    [Theory]
+    [InlineData("https://message.quaimail.example/page/40")]
+    [InlineData("https://reader.quaimail.example/mail.css")]
+    public async Task The_reading_page_itself_is_never_offered_as_a_link(string url)
+    {
+        var (mailbox, _) = await OpenInboxAsync();
+        _dialogs.ConfirmAnswer = true;
+
+        Assert.False(await mailbox.Reader.OpenLinkAsync(new Uri(url)));
+
+        Assert.Empty(_dialogs.Confirmations);
+        Assert.Empty(Launcher.Opened);
+    }
+
     [Fact]
     public async Task A_link_opens_in_the_browser_only_after_showing_its_real_address()
     {

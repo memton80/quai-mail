@@ -557,6 +557,12 @@ public sealed partial class ReaderViewModel : ObservableObject
             return false;
         }
 
+        if (uri.Host.EndsWith("." + HtmlCleaner.LocalDomain, StringComparison.OrdinalIgnoreCase))
+        {
+            // La page d'un mail, abandonnée pour le suivant avant d'être affichée : l'affichage la signale comme un lien.
+            return false;
+        }
+
         if (uri.Scheme == "mailto" && Compose is { } compose && Core.Compose.MailtoLink.TryParse(uri.OriginalString, out var link))
         {
             return await compose(link, _account?.Id);
