@@ -14,17 +14,17 @@
   · Gratuit · Sans compte · Sans publicité
 </p>
 
-> **Projet en cours de construction.** Version 0.8 : comptes IMAP / SMTP (réglages détectés, mot de passe dans le coffre de Windows), lecture sûre avec **expéditeurs sûrs et mode méfiant** contre l'hameçonnage, pièces jointes vérifiées par Windows (antivirus, SmartScreen), écriture, mails signés avec OpenPGP (votre clé GnuPG / Kleopatra), recherche, corbeille, réception en direct avec notifications, boîte de réception unifiée, comptes repliables, liens mail. À venir : Gmail et Outlook.com par le navigateur (sans mot de passe).
+> **Version 0.15.** Quai Mail lit, écrit, range et cherche vos mails, avec ou sans connexion. À venir : Gmail et Outlook.com par leur page de connexion officielle. En attendant, Gmail, Yahoo et iCloud fonctionnent avec un mot de passe d'application ; Outlook.com et Hotmail, pas encore.
 
-## Ce que sera Quai Mail
+## Ce que fait Quai Mail
 
-- Comptes IMAP / SMTP, plusieurs comptes, dossiers, recherche.
-- Lire, répondre, transférer, pièces jointes, brouillons enregistrés en local.
-- Mails signés avec OpenPGP (GPG) : votre clé existante, importée en un clic, sans rien installer de plus.
-- Application Windows native (WinUI 3). Le corps des mails est affiché par un WebView2 **verrouillé** : pas de JavaScript, images distantes bloquées par défaut, aucun lien suivi sans votre accord.
-- Expéditeurs sûrs et **mode méfiant** pour les autres : expéditeur usurpé (DMARC / SPF / DKIM), domaine sosie, lien trompeur signalés, sans rien envoyer sur Internet. Pièces jointes enregistrées avec la marque du web : antivirus et SmartScreen de Windows.
-- **Aucune publicité, aucun pistage, aucun compte à créer.** Quai Mail ne parle qu'à vos serveurs mail et à GitHub, pour savoir s'il existe une nouvelle version (désactivable).
-- Mots de passe gardés dans le coffre de Windows. À venir : Gmail et Outlook.com par leur page de connexion officielle, sans que Quai Mail voie votre mot de passe.
+- **Vos comptes** IMAP / SMTP, autant que vous voulez : réglages trouvés tout seuls, boîte de réception commune, alias et signature par compte. Mots de passe dans le coffre de Windows.
+- **Lire** : nouveaux mails en direct et notifications, conversations groupées, tri, filtres, recherche dans tous les dossiers, mails déjà lus disponibles hors connexion, impression, fenêtre séparée, invitations d'agenda.
+- **Lire sans risque** : le corps des mails est affiché par un WebView2 **verrouillé** (pas de JavaScript, images distantes bloquées, aucun lien suivi sans votre accord). Les expéditeurs que vous ne connaissez pas sont lus en **mode méfiant** : adresse usurpée, domaine sosie ou lien trompeur signalés, sans rien envoyer sur Internet. Les pièces jointes sont vérifiées par l'antivirus et SmartScreen de Windows.
+- **Écrire** : gras, listes et images, carnet d'adresses, pièces jointes par glisser-déposer, envoi programmé, quelques secondes pour annuler un envoi, brouillons jamais perdus. Rien ne part sans un clic sur **Envoyer**.
+- **Ranger** : dossiers, archives, étoiles, règles de tri, expéditeurs bloqués, et un bouton **Annuler** après une suppression ou un déplacement.
+- **Signer** vos mails avec OpenPGP (votre clé GnuPG ou Kleopatra, copiée en un clic) et vérifier ceux que vous recevez.
+- **Aucune publicité, aucun pistage, aucun compte à créer.** Le détail des connexions est dans [le guide](docs/GUIDE.md#connexions).
 
 ## Toujours à jour, en un clic
 
@@ -41,7 +41,7 @@ Fonctionne sur Windows 10 et Windows 11. Une version portable (zip, sans install
 
 ## En savoir plus
 
-- [Le guide](docs/GUIDE.md) : la fenêtre, les réglages, les mises à jour, où sont vos données, les limites actuelles.
+- [Le guide](docs/GUIDE.md) : tout ce que sait faire Quai Mail, les raccourcis, les réglages, où sont vos données, les limites actuelles.
 - [Pour les développeurs](docs/DEVELOPPEMENT.md) : organisation du code, tests, compilation, publication.
 - [Consignes du projet](CLAUDE.md) · [Décisions techniques](docs/DECISIONS.md) · [Mission de départ](docs/PROMPT-CLAUDE-CODE.md)
 - Une idée, un bug ? [Ouvrez un ticket](https://github.com/memton80/quai-mail/issues).
