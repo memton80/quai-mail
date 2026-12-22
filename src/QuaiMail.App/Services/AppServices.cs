@@ -148,7 +148,11 @@ internal static class AppServices
             provider.GetRequiredService<MailCache>(),
             provider.GetRequiredService<IAttachmentSafety>(),
             provider.GetRequiredService<TrustedSenders>(),
-            provider.GetRequiredService<SignatureChecker>());
+            provider.GetRequiredService<SignatureChecker>(),
+            provider.GetRequiredService<IUnsubscriber>());
+
+        // Désabonnement en un clic, sur demande seulement ; aucun réseau pendant les tests de fumée.
+        services.AddSingleton<IUnsubscriber>(provider => new OneClickUnsubscriber(testing ? new NoNetworkHandler() : null, provider.GetService<ILogger<OneClickUnsubscriber>>()));
 
         // Le volet de lecture, et un view-model de plus par mail ouvert dans sa propre fenêtre.
         services.AddSingleton(CreateReader);

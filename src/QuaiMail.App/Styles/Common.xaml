@@ -622,6 +622,10 @@
         <Setter Property="IsTextSelectionEnabled" Value="True" />
     </Style>
 
+    <Style x:Key="ReaderLinkStyle" TargetType="HyperlinkButton">
+        <Setter Property="Padding" Value="0,4" />
+    </Style>
+
     <Style
         x:Key="ReaderActionButtonStyle"
         BasedOn="{StaticResource DefaultButtonStyle}"

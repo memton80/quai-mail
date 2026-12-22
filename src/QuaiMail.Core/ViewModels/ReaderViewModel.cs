@@ -36,6 +36,7 @@ public sealed partial class ReaderViewModel : ObservableObject
     private readonly IAttachmentSafety? _safety;
     private readonly TrustedSenders? _trusted;
     private readonly SignatureChecker? _signatures;
+    private readonly IUnsubscriber? _unsubscriber;
     private IReadOnlySet<string> _deceptiveHosts = new HashSet<string>();
     private CancellationTokenSource? _loading;
     private Account? _account;
@@ -57,8 +58,10 @@ public sealed partial class ReaderViewModel : ObservableObject
         Cache.MailCache? cache = null,
         IAttachmentSafety? safety = null,
         TrustedSenders? trusted = null,
-        SignatureChecker? signatures = null)
+        SignatureChecker? signatures = null,
+        IUnsubscriber? unsubscriber = null)
     {
+        _unsubscriber = unsubscriber;
         _mail = mail;
         _loader = new MessageLoader(mail, cache);
         _signatures = signatures;
@@ -227,6 +230,10 @@ public sealed partial class ReaderViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsDraft { get; set; }
 
+    /// <summary>Mail d'une liste de diffusion : « Se désabonner » est proposé.</summary>
+    [ObservableProperty]
+    public partial bool CanUnsubscribe { get; set; }
+
     /// <summary>Mail du dossier Indésirables : « Ce n'est pas un indésirable » remplace « Indésirable ».</summary>
     [ObservableProperty]
     public partial bool IsJunk { get; set; }
@@ -325,6 +332,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         ResetSender();
         ResetSignature();
         ExplainEncryption(null);
+        CanUnsubscribe = false;
         SetPage(string.Empty);
 
         IsLoading = true;
@@ -360,6 +368,7 @@ public sealed partial class ReaderViewModel : ObservableObject
             HasSeveralAttachments = Attachments.Count > 1;
             ExplainEncryption(content);
             EvaluateSender();
+            CanUnsubscribe = content.Unsubscribe is not null && RoleOf(account, folder) is not (FolderRole.Sent or FolderRole.Drafts);
             Render();
 
             // Signature OpenPGP : vérifiée à part (la clé peut devoir être demandée au serveur de clés).
@@ -531,6 +540,49 @@ public sealed partial class ReaderViewModel : ObservableObject
         }
 
         return path;
+    }
+
+    /// <summary>
+    /// « Se désabonner », toujours après confirmation. En un clic si la liste le permet et que le serveur de réception a
+    /// confirmé l'expéditeur (sinon un faux mail ferait appeler n'importe quelle adresse) ; à défaut la page de la liste, ou un
+    /// mail prêt que l'utilisateur envoie lui-même.
+    /// </summary>
+    [RelayCommand]
+    public async Task UnsubscribeAsync()
+    {
+        if (Content is not { Unsubscribe: { } way } content || _account is not { } account)
+        {
+            return;
+        }
+
+        SaveStatus = null;
+        if (way.OneClick is { } address && _unsubscriber is not null && Sender != SenderStatus.Spoofed && IsAuthenticated(content, account))
+        {
+            if (!await _dialogs.ConfirmAsync(_strings.Get("Unsubscribe_Title"), _strings.Format("Unsubscribe_Message", content.From, address.Host), _strings.Get("Unsubscribe_Confirm")))
+            {
+                return;
+            }
+
+            var accepted = await _unsubscriber.UnsubscribeAsync(address);
+            if (ReferenceEquals(Content, content))
+            {
+                SaveStatus = _strings.Format(accepted ? "Unsubscribe_Done" : "Unsubscribe_Refused", address.Host);
+            }
+
+            if (accepted)
+            {
+                return;
+            }
+        }
+
+        if (way.Page is { } page)
+        {
+            await OpenLinkAsync(page);
+        }
+        else if (way.Mail is { } mail && Compose is { } compose)
+        {
+            await compose(mail, account.Id);
+        }
     }
 
     /// <summary>« Agrandir le texte » (Ctrl +) : pour tous les mails, gardé dans les réglages.</summary>
@@ -756,6 +808,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         HasMessage = false;
         IsDraft = false;
         IsJunk = false;
+        CanUnsubscribe = false;
         IsLoading = false;
         ErrorMessage = null;
         BlockedImages = 0;
@@ -915,9 +968,13 @@ public sealed partial class ReaderViewModel : ObservableObject
             return true;
         }
 
-        return content.Authentication == AuthenticationVerdict.Passed
-            && (content.AuthenticationOnTop || KnownProviders.AlwaysNotesAuthentication(account.Imap.Host));
+        return IsAuthenticated(content, account);
     }
+
+    /// <summary>Expéditeur confirmé par le serveur de réception, dans un en-tête que l'expéditeur n'a pas pu écrire.</summary>
+    private static bool IsAuthenticated(MessageContent content, Account account) =>
+        content.Authentication == AuthenticationVerdict.Passed
+        && (content.AuthenticationOnTop || KnownProviders.AlwaysNotesAuthentication(account.Imap.Host));
 
     private FolderRole RoleOf(Account account, string? folder) =>
         _cache?.GetFolders(account.Id).FirstOrDefault(f => f.FullName == folder)?.Role ?? FolderRole.None;

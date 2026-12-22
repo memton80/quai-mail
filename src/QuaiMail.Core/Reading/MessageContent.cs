@@ -62,6 +62,7 @@ public sealed class MessageContent
         Authentication = Safety.MessageSafety.Authentication(message);
         AuthenticationOnTop = Safety.MessageSafety.ResultsAreOnTop(message);
         Links = Safety.MessageSafety.Links(Html);
+        Unsubscribe = UnsubscribeInfo.From(message);
 
         _images = message.BodyParts
             .OfType<MimePart>()
@@ -154,6 +155,9 @@ public sealed class MessageContent
 
     /// <summary>Le serveur de réception n'a pas pu confirmer l'expéditeur.</summary>
     public bool AuthenticationFailed => Authentication == Safety.AuthenticationVerdict.Failed;
+
+    /// <summary>Façons de se désabonner de la liste d'où vient ce mail (<c>null</c> : ce n'est pas une liste, ou elle ne le dit pas).</summary>
+    public UnsubscribeInfo? Unsubscribe { get; }
 
     /// <summary>Liens http et https du corps HTML, avec leur texte visible.</summary>
     public IReadOnlyList<Safety.MailLink> Links { get; }

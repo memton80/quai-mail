@@ -1360,7 +1360,7 @@ public sealed partial class MailViewModelsTests : IDisposable
         new(_accounts, _credentials, _mail, _cache, _shell, new MessageListViewModel(_mail, _cache, new KeyStrings(), new FixedTime(Now)), Reader(), _dialogs, new KeyStrings(), settings: _settings);
 
     private ReaderViewModel Reader() =>
-        new(_mail, _settings, _dialogs, Files, Launcher, new KeyStrings(), new QuaiMail.Core.Reading.ReaderTemplate(File.ReadAllText(Reading.HtmlCleanerTests.TemplatePath())), null, _cache, Safety, Trusted, _signatures);
+        new(_mail, _settings, _dialogs, Files, Launcher, new KeyStrings(), new QuaiMail.Core.Reading.ReaderTemplate(File.ReadAllText(Reading.HtmlCleanerTests.TemplatePath())), null, _cache, Safety, Trusted, _signatures, _unsubscriber);
 
     private SignatureChecker? _signatures;
 

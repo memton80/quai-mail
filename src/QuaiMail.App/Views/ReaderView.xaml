@@ -184,6 +184,11 @@
                     Text="{x:Bind ui:UiHelpers.CopyRecipients(Reader.Cc), Mode=OneWay}"
                     Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.HasCc), Mode=OneWay}" />
                 <TextBlock Style="{StaticResource ReaderMetaStyle}" Text="{x:Bind Reader.DateText, Mode=OneWay}" />
+                <HyperlinkButton
+                    Command="{x:Bind Reader.UnsubscribeCommand}"
+                    Content="{l:Str Key=Reader_Unsubscribe}"
+                    Style="{StaticResource ReaderLinkStyle}"
+                    Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.CanUnsubscribe), Mode=OneWay}" />
             </StackPanel>
         </StackPanel>
 
