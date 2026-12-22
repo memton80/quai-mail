@@ -29,6 +29,9 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
     private readonly RemoteCertificateValidationCallback _certificateValidation;
     private readonly ConcurrentDictionary<string, Session> _sessions = new();
 
+    /// <summary>Mails marqués \\Deleted par Quai Mail et pas encore effacés (serveur sans UIDPLUS), par compte et dossier.</summary>
+    private readonly ConcurrentDictionary<(string Account, string Folder), HashSet<uint>> _marked = new();
+
     public MailKitMailService(ICredentialStore credentials, ILogger<MailKitMailService>? logger = null, AccessTokens? tokens = null)
         : this(credentials, logger, null, tokens)
     {
@@ -107,12 +110,14 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             var mailFolder = await OpenAsync(client, folder, FolderAccess.ReadOnly, ct).ConfigureAwait(false);
             try
             {
-                if (filter != ReadFilter.All)
+                // Un mail marqué \Deleted attend d'être effacé (serveur sans UIDPLUS, autre logiciel) : il n'est plus montré.
+                var count = mailFolder.Count;
+                if (filter != ReadFilter.All
+                    || (count > 0 && (await mailFolder.SearchAsync(MailKit.Search.SearchQuery.Deleted, ct).ConfigureAwait(false)).Count > 0))
                 {
-                    return await FilteredPageAsync(mailFolder, skip, take, filter, ct).ConfigureAwait(false);
+                    return await SearchedPageAsync(mailFolder, skip, take, filter, ct).ConfigureAwait(false);
                 }
 
-                var count = mailFolder.Count;
                 var last = count - 1 - skip;
                 if (last < 0)
                 {
@@ -138,24 +143,30 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
     }
 
     /// <summary>
-    /// Page filtrée : UID SEARCH (UNSEEN ou SEEN) côté serveur, du plus grand UID (le plus récent) au plus petit, puis
-    /// les en-têtes de la page seulement.
+    /// Page cherchée : UID SEARCH (UNSEEN ou SEEN avec un filtre, et UNDELETED) côté serveur, du plus grand UID (le plus
+    /// récent) au plus petit, puis les en-têtes de la page seulement.
     /// </summary>
-    private static async Task<MessagePage> FilteredPageAsync(IMailFolder mailFolder, int skip, int take, ReadFilter filter, CancellationToken cancellationToken)
+    private static async Task<MessagePage> SearchedPageAsync(IMailFolder mailFolder, int skip, int take, ReadFilter filter, CancellationToken cancellationToken)
     {
-        var query = filter == ReadFilter.Unread ? MailKit.Search.SearchQuery.NotSeen : MailKit.Search.SearchQuery.Seen;
+        var query = filter switch
+        {
+            ReadFilter.Unread => MailKit.Search.SearchQuery.NotSeen.And(MailKit.Search.SearchQuery.NotDeleted),
+            ReadFilter.Read => MailKit.Search.SearchQuery.Seen.And(MailKit.Search.SearchQuery.NotDeleted),
+            _ => MailKit.Search.SearchQuery.NotDeleted,
+        };
+        var next = mailFolder.UidNext?.Id ?? 0;
         var uids = await mailFolder.SearchAsync(query, cancellationToken).ConfigureAwait(false);
         var page = uids.OrderByDescending(u => u.Id).Skip(skip).Take(take).ToList();
         if (page.Count == 0)
         {
-            return new MessagePage(mailFolder.UidValidity, uids.Count, []);
+            return new MessagePage(mailFolder.UidValidity, uids.Count, []) { UidNext = next };
         }
 
         var request = new FetchRequest(
             MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Flags
             | MessageSummaryItems.InternalDate | MessageSummaryItems.Size);
         var summaries = await mailFolder.FetchAsync(page, request, cancellationToken).ConfigureAwait(false);
-        return new MessagePage(mailFolder.UidValidity, uids.Count, [.. summaries.Select(ToHeader).OrderByDescending(h => h.Uid)]);
+        return new MessagePage(mailFolder.UidValidity, uids.Count, [.. summaries.Select(ToHeader).OrderByDescending(h => h.Uid)]) { UidNext = next };
     }
 
     public Task<FolderStates> GetStatesAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default) =>
@@ -170,7 +181,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
                 }
 
                 var summaries = await mailFolder.FetchAsync(Ids(uids), new FetchRequest(MessageSummaryItems.UniqueId | MessageSummaryItems.Flags), ct).ConfigureAwait(false);
-                return new FolderStates(mailFolder.UidValidity, [.. summaries.Select(ToState)]);
+                return new FolderStates(mailFolder.UidValidity, [.. summaries.Where(s => s.Flags?.HasFlag(MessageFlags.Deleted) != true).Select(ToState)]);
             }
             finally
             {
@@ -296,14 +307,38 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
                 return null;
             }
 
-            var uid = await drafts.AppendAsync(new AppendRequest(message, MessageFlags.Draft | MessageFlags.Seen), ct).ConfigureAwait(false);
+            var appended = await drafts.AppendAsync(new AppendRequest(message, MessageFlags.Draft | MessageFlags.Seen), ct).ConfigureAwait(false);
+
+            // Sans UIDPLUS, le serveur ne dit pas l'UID de la copie : retrouvée par son Message-Id, sinon elle ne pourrait
+            // plus être remplacée et les brouillons s'empileraient.
+            var uid = appended?.Id ?? await FindByMessageIdAsync(client, drafts, message.MessageId, ct).ConfigureAwait(false);
             if (previous is { Uid: { } old } && previous.Folder == drafts.FullName)
             {
-                await RemoveAsync(client, drafts, [old], ct).ConfigureAwait(false);
+                await RemoveAsync(client, account, drafts, [old], ct).ConfigureAwait(false);
             }
 
-            return (ServerCopy?)new ServerCopy(drafts.FullName, uid?.Id);
+            return (ServerCopy?)new ServerCopy(drafts.FullName, uid);
         }, cancellationToken);
+
+    /// <summary>UID du mail le plus récent qui porte ce Message-Id, <c>null</c> s'il n'y en a pas.</summary>
+    private static async Task<uint?> FindByMessageIdAsync(ImapClient client, IMailFolder folder, string? messageId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(messageId))
+        {
+            return null;
+        }
+
+        await folder.OpenAsync(FolderAccess.ReadOnly, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var found = await folder.SearchAsync(MailKit.Search.SearchQuery.HeaderContains("Message-Id", messageId), cancellationToken).ConfigureAwait(false);
+            return found.Count == 0 ? null : found.Max(u => u.Id);
+        }
+        finally
+        {
+            await CloseAsync(client, folder).ConfigureAwait(false);
+        }
+    }
 
     public Task DeleteDraftAsync(Account account, ServerCopy copy, CancellationToken cancellationToken = default) =>
         WithImapAsync(account, async (client, ct) =>
@@ -311,7 +346,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             if (copy.Uid is { } uid)
             {
                 var folder = await client.GetFolderAsync(copy.Folder, ct).ConfigureAwait(false);
-                await RemoveAsync(client, folder, [uid], ct).ConfigureAwait(false);
+                await RemoveAsync(client, account, folder, [uid], ct).ConfigureAwait(false);
             }
 
             return true;
@@ -326,7 +361,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             if (uids.Count > 0)
             {
                 var destination = await FolderAsync(client, target, ct).ConfigureAwait(false);
-                await MoveManyAsync(client, folder, uids, destination, ct).ConfigureAwait(false);
+                await MoveManyAsync(client, account, folder, uids, destination, ct).ConfigureAwait(false);
             }
 
             return true;
@@ -346,7 +381,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
 
             if (uids.Count > 0)
             {
-                await MoveManyAsync(client, folder, uids, trash, ct).ConfigureAwait(false);
+                await MoveManyAsync(client, account, folder, uids, trash, ct).ConfigureAwait(false);
             }
 
             return true;
@@ -360,7 +395,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
         {
             if (uids.Count > 0)
             {
-                await RemoveAsync(client, await FolderAsync(client, folder, ct).ConfigureAwait(false), uids, ct).ConfigureAwait(false);
+                await RemoveAsync(client, account, await FolderAsync(client, folder, ct).ConfigureAwait(false), uids, ct).ConfigureAwait(false);
             }
 
             return true;
@@ -375,7 +410,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
                 var query = MailKit.Search.SearchQuery.SubjectContains(text)
                     .Or(MailKit.Search.SearchQuery.FromContains(text))
                     .Or(MailKit.Search.SearchQuery.BodyContains(text));
-                var uids = await mailFolder.SearchAsync(query, ct).ConfigureAwait(false);
+                var uids = await mailFolder.SearchAsync(query.And(MailKit.Search.SearchQuery.NotDeleted), ct).ConfigureAwait(false);
                 var newest = uids.OrderByDescending(u => u.Id).Take(limit).ToList();
                 if (newest.Count == 0)
                 {
@@ -425,15 +460,24 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
     }
 
     /// <summary>
-    /// MOVE si le serveur le permet ; sinon MailKit copie, marque \\Deleted et n'efface que ces mails (UIDPLUS). Une
-    /// longue sélection part en une commande (MailKit la découpe si la ligne devient trop longue pour le serveur).
+    /// MOVE si le serveur le permet ; sinon copie, puis effacement de ces seuls mails (<see cref="PurgeAsync"/>, plutôt que
+    /// le repli de MailKit, qui démarque les mails \\Deleted des autres logiciels le temps d'un EXPUNGE général). Une longue
+    /// sélection part en une commande (MailKit la découpe si la ligne devient trop longue pour le serveur).
     /// </summary>
-    private static async Task MoveManyAsync(ImapClient client, string folder, IReadOnlyList<uint> uids, IMailFolder destination, CancellationToken cancellationToken)
+    private async Task MoveManyAsync(ImapClient client, Account account, string folder, IReadOnlyList<uint> uids, IMailFolder destination, CancellationToken cancellationToken)
     {
         var source = await OpenAsync(client, folder, FolderAccess.ReadWrite, cancellationToken).ConfigureAwait(false);
         try
         {
-            await source.MoveToAsync(Ids(uids), new MoveRequest(destination), cancellationToken).ConfigureAwait(false);
+            if (client.Capabilities.Contains(ImapCapability.Move))
+            {
+                await source.MoveToAsync(Ids(uids), new MoveRequest(destination), cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await source.CopyToAsync(Ids(uids), new CopyRequest(destination), cancellationToken).ConfigureAwait(false);
+                await PurgeAsync(client, account, source, uids, cancellationToken).ConfigureAwait(false);
+            }
         }
         finally
         {
@@ -441,26 +485,43 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
         }
     }
 
-    /// <summary>
-    /// Retire ces seuls mails (le brouillon remplacé, une sélection supprimée pour de bon) : drapeau \\Deleted, puis
-    /// UID EXPUNGE de ces seuls UID si le serveur le permet (UIDPLUS). Jamais d'EXPUNGE général : un autre mail marqué
-    /// supprimé ailleurs n'est pas touché.
-    /// </summary>
-    private static async Task RemoveAsync(ImapClient client, IMailFolder folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken)
+    /// <summary>Retire ces seuls mails (le brouillon remplacé, une sélection supprimée pour de bon).</summary>
+    private async Task RemoveAsync(ImapClient client, Account account, IMailFolder folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken)
     {
         await folder.OpenAsync(FolderAccess.ReadWrite, cancellationToken).ConfigureAwait(false);
         try
         {
-            var ids = Ids(uids);
-            await folder.StoreAsync(ids, new StoreFlagsRequest(StoreAction.Add, MessageFlags.Deleted), cancellationToken).ConfigureAwait(false);
-            if (client.Capabilities.Contains(ImapCapability.UidPlus))
-            {
-                await folder.ExpungeAsync(ids, new ExpungeRequest(), cancellationToken).ConfigureAwait(false);
-            }
+            await PurgeAsync(client, account, folder, uids, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             await CloseAsync(client, folder).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Efface ces seuls mails du dossier ouvert : drapeau \\Deleted, puis UID EXPUNGE de ces seuls UID (UIDPLUS). Un
+    /// serveur sans UIDPLUS n'a que l'EXPUNGE général, qui emporte tous les mails marqués \\Deleted : il n'est demandé que
+    /// si les seuls marqués le sont par Quai Mail. Sinon les nôtres restent marqués (Quai Mail ne les montre plus) jusqu'à
+    /// la prochaine occasion : aucun autre mail n'est jamais effacé.
+    /// </summary>
+    private async Task PurgeAsync(ImapClient client, Account account, IMailFolder folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken)
+    {
+        var ids = Ids(uids);
+        await folder.StoreAsync(ids, new StoreFlagsRequest(StoreAction.Add, MessageFlags.Deleted), cancellationToken).ConfigureAwait(false);
+        if (client.Capabilities.Contains(ImapCapability.UidPlus))
+        {
+            await folder.ExpungeAsync(ids, new ExpungeRequest(), cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var ours = _marked.GetOrAdd((account.Id, folder.FullName), _ => []);
+        ours.UnionWith(uids);
+        var marked = await folder.SearchAsync(MailKit.Search.SearchQuery.Deleted, cancellationToken).ConfigureAwait(false);
+        if (marked.All(u => ours.Contains(u.Id)))
+        {
+            await folder.ExpungeAsync(cancellationToken).ConfigureAwait(false);
+            ours.Clear();
         }
     }
 

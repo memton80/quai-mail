@@ -5,7 +5,7 @@ using QuaiMail.Core.Tests.Support;
 namespace QuaiMail.Core.Tests.Mail;
 
 /// <summary>Le vrai service (MailKit) contre des faux serveurs IMAP / SMTP locaux en TLS : jamais de vrai compte.</summary>
-public sealed class MailKitMailServiceTests : IAsyncLifetime
+public sealed partial class MailKitMailServiceTests : IAsyncLifetime
 {
     private static readonly DateTimeOffset Newest = new(2026, 11, 25, 9, 30, 0, TimeSpan.FromHours(1));
 

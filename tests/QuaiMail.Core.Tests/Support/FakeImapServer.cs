@@ -59,6 +59,12 @@ public sealed partial class FakeImapServer : FakeServer
     /// <summary>Annonce IDLE (sinon le client doit interroger le serveur de lui-même).</summary>
     public bool SupportsIdle { get; set; } = true;
 
+    /// <summary>Annonce UIDPLUS ; sinon : pas d'UID donné après APPEND, pas d'UID EXPUNGE, seulement EXPUNGE (général).</summary>
+    public bool SupportsUidPlus { get; set; } = true;
+
+    /// <summary>Annonce MOVE ; sinon le client copie puis efface.</summary>
+    public bool SupportsMove { get; set; } = true;
+
     private readonly List<(Connection Connection, FakeFolder Folder)> _idlers = [];
 
     /// <summary>Nombre de connexions en IDLE en ce moment.</summary>
@@ -223,18 +229,34 @@ public sealed partial class FakeImapServer : FakeServer
 
                 case "APPEND" when authenticated && args.Count >= 3 && Find(args[1]) is { } target:
                     var appended = Append(target, args);
-                    await connection.WriteAsync($"{tag} OK [APPENDUID {target.UidValidity} {appended}] APPEND terminé\r\n", cancellationToken);
+                    await connection.WriteAsync($"{tag} OK {(SupportsUidPlus ? $"[APPENDUID {target.UidValidity} {appended}] " : string.Empty)}APPEND terminé\r\n", cancellationToken);
                     break;
 
-                case "UID MOVE" when selected is not null && args.Count >= 3 && Find(args[2]) is { } destination:
+                case "SEARCH" when selected is not null && args.Count >= 2:
+                    // Sans « UID » : numéros d'ordre dans le dossier.
+                    var byNumber = Criteria(args.Skip(1).ToList(), selected);
+                    var numbers = selected.Messages.Select((m, i) => (Mail: m, Number: i + 1)).Where(p => byNumber(p.Mail)).Select(p => p.Number.ToString(CultureInfo.InvariantCulture));
+                    await connection.WriteAsync($"* SEARCH {string.Join(' ', numbers)}\r\n{tag} OK SEARCH terminé\r\n", cancellationToken);
+                    break;
+
+                case "COPY" or "UID COPY" when selected is not null && args.Count >= 3 && Find(args[2]) is { } copyTo:
+                    var copyMax = selected.Messages.Count == 0 ? 0 : selected.Messages.Max(m => m.Uid);
+                    foreach (var copied in selected.Messages.Where((m, i) => command == "COPY" ? InSet(args[1], (uint)i + 1, (uint)selected.Messages.Count) : InSet(args[1], m.Uid, copyMax)).ToList())
+                    {
+                        copyTo.Messages.Add(copied with { Uid = NextUid(copyTo), Deleted = false });
+                    }
+
+                    await connection.WriteAsync($"{tag} OK {command} terminé\r\n", cancellationToken);
+                    break;
+
+                case "UID MOVE" when SupportsMove && selected is not null && args.Count >= 3 && Find(args[2]) is { } destination:
                     var moveMax = selected.Messages.Count == 0 ? 0 : selected.Messages.Max(m => m.Uid);
                     for (var i = selected.Messages.Count - 1; i >= 0; i--)
                     {
                         if (InSet(args[1], selected.Messages[i].Uid, moveMax))
                         {
                             var moved = selected.Messages[i];
-                            var newUid = destination.Messages.Count == 0 ? 1 : destination.Messages.Max(m => m.Uid) + 1;
-                            destination.Messages.Add(moved with { Uid = newUid });
+                            destination.Messages.Add(moved with { Uid = NextUid(destination) });
                             selected.Messages.RemoveAt(i);
                             await connection.WriteAsync($"* {i + 1} EXPUNGE\r\n", cancellationToken);
                         }
@@ -267,30 +289,13 @@ public sealed partial class FakeImapServer : FakeServer
                     await connection.WriteAsync($"{tag} OK IDLE terminé\r\n", cancellationToken);
                     break;
 
-                case "UID SEARCH" when selected is not null && args.Count >= 3 && args[1].Equals("UID", StringComparison.OrdinalIgnoreCase):
-                    var rangeMax = selected.Messages.Count == 0 ? 0 : selected.Messages.Max(m => m.Uid);
-                    var inRange = selected.Messages.Where(m => InSet(args[2], m.Uid, rangeMax)).Select(m => m.Uid.ToString(CultureInfo.InvariantCulture));
-                    await connection.WriteAsync($"* SEARCH {string.Join(' ', inRange)}\r\n{tag} OK UID SEARCH terminé\r\n", cancellationToken);
-                    break;
-
-                case "UID SEARCH" when selected is not null && args.Count == 2 && (args[1].Equals("SEEN", StringComparison.OrdinalIgnoreCase) || args[1].Equals("UNSEEN", StringComparison.OrdinalIgnoreCase)):
-                    // Filtre lu / non lu de la liste des mails.
-                    var wantSeen = args[1].Equals("SEEN", StringComparison.OrdinalIgnoreCase);
-                    var flagged = selected.Messages.Where(m => m.Seen == wantSeen).Select(m => m.Uid.ToString(CultureInfo.InvariantCulture));
-                    await connection.WriteAsync($"* SEARCH {string.Join(' ', flagged)}\r\n{tag} OK UID SEARCH terminé\r\n", cancellationToken);
-                    break;
-
-                case "UID SEARCH" when selected is not null:
-                    // Recherche simplifiée : un mail correspond si l'un des textes cherchés est dans son objet, son expéditeur ou son corps.
-                    var texts = Tokenize(rest).Skip(2).Where(t => !t.All(char.IsUpper) && !t.Equals("UTF-8", StringComparison.OrdinalIgnoreCase)).ToList();
-                    var found = selected.Messages
-                        .Where(m => texts.Any(t => m.Subject.Contains(t, StringComparison.OrdinalIgnoreCase) || m.FromName.Contains(t, StringComparison.OrdinalIgnoreCase)
-                            || Encoding.UTF8.GetString(m.Mime()).Contains(t, StringComparison.OrdinalIgnoreCase)))
-                        .Select(m => m.Uid.ToString(CultureInfo.InvariantCulture));
+                case "UID SEARCH" when selected is not null && args.Count >= 2:
+                    var matches = Criteria(args.Skip(1).ToList(), selected);
+                    var found = selected.Messages.Where(matches).Select(m => m.Uid.ToString(CultureInfo.InvariantCulture));
                     await connection.WriteAsync($"* SEARCH {string.Join(' ', found)}\r\n{tag} OK UID SEARCH terminé\r\n", cancellationToken);
                     break;
 
-                case "UID EXPUNGE" when selected is not null && args.Count >= 2:
+                case "UID EXPUNGE" when SupportsUidPlus && selected is not null && args.Count >= 2:
                     var max = selected.Messages.Count == 0 ? 0 : selected.Messages.Max(m => m.Uid);
                     for (var i = selected.Messages.Count - 1; i >= 0; i--)
                     {
@@ -302,6 +307,20 @@ public sealed partial class FakeImapServer : FakeServer
                     }
 
                     await connection.WriteAsync($"{tag} OK UID EXPUNGE terminé\r\n", cancellationToken);
+                    break;
+
+                case "EXPUNGE" when !SupportsUidPlus && selected is not null:
+                    // Sans UIDPLUS, c'est la seule façon d'effacer : tous les mails marqués \Deleted partent, quel que soit qui les a marqués.
+                    for (var i = selected.Messages.Count - 1; i >= 0; i--)
+                    {
+                        if (selected.Messages[i].Deleted)
+                        {
+                            await connection.WriteAsync($"* {i + 1} EXPUNGE\r\n", cancellationToken);
+                            selected.Messages.RemoveAt(i);
+                        }
+                    }
+
+                    await connection.WriteAsync($"{tag} OK EXPUNGE terminé\r\n", cancellationToken);
                     break;
 
                 case "EXPUNGE" when selected is not null:
@@ -323,7 +342,7 @@ public sealed partial class FakeImapServer : FakeServer
 
     private string Capabilities(Connection connection, bool authenticated) =>
         !connection.IsTls ? "IMAP4rev1 STARTTLS LOGINDISABLED"
-        : authenticated ? $"IMAP4rev1 UNSELECT UIDPLUS MOVE{(SupportsIdle ? " IDLE" : string.Empty)}"
+        : authenticated ? $"IMAP4rev1 UNSELECT{(SupportsUidPlus ? " UIDPLUS" : string.Empty)}{(SupportsMove ? " MOVE" : string.Empty)}{(SupportsIdle ? " IDLE" : string.Empty)}"
         : "IMAP4rev1 AUTH=PLAIN AUTH=XOAUTH2 SASL-IR";
 
     /// <summary>XOAUTH2 : « user=… ^Aauth=Bearer … ^A^A » en base64.</summary>
@@ -392,7 +411,7 @@ public sealed partial class FakeImapServer : FakeServer
                 continue;
             }
 
-            var flags = string.Join(' ', new[] { message.Seen ? "\\Seen" : null, message.Flagged ? "\\Flagged" : null }.OfType<string>());
+            var flags = string.Join(' ', new[] { message.Seen ? "\\Seen" : null, message.Flagged ? "\\Flagged" : null, message.Deleted ? "\\Deleted" : null, message.Draft ? "\\Draft" : null }.OfType<string>());
             var date = message.Date.ToString("ddd, dd MMM yyyy HH:mm:ss ", CultureInfo.InvariantCulture) + Offset(message.Date.Offset);
             var internalDate = message.Date.ToString("dd-MMM-yyyy HH:mm:ss ", CultureInfo.InvariantCulture) + Offset(message.Date.Offset);
             var at = message.FromAddress.IndexOf('@');
@@ -414,7 +433,7 @@ public sealed partial class FakeImapServer : FakeServer
         var bytes = Encoding.UTF8.GetBytes(raw);
         var mime = MimeKit.MimeMessage.Load(new MemoryStream(bytes));
         var from = mime.From.Mailboxes.FirstOrDefault();
-        var uid = folder.Messages.Count == 0 ? 1 : folder.Messages.Max(m => m.Uid) + 1;
+        var uid = NextUid(folder);
         folder.Messages.Add(new FakeMessage(uid, mime.Subject ?? string.Empty, from?.Name ?? string.Empty, from?.Address ?? "inconnu@example.org", mime.Date,
             Seen: flags.Contains("\\Seen", StringComparison.OrdinalIgnoreCase), Size: bytes.Length)
         {
@@ -422,6 +441,60 @@ public sealed partial class FakeImapServer : FakeServer
             Draft = flags.Contains("\\Draft", StringComparison.OrdinalIgnoreCase),
         });
         return uid;
+    }
+
+    private static uint NextUid(FakeFolder folder) => folder.Messages.Count == 0 ? 1 : folder.Messages.Max(m => m.Uid) + 1;
+
+    /// <summary>Critères de SEARCH (RFC 3501) : tous doivent être vrais ; NOT, OR et parenthèses compris.</summary>
+    private static Func<FakeMessage, bool> Criteria(IReadOnlyList<string> tokens, FakeFolder folder)
+    {
+        var max = folder.Messages.Count == 0 ? 0 : folder.Messages.Max(m => m.Uid);
+        var at = 0;
+        string Next() => tokens[at++];
+        static bool Has(string text, string part) => text.Contains(part, StringComparison.OrdinalIgnoreCase);
+        static string? HeaderOf(FakeMessage message, string name) => MimeKit.MimeMessage.Load(new MemoryStream(message.Mime())).Headers[name];
+        DateTime Day() => DateTime.ParseExact(Next(), "d-MMM-yyyy", CultureInfo.InvariantCulture);
+
+        Func<FakeMessage, bool> Key()
+        {
+            var key = Next();
+            if (key.StartsWith('('))
+            {
+                return Criteria(Tokenize(key[1..^1]), folder);
+            }
+
+            switch (key.ToUpperInvariant())
+            {
+                case "CHARSET": Next(); return _ => true;
+                case "ALL": return _ => true;
+                case "SEEN": return m => m.Seen;
+                case "UNSEEN": return m => !m.Seen;
+                case "FLAGGED": return m => m.Flagged;
+                case "UNFLAGGED": return m => !m.Flagged;
+                case "DELETED": return m => m.Deleted;
+                case "UNDELETED": return m => !m.Deleted;
+                case "NOT": { var inner = Key(); return m => !inner(m); }
+                case "OR": { var first = Key(); var second = Key(); return m => first(m) || second(m); }
+                case "UID": { var set = Next(); return m => InSet(set, m.Uid, max); }
+                case "SUBJECT": { var text = Next(); return m => Has(m.Subject, text); }
+                case "FROM": { var text = Next(); return m => Has(m.FromName, text) || Has(m.FromAddress, text); }
+                case "TO" or "CC" or "BCC": { var text = Next(); return m => Has(HeaderOf(m, key) ?? string.Empty, text); }
+                case "BODY" or "TEXT": { var text = Next(); return m => Has(Encoding.UTF8.GetString(m.Mime()), text); }
+                case "HEADER": { var name = Next(); var text = Next(); return m => HeaderOf(m, name) is { } value && Has(value, text); }
+                case "SINCE" or "SENTSINCE": { var day = Day(); return m => m.Date.Date >= day; }
+                case "BEFORE" or "SENTBEFORE": { var day = Day(); return m => m.Date.Date < day; }
+                case "ON" or "SENTON": { var day = Day(); return m => m.Date.Date == day; }
+                default: return m => InSet(key, (uint)folder.Messages.IndexOf(m) + 1, (uint)folder.Messages.Count);
+            }
+        }
+
+        var all = new List<Func<FakeMessage, bool>>();
+        while (at < tokens.Count)
+        {
+            all.Add(Key());
+        }
+
+        return m => all.All(matches => matches(m));
     }
 
     private static async Task WriteBodiesAsync(Connection connection, FakeFolder folder, string set, CancellationToken cancellationToken)
