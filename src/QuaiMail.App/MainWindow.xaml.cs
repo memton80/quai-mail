@@ -1026,7 +1026,7 @@ public sealed partial class MainWindow : Window
         }
 
         args.Handled = true;
-        await DeleteAsync(Messages.SelectedMessages);
+        await DeleteAsync(Messages.WithConversations(Messages.SelectedMessages));
     }
 
     /// <summary>Ctrl+Z dans la liste : la dernière suppression, ou le dernier déplacement, s'annule.</summary>
@@ -1110,7 +1110,7 @@ public sealed partial class MainWindow : Window
 
     private void OnMessagesDragStarting(object sender, DragItemsStartingEventArgs e)
     {
-        _dragged = [.. e.Items.OfType<MessageItemViewModel>()];
+        _dragged = Messages.WithConversations([.. e.Items.OfType<MessageItemViewModel>()]);
         e.Cancel = _dragged.Count == 0;
         e.Data.RequestedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Move;
     }
@@ -1141,6 +1141,14 @@ public sealed partial class MainWindow : Window
         if (Mailbox.CanDrop(messages, folder))
         {
             await ActAsync(() => Mailbox.MoveAsync(messages, folder), "Déplacement impossible");
+        }
+    }
+
+    private void OnConversationClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is MessageItemViewModel message)
+        {
+            Messages.ToggleConversation(message);
         }
     }
 

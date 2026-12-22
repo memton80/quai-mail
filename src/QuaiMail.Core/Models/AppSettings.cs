@@ -58,6 +58,9 @@ public sealed class AppSettings
     /// <summary>Taille du texte des mails, en pour cent (voir <c>ReaderPage.TextSizes</c>).</summary>
     public int ReaderTextSize { get; set; } = 100;
 
+    /// <summary>Une ligne par conversation dans la liste des mails. Coupé par défaut.</summary>
+    public bool GroupConversations { get; set; }
+
     /// <summary>Ordre de la liste des mails.</summary>
     public Mail.MessageSort MessageSort { get; set; }
 

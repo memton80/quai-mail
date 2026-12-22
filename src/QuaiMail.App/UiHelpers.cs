@@ -136,6 +136,17 @@ public static class UiHelpers
 
     public static bool IsSet(object? value) => value is not null;
 
+    /// <summary>Mail d'une conversation dépliée : en retrait sous le plus récent.</summary>
+    public static Thickness ConversationIndent(bool isInside) => new(isInside ? 20 : 0, 0, 0, 0);
+
+    public static Visibility IsConversation(int count) => VisibleIf(count > 1);
+
+    /// <summary>Nom et bulle du bouton d'une conversation : ce qu'il fera.</summary>
+    public static string ConversationName(int count, bool isExpanded) => Loc.Format(isExpanded ? "Messages_Collapse" : "Messages_Expand", count);
+
+    /// <summary>Nombre de mails d'une conversation, en couleur si l'un des mails cachés n'est pas lu.</summary>
+    public static Style ConversationCountStyle(bool hasUnread) => (Style)Application.Current.Resources[hasUnread ? "MessageDateUnreadStyle" : "MessageDateStyle"];
+
     /// <summary>Entrée cochée du menu « Trier ».</summary>
     public static bool IsSort(MessageSort sort, string name) => sort.ToString() == name;
 }

@@ -31,6 +31,21 @@ public sealed partial class MessageItemViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasPreview))]
     public partial bool ShowPreview { get; set; }
 
+    /// <summary>Première ligne d'une conversation : son nombre de mails (0 : mail seul, ou ligne d'une conversation dépliée).</summary>
+    [ObservableProperty]
+    public partial int ConversationCount { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsConversationExpanded { get; set; }
+
+    /// <summary>Mail plus ancien d'une conversation dépliée : en retrait sous le premier.</summary>
+    [ObservableProperty]
+    public partial bool IsInConversation { get; set; }
+
+    /// <summary>Un autre mail de cette conversation n'est pas lu.</summary>
+    [ObservableProperty]
+    public partial bool ConversationHasUnread { get; set; }
+
     /// <summary>Compte du mail (une recherche ou la boîte de réception unifiée mêlent plusieurs comptes).</summary>
     public string AccountId { get; }
 

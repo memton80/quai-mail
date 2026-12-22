@@ -451,6 +451,16 @@
         <Setter Property="IsTabStop" Value="False" />
     </Style>
 
+    <!-- Conversation : son nombre de mails, et la flèche qui la déplie. -->
+    <Style
+        x:Key="ConversationButtonStyle"
+        BasedOn="{StaticResource StarButtonStyle}"
+        TargetType="Button">
+        <Setter Property="Width" Value="NaN" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Padding" Value="4,0" />
+    </Style>
+
     <Style x:Key="StarIconStyle" TargetType="FontIcon">
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />

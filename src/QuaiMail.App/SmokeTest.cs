@@ -979,6 +979,19 @@ internal static class SmokeTest
         await WaitForAsync(() => messages.Sort == MessageSort.Newest && !messages.IsLoading && messages.Messages.Count == MessageListViewModel.PageSize, "retour au tri par date");
         report.Add("Tri : par expéditeur puis par date, par le vrai menu");
 
+        // Conversations : trois mails sur une ligne, dépliés d'un clic, puis groupement coupé.
+        var ungrouped = messages.Messages.Count;
+        messages.IsGrouped = true;
+        Check(messages.Rows.Count == ungrouped - 2 && messages.Messages.Count == ungrouped, $"conversations : {messages.Rows.Count} lignes pour {ungrouped} mails");
+        var conversation = messages.Rows.Single(m => m.ConversationCount == 3);
+        messages.ToggleConversation(conversation);
+        await Task.Delay(600);
+        await CaptureAsync(hwnd, directory, "25-conversations.png", report);
+        Check(messages.Rows.Count == ungrouped && messages.Rows.Count(m => m.IsInConversation) == 2, "conversation non dépliée");
+        messages.IsGrouped = false;
+        await Task.Delay(300);
+        report.Add("Conversations : groupées, dépliées, puis liste ordinaire");
+
         // Boîte de réception unifiée : un deuxième compte (même serveur de test).
         var accounts = services.GetRequiredService<AccountStore>();
         var credentials = services.GetRequiredService<ICredentialStore>();

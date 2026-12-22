@@ -619,6 +619,8 @@
                                             GroupName="MessageSort"
                                             IsChecked="{x:Bind ui:UiHelpers.IsSort(Messages.Sort, 'Size'), Mode=OneWay}"
                                             Text="{l:Str Key=Sort_Size}" />
+                                        <MenuFlyoutSeparator />
+                                        <ToggleMenuFlyoutItem IsChecked="{x:Bind Messages.IsGrouped, Mode=TwoWay}" Text="{l:Str Key=Messages_Group}" />
                                     </MenuFlyout>
                                 </DropDownButton.Flyout>
                             </DropDownButton>
@@ -641,7 +643,7 @@
                             AutomationProperties.Name="{l:Str Key=Pane_Messages}"
                             DoubleTapped="OnMessageDoubleTapped"
                             DragItemsStarting="OnMessagesDragStarting"
-                            ItemsSource="{x:Bind Messages.Messages}"
+                            ItemsSource="{x:Bind Messages.Rows, Mode=OneWay}"
                             SelectedItem="{x:Bind Messages.SelectedMessage, Mode=OneWay}"
                             SelectionChanged="OnMessageSelectionChanged"
                             Style="{StaticResource MessageListStyle}">
@@ -659,7 +661,10 @@
                             </ListView.KeyboardAccelerators>
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="vm:MessageItemViewModel">
-                                    <Grid AutomationProperties.Name="{x:Bind ui:UiHelpers.MessageName(Sender, Subject, DateText, IsRead), Mode=OneWay}" Style="{StaticResource MessageItemStyle}">
+                                    <Grid
+                                        AutomationProperties.Name="{x:Bind ui:UiHelpers.MessageName(Sender, Subject, DateText, IsRead), Mode=OneWay}"
+                                        Margin="{x:Bind ui:UiHelpers.ConversationIndent(IsInConversation), Mode=OneWay}"
+                                        Style="{StaticResource MessageItemStyle}">
                                         <Grid.ContextFlyout>
                                             <!-- Vise toute la sélection si ce mail en fait partie (textes complétés à l'ouverture). -->
                                             <MenuFlyout Opening="OnMessageMenuOpening">
@@ -775,6 +780,18 @@
                                             Style="{x:Bind ui:UiHelpers.UnreadStyle(IsRead, 'MessageSender'), Mode=OneWay}"
                                             Text="{x:Bind Sender}" />
                                         <StackPanel Grid.Column="2" Style="{StaticResource MessageMetaStyle}">
+                                            <Button
+                                                AutomationProperties.Name="{x:Bind ui:UiHelpers.ConversationName(ConversationCount, IsConversationExpanded), Mode=OneWay}"
+                                                Click="OnConversationClick"
+                                                Style="{StaticResource ConversationButtonStyle}"
+                                                Tag="{x:Bind}"
+                                                ToolTipService.ToolTip="{x:Bind ui:UiHelpers.ConversationName(ConversationCount, IsConversationExpanded), Mode=OneWay}"
+                                                Visibility="{x:Bind ui:UiHelpers.IsConversation(ConversationCount), Mode=OneWay}">
+                                                <StackPanel Style="{StaticResource ListFilterContentStyle}">
+                                                    <TextBlock Style="{x:Bind ui:UiHelpers.ConversationCountStyle(ConversationHasUnread), Mode=OneWay}" Text="{x:Bind ConversationCount, Mode=OneWay}" />
+                                                    <FontIcon Glyph="{x:Bind ui:UiHelpers.ChevronGlyph(IsConversationExpanded), Mode=OneWay}" Style="{StaticResource SmallIconStyle}" />
+                                                </StackPanel>
+                                            </Button>
                                             <FontIcon
                                                 AutomationProperties.Name="{l:Str Key=Messages_Answered}"
                                                 Glyph="&#xE8CA;"

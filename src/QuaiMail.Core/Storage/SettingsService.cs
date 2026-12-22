@@ -93,6 +93,7 @@ public sealed class JsonSettingsService : ISettingsService
         && a.ShowPreviews == b.ShowPreviews
         && a.RememberRecipients == b.RememberRecipients
         && a.MessageSort == b.MessageSort
+        && a.GroupConversations == b.GroupConversations
         && a.ReaderTextSize == b.ReaderTextSize
         && a.NavPaneWidth == b.NavPaneWidth
         && a.ListPaneWidth == b.ListPaneWidth

@@ -58,6 +58,53 @@ public sealed partial class MessageListViewModel : ObservableObject
         _logger = logger ?? (ILogger)NullLogger.Instance;
         Title = strings.Get("Pane_Messages");
         Messages.CollectionChanged += OnMessagesChanged;
+        _conversations = new ConversationList(Messages);
+        IsGrouped = settings?.Current.GroupConversations ?? false;
+    }
+
+    private readonly ConversationList _conversations;
+
+    /// <summary>Lignes affichées : tous les mails, ou une ligne par conversation. <see cref="Messages"/> reste toujours complet.</summary>
+    public ObservableCollection<MessageItemViewModel> Rows => _conversations.IsActive ? _conversations.Rows : Messages;
+
+    /// <summary>« Grouper par conversation » (gardé dans les réglages). Les résultats d'une recherche ne sont jamais groupés.</summary>
+    [ObservableProperty]
+    public partial bool IsGrouped { get; set; }
+
+    partial void OnIsGroupedChanged(bool value)
+    {
+        _settings?.Update(s => s.GroupConversations = value);
+        FollowGrouping();
+    }
+
+    partial void OnIsSearchingChanged(bool value) => FollowGrouping();
+
+    private void FollowGrouping()
+    {
+        var active = IsGrouped && !IsSearching;
+        if (_conversations.IsActive == active)
+        {
+            return;
+        }
+
+        var selected = SelectedMessage;
+        _conversations.IsActive = active;
+        OnPropertyChanged(nameof(Rows));
+        if (selected is not null && Messages.Contains(selected))
+        {
+            SelectedMessage = selected;
+            _conversations.Reveal(selected);
+        }
+    }
+
+    /// <summary>Déplie ou replie une conversation.</summary>
+    public void ToggleConversation(MessageItemViewModel row) => _conversations.Toggle(row);
+
+    /// <summary>Mails visés par une action (Suppr, menu, glisser) : une conversation repliée compte pour tous ses mails.</summary>
+    public IReadOnlyList<MessageItemViewModel> WithConversations(IReadOnlyList<MessageItemViewModel> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        return _conversations.IsActive ? [.. rows.SelectMany(_conversations.MembersOf).Distinct()] : rows;
     }
 
     public ObservableCollection<MessageItemViewModel> Messages { get; } = [];
@@ -267,7 +314,7 @@ public sealed partial class MessageListViewModel : ObservableObject
 
     /// <summary>Mails visés par le clic droit sur <paramref name="clicked"/> : toute la sélection s'il en fait partie, sinon lui seul.</summary>
     public IReadOnlyList<MessageItemViewModel> TargetsOf(MessageItemViewModel clicked) =>
-        _selection.Count > 1 && _selection.Contains(clicked) ? _selection : [clicked];
+        WithConversations(_selection.Count > 1 && _selection.Contains(clicked) ? _selection : [clicked]);
 
     /// <summary>Mail choisi par le programme (liste rafraîchie, mail rouvert après une mise à jour) : il devient la sélection.</summary>
     partial void OnSelectedMessageChanged(MessageItemViewModel? value)
@@ -279,6 +326,11 @@ public sealed partial class MessageListViewModel : ObservableObject
         else if (value is null && _selection.Count == 1)
         {
             _selection = [];
+        }
+
+        if (value is not null)
+        {
+            _conversations.Reveal(value);
         }
     }
 
@@ -578,6 +630,7 @@ public sealed partial class MessageListViewModel : ObservableObject
             rows.TryAdd(row.Key, row);
         }
 
+        using var update = _conversations.Defer();
         var keep = wanted.Select(w => (w.AccountId, w.Folder, w.Header.Uid)).ToHashSet();
         if (IsFiltered && SelectedMessage is { } open && rows.ContainsKey(open.Key) && keep.Add(open.Key))
         {
@@ -651,9 +704,10 @@ public sealed partial class MessageListViewModel : ObservableObject
             IsLoading = true;
             try
             {
-                foreach (var item in await NextUnifiedPageAsync(unifiedCancellation.Token))
+                var next = await NextUnifiedPageAsync(unifiedCancellation.Token);
+                using (_conversations.Defer())
                 {
-                    Place(item);
+                    next.ForEach(Place);
                 }
 
                 OnPropertyChanged(nameof(SortNotice));
@@ -696,9 +750,12 @@ public sealed partial class MessageListViewModel : ObservableObject
             _cache.SavePage(account.Id, folder.FullName, page, skip, Oldest(account.Id), Filter);
             var known = Messages.Select(m => m.Uid).ToHashSet();
             var now = _time.GetUtcNow();
-            foreach (var header in page.Messages.Where(h => known.Add(h.Uid)))
+            using (_conversations.Defer())
             {
-                Place(Row(account.Id, folder.FullName, header, now));
+                foreach (var header in page.Messages.Where(h => known.Add(h.Uid)))
+                {
+                    Place(Row(account.Id, folder.FullName, header, now));
+                }
             }
 
             HasMore = page.Messages.Count > 0 && _total > Messages.Count(m => m.Header.Matches(Filter));
@@ -760,6 +817,7 @@ public sealed partial class MessageListViewModel : ObservableObject
             _cache.SaveMessages(accountId, folder, validity, changed);
         }
 
+        _conversations.UpdateUnread();
         return previous;
     }
 
@@ -798,13 +856,16 @@ public sealed partial class MessageListViewModel : ObservableObject
         HasFolder = true;
         ErrorMessage = null;
         HasMore = false;
-        Messages.Clear();
         var now = _time.GetUtcNow();
-        foreach (var (account, header) in accounts
-            .SelectMany(a => _cache.GetMessages(a.Id, "INBOX", 0, PageCount, Filter).Select(h => (a, h)))
-            .OrderByDescending(p => p.h.Date).Take(PageCount))
+        using (_conversations.Defer())
         {
-            Place(Row(account.Id, "INBOX", header, now));
+            Messages.Clear();
+            foreach (var (account, header) in accounts
+                .SelectMany(a => _cache.GetMessages(a.Id, "INBOX", 0, PageCount, Filter).Select(h => (a, h)))
+                .OrderByDescending(p => p.h.Date).Take(PageCount))
+            {
+                Place(Row(account.Id, "INBOX", header, now));
+            }
         }
 
         IsLoading = true;
@@ -834,10 +895,10 @@ public sealed partial class MessageListViewModel : ObservableObject
                 return;
             }
 
-            Messages.Clear();
-            foreach (var item in page)
+            using (_conversations.Defer())
             {
-                Messages.Add(item);
+                Messages.Clear();
+                page.ForEach(Messages.Add);
             }
 
             _details = LoadDetailsAsync(cancellation.Token);
@@ -934,6 +995,7 @@ public sealed partial class MessageListViewModel : ObservableObject
             return;
         }
 
+        using var update = _conversations.Defer();
         var now = _time.GetUtcNow();
         foreach (var header in headers.Where(h => h.Matches(Filter)).OrderBy(h => h.Date))
         {
@@ -969,6 +1031,7 @@ public sealed partial class MessageListViewModel : ObservableObject
     /// <summary>Mails déplacés ou supprimés (une sélection) : retirés de la liste, et du cache une fois par dossier.</summary>
     public void Remove(IReadOnlyList<MessageItemViewModel> items)
     {
+        using var update = _conversations.Defer();
         _removing = true;
         try
         {
@@ -1184,6 +1247,7 @@ public sealed partial class MessageListViewModel : ObservableObject
     /// <returns>Les lignes parties.</returns>
     internal IReadOnlyList<MessageItemViewModel> ShowStates(string accountId, string folder, FolderStates states, IReadOnlyList<uint> gone)
     {
+        using var update = _conversations.Defer();
         var left = Messages.Where(m => m.AccountId == accountId && m.Folder == folder && gone.Contains(m.Uid)).ToList();
         RemoveRows(left);
         var known = states.States.ToDictionary(s => s.Uid);
@@ -1197,6 +1261,7 @@ public sealed partial class MessageListViewModel : ObservableObject
         }
 
         _total = Math.Max(0, _total - left.Count);
+        _conversations.UpdateUnread();
         OnPropertyChanged(nameof(IsEmpty));
         return left;
     }
@@ -1376,11 +1441,14 @@ public sealed partial class MessageListViewModel : ObservableObject
     private void Replace(IReadOnlyList<MessageHeader> headers)
     {
         var selected = SelectedMessage?.Uid;
-        Messages.Clear();
         var now = _time.GetUtcNow();
-        foreach (var header in MessageSorting.Sort(headers, h => h, Sort))
+        using (_conversations.Defer())
         {
-            Messages.Add(Row(_account!.Id, _folder!.FullName, header, now));
+            Messages.Clear();
+            foreach (var header in MessageSorting.Sort(headers, h => h, Sort))
+            {
+                Messages.Add(Row(_account!.Id, _folder!.FullName, header, now));
+            }
         }
 
         // Liste rafraîchie (cache puis serveur) : le mail ouvert reste choisi.

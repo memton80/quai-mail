@@ -67,6 +67,9 @@ internal sealed class SmokeMailService : IMailService
         {
             HasAttachments = folder == "INBOX" && uid is (int)TrappedUid or (int)InlineUid,
             MessageId = $"{folder}-{uid}@example.org",
+
+            // Une conversation de trois mails dans la première page.
+            Thread = folder == "INBOX" && uid is 112 or 109 ? "INBOX-106@example.org" : string.Empty,
         };
 
     public Task<IReadOnlyList<MessageDetails>> GetDetailsAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default) =>
