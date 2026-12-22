@@ -588,6 +588,25 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <Style
+        x:Key="SaveAllButtonStyle"
+        BasedOn="{StaticResource DefaultButtonStyle}"
+        TargetType="Button">
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Margin" Value="0,0,16,8" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+
+    <Style
+        x:Key="SaveStatusStyle"
+        BasedOn="{StaticResource CaptionTextBlockStyle}"
+        TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="IsTextSelectionEnabled" Value="True" />
+        <Setter Property="Margin" Value="16,0,16,8" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
     <Style x:Key="ReaderBodyStyle" TargetType="Border">
         <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />

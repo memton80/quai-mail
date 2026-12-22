@@ -450,6 +450,20 @@ internal static class SmokeTest
         Check(await WithTimeout(executable, "exécutable refusé") is null && !File.Exists(Path.Combine(directory, "mise-a-jour.exe")), "exécutable enregistré malgré le refus");
         report.Add("Pièces jointes : enregistrée à l'identique ; exécutable signalé, rien enregistré sans accord");
 
+        // « Tout enregistrer » : une seule question pour l'exécutable, puis tout dans le dossier choisi, sans rien remplacer.
+        var folder = Path.Combine(directory, "tout");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, first.FileName), "déjà là");
+        services.GetRequiredService<FileDialogs>().SmokeFolder = folder;
+        var everything = reader.SaveAllAttachmentsAsync();
+        await WaitForAsync(() => dialogs.Current is not null, "avertissement avant de tout enregistrer");
+        dialogs.Choose(ContentDialogResult.Primary);
+        Check(await WithTimeout(everything, "tout enregistrer") == 2 && reader.HasSaveStatus, $"tout enregistrer : {reader.SaveStatus}");
+        Check(File.ReadAllText(Path.Combine(folder, first.FileName)) == "déjà là" && Directory.GetFiles(folder).Length == 3, "tout enregistrer a remplacé un fichier existant");
+        await Task.Delay(500);
+        await CaptureAsync(hwnd, directory, "12-tout-enregistrer.png", report);
+        report.Add("Pièces jointes : « Tout enregistrer » dans un dossier, sans rien remplacer");
+
         // Étoile, puis non lu : la liste et le compteur suivent.
         await reader.ToggleFlagCommand.ExecuteAsync(null);
         await reader.ToggleReadCommand.ExecuteAsync(null);

@@ -193,6 +193,17 @@ public sealed partial class ReaderViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasAttachments { get; set; }
 
+    /// <summary>Au moins deux pièces jointes : « Tout enregistrer » est proposé.</summary>
+    [ObservableProperty]
+    public partial bool HasSeveralAttachments { get; set; }
+
+    /// <summary>« 3 pièces jointes enregistrées dans … », jusqu'au prochain mail.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSaveStatus))]
+    public partial string? SaveStatus { get; set; }
+
+    public bool HasSaveStatus => SaveStatus is not null;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasError))]
     public partial string? ErrorMessage { get; set; }
@@ -292,8 +303,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         IsFlagged = header.IsFlagged;
         IsDraft = RoleOf(account, folder) == FolderRole.Drafts;
         BlockedImages = 0;
-        Attachments.Clear();
-        HasAttachments = false;
+        ResetAttachments();
         ResetSender();
         ResetSignature();
         ExplainEncryption(null);
@@ -329,6 +339,7 @@ public sealed partial class ReaderViewModel : ObservableObject
             }
 
             HasAttachments = Attachments.Count > 0;
+            HasSeveralAttachments = Attachments.Count > 1;
             ExplainEncryption(content);
             EvaluateSender();
             Render();
@@ -485,6 +496,103 @@ public sealed partial class ReaderViewModel : ObservableObject
             return null;
         }
 
+        switch (await WriteAttachmentAsync(content, attachment, path))
+        {
+            case SaveResult.Saved:
+                return path;
+            case SaveResult.Blocked:
+                await _dialogs.ShowErrorAsync(_strings.Get("Attachment_BlockedTitle"), _strings.Get("Attachment_BlockedMessage"));
+                return null;
+            default:
+                await _dialogs.ShowErrorAsync(_strings.Get("Attachment_SaveFailedTitle"), _strings.Get("Attachment_SaveFailedMessage"));
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// « Tout enregistrer » : toutes les pièces jointes dans un dossier choisi, avec les mêmes protections que l'une d'elles.
+    /// Une seule question pour les types exécutables (« Annuler » n'enregistre rien) ; aucun fichier existant n'est remplacé ;
+    /// ce qui n'a pas pu l'être est dit à la fin.
+    /// </summary>
+    /// <returns>Le nombre de fichiers enregistrés.</returns>
+    [RelayCommand]
+    public async Task<int> SaveAllAttachmentsAsync()
+    {
+        if (Content is not { } content || Attachments.Count == 0)
+        {
+            return 0;
+        }
+
+        SaveStatus = null;
+        var all = Attachments.ToList();
+        var dangerous = all.Where(a => a.IsExecutable).Select(a => a.FileName).ToList();
+        if (dangerous.Count > 0
+            && !await _dialogs.ConfirmAsync(
+                _strings.Get("Attachment_DangerTitle"),
+                _strings.Format("Attachment_DangerManyMessage", string.Join(", ", dangerous)),
+                _strings.Get("Attachment_SaveAnyway"),
+                isDestructive: true))
+        {
+            return 0;
+        }
+
+        string? directory;
+        try
+        {
+            directory = await _files.PickFolderAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning("Sélecteur de dossier en échec ({Error}, 0x{Code:X8})", ex.GetType().Name, ex.HResult);
+            await _dialogs.ShowErrorAsync(_strings.Get("Attachment_SaveFailedTitle"), _strings.Get("Attachment_PickerFailedMessage"));
+            return 0;
+        }
+
+        if (directory is null)
+        {
+            return 0;
+        }
+
+        var saved = 0;
+        var refused = new List<string>();
+        foreach (var attachment in all)
+        {
+            if (await WriteAttachmentAsync(content, attachment, AttachmentRules.FreePath(directory, attachment.FileName)) == SaveResult.Saved)
+            {
+                saved++;
+            }
+            else
+            {
+                refused.Add(attachment.FileName);
+            }
+        }
+
+        if (saved > 0 && ReferenceEquals(Content, content))
+        {
+            SaveStatus = _strings.Format("Attachment_SavedMany", saved, directory);
+        }
+
+        if (refused.Count > 0)
+        {
+            await _dialogs.ShowErrorAsync(_strings.Get("Attachment_SaveFailedTitle"), _strings.Format("Attachment_SaveManyFailed", string.Join(", ", refused)));
+        }
+
+        return saved;
+    }
+
+    private enum SaveResult
+    {
+        Saved,
+        Failed,
+        Blocked,
+    }
+
+    /// <summary>
+    /// Écrit une pièce jointe d'un bloc puis la fait marquer « venue d'Internet » par Windows ; bloquée par l'antivirus, elle
+    /// est retirée.
+    /// </summary>
+    private async Task<SaveResult> WriteAttachmentAsync(MessageContent content, AttachmentInfo attachment, string path)
+    {
         try
         {
             await AtomicFile.WriteAsync(path, (stream, ct) => content.WriteAttachmentAsync(attachment.Index, stream, ct));
@@ -492,8 +600,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning("Pièce jointe non enregistrée ({Error}, 0x{Code:X8})", ex.GetType().Name, ex.HResult);
-            await _dialogs.ShowErrorAsync(_strings.Get("Attachment_SaveFailedTitle"), _strings.Get("Attachment_SaveFailedMessage"));
-            return null;
+            return SaveResult.Failed;
         }
 
         var verdict = _safety is null ? SavedFileVerdict.Unmarked : await _safety.MarkAsync(path);
@@ -509,8 +616,7 @@ public sealed partial class ReaderViewModel : ObservableObject
                 _logger.LogWarning("Pièce jointe bloquée impossible à retirer ({Error})", ex.GetType().Name);
             }
 
-            await _dialogs.ShowErrorAsync(_strings.Get("Attachment_BlockedTitle"), _strings.Get("Attachment_BlockedMessage"));
-            return null;
+            return SaveResult.Blocked;
         }
 
         if (verdict == SavedFileVerdict.Unmarked)
@@ -519,7 +625,15 @@ public sealed partial class ReaderViewModel : ObservableObject
         }
 
         _logger.LogInformation("Pièce jointe enregistrée ({Size} octets)", attachment.Size);
-        return path;
+        return SaveResult.Saved;
+    }
+
+    private void ResetAttachments()
+    {
+        Attachments.Clear();
+        HasAttachments = false;
+        HasSeveralAttachments = false;
+        SaveStatus = null;
     }
 
     /// <summary>Plus aucun mail ouvert (autre dossier, compte retiré).</summary>
@@ -536,8 +650,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         IsLoading = false;
         ErrorMessage = null;
         BlockedImages = 0;
-        Attachments.Clear();
-        HasAttachments = false;
+        ResetAttachments();
         ResetSender();
         ResetSignature();
         ExplainEncryption(null);

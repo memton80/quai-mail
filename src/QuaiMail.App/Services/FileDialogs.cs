@@ -19,6 +19,21 @@ internal sealed class FileDialogs : IFileDialogs
     /// <summary>Test de fumée : fichier de clé OpenPGP « choisi », sans ouvrir le sélecteur.</summary>
     public string? SmokeKeyFile { get; set; }
 
+    /// <summary>Test de fumée : dossier « choisi » pour « Tout enregistrer ».</summary>
+    public string? SmokeFolder { get; set; }
+
+    public async Task<string?> PickFolderAsync()
+    {
+        if (SmokeDirectory is not null)
+        {
+            return SmokeFolder;
+        }
+
+        var picker = new FolderPicker(WindowId) { SuggestedStartLocation = PickerLocationId.Downloads };
+        var result = await picker.PickSingleFolderAsync();
+        return result?.Path;
+    }
+
     public async Task<string?> PickKeyFileAsync()
     {
         if (SmokeDirectory is not null)

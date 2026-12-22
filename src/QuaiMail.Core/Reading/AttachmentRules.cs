@@ -39,6 +39,22 @@ public static class AttachmentRules
     }
 
     /// <summary>
+    /// Chemin libre pour ce fichier dans un dossier : « plan.pdf », sinon « plan (2).pdf »… Un fichier déjà là n'est jamais
+    /// remplacé.
+    /// </summary>
+    public static string FreePath(string directory, string fileName)
+    {
+        var safe = SafeFileName(fileName);
+        var path = Path.Combine(directory, safe);
+        for (var i = 2; File.Exists(path) || Directory.Exists(path); i++)
+        {
+            path = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(safe)} ({i}){Path.GetExtension(safe)}");
+        }
+
+        return path;
+    }
+
+    /// <summary>
     /// Nom proposé à l'enregistrement d'une pièce jointe : <see cref="SafeFileName"/>, avec une extension tirée du type
     /// MIME s'il n'en a pas (« .bin » à défaut). Le sélecteur « Enregistrer sous » de Windows exige au moins un type de
     /// fichier : sans extension, il refusait de s'ouvrir.

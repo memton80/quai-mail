@@ -488,6 +488,18 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Attachment_NameDanger" xml:space="preserve">
     <value>{0}, {1}, pièce jointe exécutable</value>
   </data>
+  <data name="Attachment_SaveAll" xml:space="preserve">
+    <value>Tout enregistrer…</value>
+  </data>
+  <data name="Attachment_SavedMany" xml:space="preserve">
+    <value>{0} pièces jointes enregistrées dans {1}</value>
+  </data>
+  <data name="Attachment_SaveManyFailed" xml:space="preserve">
+    <value>Ces fichiers n'ont pas été enregistrés (dossier protégé, disque plein, ou bloqués par l'antivirus de Windows) : {0}</value>
+  </data>
+  <data name="Attachment_DangerManyMessage" xml:space="preserve">
+    <value>Ces fichiers peuvent lancer un programme sur votre ordinateur : {0}. Ne les enregistrez que si vous les attendiez de cet expéditeur. Quai Mail ne les ouvrira jamais lui-même. « Annuler » n'enregistre rien ; vous pouvez alors enregistrer les autres un par un.</value>
+  </data>
   <data name="Encrypted_Title" xml:space="preserve">
     <value>Mail chiffré : Quai Mail ne peut pas l'afficher</value>
   </data>

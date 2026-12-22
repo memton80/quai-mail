@@ -174,10 +174,28 @@
         </InfoBar>
 
         <!-- Pièces jointes : enregistrées sur demande, jamais ouvertes. -->
-        <ScrollViewer
-            Grid.Row="6"
-            Style="{StaticResource AttachmentsScrollerStyle}"
-            Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.HasAttachments), Mode=OneWay}">
+        <Grid Grid.Row="6" Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.HasAttachments), Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button
+                Grid.Column="1"
+                Command="{x:Bind Reader.SaveAllAttachmentsCommand}"
+                Content="{l:Str Key=Attachment_SaveAll}"
+                Style="{StaticResource SaveAllButtonStyle}"
+                Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.HasSeveralAttachments), Mode=OneWay}" />
+            <TextBlock
+                Grid.Row="1"
+                Grid.ColumnSpan="2"
+                Style="{StaticResource SaveStatusStyle}"
+                Text="{x:Bind Reader.SaveStatus, Mode=OneWay}"
+                Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.HasSaveStatus), Mode=OneWay}" />
+        <ScrollViewer Style="{StaticResource AttachmentsScrollerStyle}">
             <ItemsRepeater ItemsSource="{x:Bind Reader.Attachments}">
                 <ItemsRepeater.Layout>
                     <StackLayout Orientation="Horizontal" Spacing="8" />
@@ -200,6 +218,7 @@
                 </ItemsRepeater.ItemTemplate>
             </ItemsRepeater>
         </ScrollViewer>
+        </Grid>
 
         <!-- Corps du mail : WebView2 verrouillée (voir ReaderView.xaml.cs). -->
         <Border Grid.Row="7" Style="{StaticResource ReaderBodyStyle}">

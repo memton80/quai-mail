@@ -6,6 +6,9 @@ public interface IFileDialogs
     /// <summary>Emplacement où enregistrer un fichier ; <c>null</c> si l'utilisateur annule.</summary>
     Task<string?> PickSaveLocationAsync(string suggestedFileName);
 
+    /// <summary>Dossier où enregistrer plusieurs fichiers ; <c>null</c> si l'utilisateur annule.</summary>
+    Task<string?> PickFolderAsync();
+
     /// <summary>Fichiers à joindre à un message ; liste vide si l'utilisateur annule.</summary>
     Task<IReadOnlyList<string>> PickFilesToAttachAsync();
 

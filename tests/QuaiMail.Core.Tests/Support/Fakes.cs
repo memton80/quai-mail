@@ -369,6 +369,11 @@ public sealed class FakeFileDialogs : QuaiMail.Core.Services.IFileDialogs
         return Failure is null ? Task.FromResult(Answer) : Task.FromException<string?>(Failure);
     }
 
+    /// <summary>Dossier choisi pour « Tout enregistrer » (<c>null</c> : Annuler).</summary>
+    public string? Folder { get; set; }
+
+    public Task<string?> PickFolderAsync() => Failure is null ? Task.FromResult(Folder) : Task.FromException<string?>(Failure);
+
     public List<string> ToAttach { get; } = [];
 
     public Task<IReadOnlyList<string>> PickFilesToAttachAsync() => Task.FromResult<IReadOnlyList<string>>([.. ToAttach]);
