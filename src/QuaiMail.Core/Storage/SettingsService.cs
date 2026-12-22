@@ -93,6 +93,7 @@ public sealed class JsonSettingsService : ISettingsService
         && a.ShowPreviews == b.ShowPreviews
         && a.RememberRecipients == b.RememberRecipients
         && a.MessageSort == b.MessageSort
+        && a.ReaderTextSize == b.ReaderTextSize
         && a.NavPaneWidth == b.NavPaneWidth
         && a.ListPaneWidth == b.ListPaneWidth
         && a.CollapsedAccounts.SequenceEqual(b.CollapsedAccounts, StringComparer.Ordinal);

@@ -520,6 +520,33 @@ public sealed partial class ReaderViewModel : ObservableObject
         return path;
     }
 
+    /// <summary>« Agrandir le texte » (Ctrl +) : pour tous les mails, gardé dans les réglages.</summary>
+    [RelayCommand]
+    public void LargerText() => ChangeTextSize(+1);
+
+    /// <summary>« Réduire le texte » (Ctrl -).</summary>
+    [RelayCommand]
+    public void SmallerText() => ChangeTextSize(-1);
+
+    /// <summary>« Taille normale » (Ctrl 0).</summary>
+    [RelayCommand]
+    public void ResetTextSize() => SetTextSize(100);
+
+    private void ChangeTextSize(int step)
+    {
+        var sizes = ReaderPage.TextSizes.ToList();
+        SetTextSize(sizes[Math.Clamp(sizes.IndexOf(_settings.Current.ReaderTextSize) + step, 0, sizes.Count - 1)]);
+    }
+
+    private void SetTextSize(int size)
+    {
+        if (size != _settings.Current.ReaderTextSize)
+        {
+            _settings.Update(s => s.ReaderTextSize = size);
+            Render();
+        }
+    }
+
     /// <summary>« En-têtes complets » du mail affiché.</summary>
     [RelayCommand]
     public Task ShowHeadersAsync() =>
@@ -949,7 +976,8 @@ public sealed partial class ReaderViewModel : ObservableObject
         BlockedImages = body.BlockedImages;
         try
         {
-            SetPage(ReaderPage.Build(_template.Html, body.Html, _imagesAllowed));
+            var header = ReaderPage.PrintHeader(Subject, [_strings.Format("Reader_PrintFrom", From), _strings.Format("Reader_To", To), HasCc ? _strings.Format("Reader_Cc", Cc) : null, DateText]);
+            SetPage(ReaderPage.Build(_template.Html, body.Html, _imagesAllowed, _settings.Current.ReaderTextSize, header));
         }
         catch (InvalidOperationException ex)
         {

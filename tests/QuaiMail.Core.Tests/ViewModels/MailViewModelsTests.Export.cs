@@ -56,6 +56,50 @@ public sealed partial class MailViewModelsTests
     }
 
     [Fact]
+    public async Task The_text_size_is_kept_and_each_size_has_its_class()
+    {
+        var css = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Reading.HtmlCleanerTests.TemplatePath())!, "mail.css"));
+        Assert.All(QuaiMail.Core.Reading.ReaderPage.TextSizes.Where(s => s != 100), s => Assert.Contains($".mail-text-{s} ", css, StringComparison.Ordinal));
+
+        var reader = await ShowAsync(Html(4, "<p>Bonjour</p>"));
+        Assert.Contains("<main class=\"mail-body\">", reader.Page, StringComparison.Ordinal);
+        var page = reader.PageNumber;
+        reader.LargerText();
+        Assert.Contains("<main class=\"mail-body mail-text-110\">", reader.Page, StringComparison.Ordinal);
+        Assert.Equal(110, _settings.Current.ReaderTextSize);
+        Assert.Equal(page + 1, reader.PageNumber);
+
+        for (var i = 0; i < 20; i++)
+        {
+            reader.SmallerText();
+        }
+
+        Assert.Equal(80, _settings.Current.ReaderTextSize);
+        reader.ResetTextSize();
+        Assert.Contains("<main class=\"mail-body\">", reader.Page, StringComparison.Ordinal);
+
+        // Fichier de réglages modifié à la main : la taille proposée la plus proche.
+        var settings = new QuaiMail.Core.Models.AppSettings { ReaderTextSize = int.MinValue };
+        settings.Normalize();
+        Assert.Equal(80, settings.ReaderTextSize);
+    }
+
+    [Fact]
+    public async Task The_printed_header_is_plain_text_from_the_mail()
+    {
+        var message = Html(4, "<p>Corps</p>");
+        message.Subject = "<script>alert(1)</script> & devis";
+        message.To.Add(new MailboxAddress("Alice", "alice@example.org"));
+
+        var page = (await ShowAsync(message)).Page!;
+
+        Assert.Contains("<div class=\"mail-print-subject\">&lt;script&gt;alert(1)&lt;/script&gt; &amp; devis</div>", page, StringComparison.Ordinal);
+        Assert.Contains("Reader_PrintFrom(Bob &lt;bob@example.org&gt;)", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script", page, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Reader_Cc", page, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task An_exported_mail_without_subject_still_has_a_name()
     {
         var reader = await ShowAsync(Raw("From: lea@example.org\n\nBonjour.\n"));

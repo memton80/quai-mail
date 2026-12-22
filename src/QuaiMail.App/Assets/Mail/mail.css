@@ -46,6 +46,50 @@ body {
   max-width: 100%;
 }
 
+/* Taille du texte choisie par l'utilisateur : tout le mail suit, même ses tailles fixes et ses images. */
+.mail-text-80 { zoom: 0.8; }
+.mail-text-90 { zoom: 0.9; }
+.mail-text-110 { zoom: 1.1; }
+.mail-text-125 { zoom: 1.25; }
+.mail-text-150 { zoom: 1.5; }
+.mail-text-175 { zoom: 1.75; }
+.mail-text-200 { zoom: 2; }
+
+/* Objet, expéditeur, destinataires et date : sur le papier seulement (à l'écran, ils sont au-dessus du mail). */
+.mail-print {
+  display: none;
+}
+
+@media print {
+  :root {
+    --text: #000000;
+    --text-secondary: #444444;
+    --background: #ffffff;
+    --link: #003e92;
+    --quote: #999999;
+    --rule: #cccccc;
+    --code-background: #f3f3f3;
+  }
+
+  body {
+    padding: 0;
+  }
+
+  .mail-print {
+    display: block;
+    margin: 0 0 16px;
+    padding: 0 0 12px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 12px;
+  }
+
+  .mail-print-subject {
+    margin: 0 0 6px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+}
+
 a {
   color: var(--link);
 }

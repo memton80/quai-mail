@@ -3,10 +3,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.Web.WebView2.Core;
 using QuaiMail.Core.Reading;
 using QuaiMail.Core.Storage;
 using QuaiMail.Core.ViewModels;
+using Windows.System;
 
 namespace QuaiMail.App.Views;
 
@@ -40,7 +42,65 @@ public sealed partial class ReaderView : UserControl
         Reader.PageChanged += (_, _) => DispatcherQueue.TryEnqueue(ShowPage);
         ActualThemeChanged += (_, _) => ApplyTheme();
         Loaded += async (_, _) => await InitializeAsync();
+        AddShortcuts();
     }
+
+    /// <summary>
+    /// Raccourcis du mail affiché. Ils restent actifs sous la rédaction et sous une boîte de dialogue, où ils ne doivent rien
+    /// faire. Le « + » et le « - » du clavier principal n'ont pas de nom dans <see cref="VirtualKey"/> ; sur un clavier
+    /// français, « - » est sur la touche 6.
+    /// </summary>
+    private void AddShortcuts()
+    {
+        KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+        const VirtualKey plus = (VirtualKey)187;
+        const VirtualKey minus = (VirtualKey)189;
+        Add(VirtualKeyModifiers.Control, Print, VirtualKey.P);
+        Add(VirtualKeyModifiers.Control, Reader.LargerText, plus, VirtualKey.Add);
+        Add(VirtualKeyModifiers.Control, Reader.SmallerText, minus, VirtualKey.Subtract, VirtualKey.Number6);
+        Add(VirtualKeyModifiers.Control, Reader.ResetTextSize, VirtualKey.Number0, VirtualKey.NumberPad0);
+
+        void Add(VirtualKeyModifiers modifiers, Action action, params VirtualKey[] keys)
+        {
+            foreach (var key in keys)
+            {
+                var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
+                accelerator.Invoked += (_, args) =>
+                {
+                    if (CanAct)
+                    {
+                        args.Handled = true;
+                        action();
+                    }
+                };
+                KeyboardAccelerators.Add(accelerator);
+            }
+        }
+    }
+
+    /// <summary>Un mail est affiché, visible, et aucune question n'est posée.</summary>
+    private bool CanAct => Reader.Content is not null && !Reader.IsCovered && App.Current.Services.GetRequiredService<Services.DialogService>().Current is null;
+
+    private void OnPrintClick(object sender, RoutedEventArgs e) => Print();
+
+    /// <summary>Imprime le mail affiché, par la boîte de dialogue d'impression de Windows.</summary>
+    private void Print()
+    {
+        try
+        {
+            if (Reader.Content is not null)
+            {
+                Body.CoreWebView2?.ShowPrintUI(CoreWebView2PrintDialogKind.System);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Impression impossible");
+        }
+    }
+
+    /// <summary>Test de fumée : la même impression, dans un fichier PDF.</summary>
+    internal async Task<bool> PrintToPdfAsync(string path) => Body.CoreWebView2 is { } core && await core.PrintToPdfAsync(path, null);
 
     public ReaderViewModel Reader { get; }
 
@@ -426,7 +486,7 @@ public sealed partial class ReaderView : UserControl
     {
         try
         {
-            if (Reader.Content is not null && Reader.Account is not null && !Reader.IsCovered && App.Current.Services.GetRequiredService<Services.DialogService>().Current is null)
+            if (CanAct && Reader.Account is not null)
             {
                 await action(App.Current.Services.GetRequiredService<ComposerViewModel>());
             }

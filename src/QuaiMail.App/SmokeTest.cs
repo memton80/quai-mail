@@ -499,6 +499,19 @@ internal static class SmokeTest
         dialogs.Choose(ContentDialogResult.None);
         await WithTimeout(headers, "en-têtes refermés");
 
+        // Texte agrandi (la page est refaite), puis impression (ici dans un PDF : la même page, sans boîte de dialogue).
+        bool IsShown() => view.LoadedPage is { } shown && shown.EndsWith("/" + reader.PageNumber, StringComparison.Ordinal);
+        reader.LargerTextCommand.Execute(null);
+        await WaitForAsync(IsShown, "mail affiché en plus grand");
+        Check(reader.Page!.Contains("mail-text-110", StringComparison.Ordinal), "taille du texte inchangée");
+        await Task.Delay(500);
+        await CaptureAsync(hwnd, directory, "12-texte-agrandi.png", report);
+        reader.ResetTextSizeCommand.Execute(null);
+        await WaitForAsync(IsShown, "mail à sa taille normale");
+        var pdf = Path.Combine(directory, "impression.pdf");
+        Check(await WithTimeout(view.PrintToPdfAsync(pdf), "impression") && new FileInfo(pdf).Length > 2000, "impression vide");
+        report.Add($"Taille du texte et impression : OK (PDF de {new FileInfo(pdf).Length} octets)");
+
         // Expéditeur sûr : « Faire confiance » depuis un mail ordinaire, puis retiré dans les Réglages.
         var trusted = services.GetRequiredService<TrustedSenders>();
         var ordinary = messages.Messages.First(m => m.Uid != SmokeMailService.TrappedUid);

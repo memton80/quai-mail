@@ -55,6 +55,9 @@ public sealed class AppSettings
     /// <summary>Début du texte de chaque mail dans la liste. Vrai par défaut.</summary>
     public bool ShowPreviews { get; set; } = true;
 
+    /// <summary>Taille du texte des mails, en pour cent (voir <c>ReaderPage.TextSizes</c>).</summary>
+    public int ReaderTextSize { get; set; } = 100;
+
     /// <summary>Ordre de la liste des mails.</summary>
     public Mail.MessageSort MessageSort { get; set; }
 
@@ -85,6 +88,7 @@ public sealed class AppSettings
             MessageSort = Mail.MessageSort.Newest;
         }
 
+        ReaderTextSize = Reading.ReaderPage.TextSizes.MinBy(size => Math.Abs((long)size - ReaderTextSize));
         UndoSendSeconds = Math.Clamp(UndoSendSeconds, 0, 60);
         NavPaneWidth = Math.Clamp(NavPaneWidth, PaneWidths.MinNav, PaneWidths.MaxNav);
         ListPaneWidth = Math.Clamp(ListPaneWidth, PaneWidths.MinList, PaneWidths.MaxList);

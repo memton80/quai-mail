@@ -101,6 +101,40 @@
                     </AppBarButton.Icon>
                 </AppBarButton>
                 <CommandBar.SecondaryCommands>
+                    <AppBarButton
+                        Click="OnPrintClick"
+                        KeyboardAcceleratorTextOverride="{l:Str Key=Shortcut_Print}"
+                        Label="{l:Str Key=Reader_Print}">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE749;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarSeparator />
+                    <AppBarButton
+                        Command="{x:Bind Reader.LargerTextCommand}"
+                        KeyboardAcceleratorTextOverride="{l:Str Key=Shortcut_LargerText}"
+                        Label="{l:Str Key=Reader_LargerText}">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE8E8;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton
+                        Command="{x:Bind Reader.SmallerTextCommand}"
+                        KeyboardAcceleratorTextOverride="{l:Str Key=Shortcut_SmallerText}"
+                        Label="{l:Str Key=Reader_SmallerText}">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE8E7;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarButton
+                        Command="{x:Bind Reader.ResetTextSizeCommand}"
+                        KeyboardAcceleratorTextOverride="{l:Str Key=Shortcut_NormalText}"
+                        Label="{l:Str Key=Reader_NormalText}">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE8D2;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
+                    <AppBarSeparator />
                     <AppBarButton Command="{x:Bind Reader.ExportCommand}" Label="{l:Str Key=Reader_Export}">
                         <AppBarButton.Icon>
                             <FontIcon Glyph="&#xE792;" />

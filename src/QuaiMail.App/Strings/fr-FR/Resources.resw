@@ -653,6 +653,21 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Reader_Headers" xml:space="preserve">
     <value>En-têtes complets</value>
   </data>
+  <data name="Reader_Print" xml:space="preserve">
+    <value>Imprimer…</value>
+  </data>
+  <data name="Reader_PrintFrom" xml:space="preserve">
+    <value>De : {0}</value>
+  </data>
+  <data name="Reader_LargerText" xml:space="preserve">
+    <value>Agrandir le texte</value>
+  </data>
+  <data name="Reader_SmallerText" xml:space="preserve">
+    <value>Réduire le texte</value>
+  </data>
+  <data name="Reader_NormalText" xml:space="preserve">
+    <value>Taille normale</value>
+  </data>
   <data name="Composer_Send" xml:space="preserve">
     <value>Envoyer</value>
   </data>
@@ -1439,5 +1454,17 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="Sort_Partial" xml:space="preserve">
     <value>Tri des {0} mails les plus récents de ce dossier. « Afficher les mails plus anciens » ajoute les suivants.</value>
+  </data>
+  <data name="Shortcut_Print" xml:space="preserve">
+    <value>Ctrl+P</value>
+  </data>
+  <data name="Shortcut_LargerText" xml:space="preserve">
+    <value>Ctrl++</value>
+  </data>
+  <data name="Shortcut_SmallerText" xml:space="preserve">
+    <value>Ctrl+-</value>
+  </data>
+  <data name="Shortcut_NormalText" xml:space="preserve">
+    <value>Ctrl+0</value>
   </data>
 </root>
