@@ -56,4 +56,13 @@ public sealed record MessageHeader(
 public sealed record MessagePage(uint UidValidity, int Total, IReadOnlyList<MessageHeader> Messages)
 {
     public static MessagePage Empty { get; } = new(0, 0, []);
+
+    /// <summary>Prochain UID du dossier au moment de la lecture (0 : inconnu) : un UID plus grand est arrivé depuis.</summary>
+    public uint UidNext { get; init; }
 }
+
+/// <summary>État d'un mail sur le serveur.</summary>
+public sealed record MessageState(uint Uid, bool IsRead, bool IsFlagged);
+
+/// <summary>État de plusieurs mails d'un dossier ; ceux que le serveur n'a plus n'y sont pas.</summary>
+public sealed record FolderStates(uint UidValidity, IReadOnlyList<MessageState> States);

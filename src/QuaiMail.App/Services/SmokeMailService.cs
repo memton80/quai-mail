@@ -63,6 +63,9 @@ internal sealed class SmokeMailService : IMailService
             uid % 17 == 0,
             2048);
 
+    public Task<FolderStates> GetStatesAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new FolderStates(0, []));
+
     /// <summary>UID du mail piégé de la boîte de réception (le plus récent).</summary>
     public const uint TrappedUid = 120;
 

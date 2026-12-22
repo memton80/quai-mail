@@ -139,6 +139,98 @@ public sealed class MailCache
         });
     }
 
+    /// <summary>
+    /// Une page lue sur le serveur : ses en-têtes sont ajoutés ou mis à jour, et ceux que le cache a en plus dans la même
+    /// tranche du dossier sont effacés : supprimés ou déplacés depuis un autre appareil, ils ne doivent plus être trouvés.
+    /// </summary>
+    /// <param name="skip">Nombre de mails plus récents que cette page (0 : la page commence par le plus récent).</param>
+    /// <param name="olderThan">Plus petit UID déjà lu avant cette page : ce qui est entre les deux pages a disparu aussi.</param>
+    /// <param name="filter">Une page filtrée (non lus…) ne dit rien des autres mails : rien n'est effacé.</param>
+    public void SavePage(string accountId, string folder, MessagePage page, int skip = 0, uint? olderThan = null, ReadFilter filter = ReadFilter.All)
+    {
+        SaveMessages(accountId, folder, page.UidValidity, page.Messages);
+        if (filter != ReadFilter.All || (page.Messages.Count == 0 && page.Total > 0))
+        {
+            return;
+        }
+
+        // Les numéros d'un dossier suivent l'ordre des UID : la page est une tranche continue.
+        var low = skip + page.Messages.Count >= page.Total ? 0u : page.Messages.Min(m => m.Uid);
+        var high = skip == 0 ? (page.UidNext > 0 ? page.UidNext - 1 : uint.MaxValue)
+            : olderThan is > 0 ? olderThan.Value - 1
+            : page.Messages.Select(m => m.Uid).DefaultIfEmpty().Max();
+        Run(connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            Execute(
+                connection,
+                transaction,
+                $"""
+                DELETE FROM messages WHERE account = $account AND folder = $folder AND uid BETWEEN $low AND $high
+                AND uid NOT IN ({string.Join(',', page.Messages.Select(m => m.Uid))})
+                """,
+                ("$account", accountId),
+                ("$folder", folder),
+                ("$low", (long)low),
+                ("$high", (long)high));
+            transaction.Commit();
+        });
+    }
+
+    /// <summary>Met des mails du cache dans l'état donné par le serveur (lu, étoile) et efface ceux qu'il n'a plus.</summary>
+    /// <param name="asked">UID demandés au serveur.</param>
+    /// <returns>Ceux que le serveur n'a plus. Dossier renuméroté (autre UIDVALIDITY) : tous, aucun UID connu ne vaut plus.</returns>
+    public IReadOnlyList<uint> ApplyStates(string accountId, string folder, IReadOnlyCollection<uint> asked, FolderStates states)
+    {
+        if (states.UidValidity == 0 || asked.Count == 0)
+        {
+            return [];
+        }
+
+        var renumbered = GetUidValidity(accountId, folder) is { } known && known != states.UidValidity;
+        var present = renumbered ? [] : states.States.ToDictionary(s => s.Uid);
+        var gone = asked.Where(uid => !present.ContainsKey(uid)).ToList();
+        Run(connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            Execute(
+                connection,
+                transaction,
+                $"DELETE FROM messages WHERE account = $account AND folder = $folder AND uid IN ({string.Join(',', gone)})",
+                ("$account", accountId),
+                ("$folder", folder));
+            foreach (var state in present.Values)
+            {
+                Execute(
+                    connection,
+                    transaction,
+                    """
+                    UPDATE messages SET is_read = $isRead, is_flagged = $isFlagged
+                    WHERE account = $account AND folder = $folder AND uid = $uid AND (is_read <> $isRead OR is_flagged <> $isFlagged)
+                    """,
+                    ("$isRead", state.IsRead ? 1 : 0),
+                    ("$isFlagged", state.IsFlagged ? 1 : 0),
+                    ("$account", accountId),
+                    ("$folder", folder),
+                    ("$uid", (long)state.Uid));
+            }
+
+            transaction.Commit();
+        });
+        return gone;
+    }
+
+    /// <summary>UIDVALIDITY des mails en cache d'un dossier, ou <c>null</c> s'il n'y en a aucun.</summary>
+    public uint? GetUidValidity(string accountId, string folder) =>
+        (uint?)(Query(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT uid_validity FROM messages WHERE account = $account AND folder = $folder LIMIT 1";
+            command.Parameters.AddWithValue("$account", accountId);
+            command.Parameters.AddWithValue("$folder", folder);
+            return command.ExecuteScalar();
+        }) as long?);
+
     /// <summary>Texte d'un mail lu, gardé pour la recherche plein texte (tronqué à 100 000 caractères).</summary>
     public void IndexBody(string accountId, string folder, uint uid, string text) =>
         Run(connection =>
@@ -411,7 +503,7 @@ public sealed class MailCache
     });
 
     /// <summary>Une erreur de cache n'empêche jamais de lire ses mails : elle est journalisée, et l'appelant passe au serveur.</summary>
-    private T? Query<T>(Func<SqliteConnection, T> query)
+    private T? Query<T>(Func<SqliteConnection, T?> query)
         where T : class
     {
         try

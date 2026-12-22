@@ -246,7 +246,7 @@ public sealed partial class MessageListViewModel : ObservableObject
 
             _total = page.Total;
             _uidValidity = page.UidValidity;
-            _cache.SaveMessages(account.Id, folder.FullName, page.UidValidity, page.Messages);
+            _cache.SavePage(account.Id, folder.FullName, page, filter: Filter);
             Replace(page.Messages);
             HasMore = page.Total > Messages.Count;
         }
@@ -321,7 +321,7 @@ public sealed partial class MessageListViewModel : ObservableObject
         cancellationToken.ThrowIfCancellationRequested();
         _total = page.Total;
         _uidValidity = page.UidValidity;
-        _cache.SaveMessages(account.Id, folder.FullName, page.UidValidity, page.Messages);
+        _cache.SavePage(account.Id, folder.FullName, page, filter: Filter);
         HasMore = page.Total > page.Messages.Count;
         return [.. page.Messages.Select(h => (account.Id, folder.FullName, h))];
     }
@@ -335,7 +335,7 @@ public sealed partial class MessageListViewModel : ObservableObject
             {
                 var page = await _mail.GetMessagesAsync(account, "INBOX", 0, count, Filter, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                _cache.SaveMessages(account.Id, "INBOX", page.UidValidity, page.Messages);
+                _cache.SavePage(account.Id, "INBOX", page, filter: Filter);
                 _sources[account.Id] = (new Queue<MessageHeader>(page.Messages), page.Messages.Count, page.Messages.Count < count || page.Messages.Count >= page.Total, page.UidValidity);
             }
             catch (MailConnectionException ex)
@@ -459,7 +459,8 @@ public sealed partial class MessageListViewModel : ObservableObject
         try
         {
             // Avec un filtre, les mails lus entre-temps ici ne comptent plus dans la liste du serveur.
-            var page = await _mail.GetMessagesAsync(account, folder.FullName, Messages.Count(m => m.Header.Matches(Filter)), PageSize, Filter, cancellation.Token);
+            var skip = Messages.Count(m => m.Header.Matches(Filter));
+            var page = await _mail.GetMessagesAsync(account, folder.FullName, skip, PageSize, Filter, cancellation.Token);
             if (cancellation.IsCancellationRequested)
             {
                 return;
@@ -467,7 +468,7 @@ public sealed partial class MessageListViewModel : ObservableObject
 
             _total = page.Total;
             _uidValidity = page.UidValidity;
-            _cache.SaveMessages(account.Id, folder.FullName, page.UidValidity, page.Messages);
+            _cache.SavePage(account.Id, folder.FullName, page, skip, Oldest(account.Id), Filter);
             var known = Messages.Select(m => m.Uid).ToHashSet();
             var now = _time.GetUtcNow();
             foreach (var header in page.Messages.Where(h => known.Add(h.Uid)))
@@ -625,8 +626,9 @@ public sealed partial class MessageListViewModel : ObservableObject
             {
                 // Avec un filtre, les mails de ce compte lus (ou remis non lus) ici ne comptent plus côté serveur.
                 var changed = Filter == ReadFilter.All ? 0 : Messages.Count(m => m.AccountId == account.Id && !m.Header.Matches(Filter));
-                var page = await _mail.GetMessagesAsync(account, "INBOX", Math.Max(0, source.Skip - changed), PageSize, Filter, cancellationToken);
-                _cache.SaveMessages(account.Id, "INBOX", page.UidValidity, page.Messages);
+                var from = Math.Max(0, source.Skip - changed);
+                var page = await _mail.GetMessagesAsync(account, "INBOX", from, PageSize, Filter, cancellationToken);
+                _cache.SavePage(account.Id, "INBOX", page, from, Oldest(account.Id), Filter);
                 foreach (var header in page.Messages)
                 {
                     source.Buffer.Enqueue(header);
@@ -645,6 +647,18 @@ public sealed partial class MessageListViewModel : ObservableObject
 
         var now = _time.GetUtcNow();
         return [.. TakeUnified(PageSize).Select(t => new MessageItemViewModel(t.AccountId, t.Folder, t.Header, _strings.Get("Draft_NoSubject"), now))];
+    }
+
+    /// <summary>Plus petit UID déjà lu pour ce compte dans la vue affichée (lignes et réserve), <c>null</c> s'il n'y en a pas.</summary>
+    private uint? Oldest(string accountId)
+    {
+        var read = Messages.Where(m => m.AccountId == accountId).Select(m => m.Uid);
+        if (_sources.TryGetValue(accountId, out var source) && IsUnified)
+        {
+            read = read.Concat(source.Buffer.Select(h => h.Uid));
+        }
+
+        return read.Select(uid => (uint?)uid).Min();
     }
 
     /// <summary>Les plus récents des réserves de tous les comptes, mêlés par date.</summary>
@@ -745,9 +759,13 @@ public sealed partial class MessageListViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(SearchServerCommand))]
     public partial bool CanSearchServer { get; set; }
 
+    /// <summary>Compte d'un résultat de recherche (posé par <see cref="MailboxViewModel"/>).</summary>
+    internal Func<string, Account?>? FindAccount { get; set; }
+
     /// <summary>
-    /// Recherche plein texte dans le cache (tous comptes et dossiers : en-têtes, et texte des mails déjà lus), sans
-    /// connexion. Un texte vide revient au dossier.
+    /// Recherche plein texte dans le cache (tous comptes et dossiers : en-têtes, et texte des mails déjà lus), affichée
+    /// tout de suite, sans connexion ; puis les serveurs joignables confirment les résultats. Un texte vide revient au
+    /// dossier.
     /// </summary>
     public async Task SearchAsync(string text)
     {
@@ -757,7 +775,7 @@ public sealed partial class MessageListViewModel : ObservableObject
             return;
         }
 
-        Restart();
+        var cancellation = Restart();
         SearchText = text.Trim();
         IsSearching = true;
         HasMore = false;
@@ -766,14 +784,72 @@ public sealed partial class MessageListViewModel : ObservableObject
         Messages.Clear();
         SelectedMessage = null;
         var now = _time.GetUtcNow();
-        foreach (var hit in _cache.Search(SearchText, 200))
+        var hits = _cache.Search(SearchText, 200);
+        foreach (var hit in hits)
         {
             Messages.Add(new MessageItemViewModel(hit.AccountId, hit.Folder, hit.Header, _strings.Get("Draft_NoSubject"), now));
         }
 
         HasFolder = true;
         CanSearchServer = _account is not null && _folder is not null;
+        IsLoading = hits.Count > 0;
         OnPropertyChanged(nameof(IsEmpty));
+        await ConfirmHitsAsync(hits, cancellation);
+    }
+
+    /// <summary>
+    /// Résultats du cache confrontés au serveur (une demande par dossier) : un mail supprimé ou déplacé depuis un autre
+    /// appareil quitte les résultats et le cache, lu et étoile suivent. Compte injoignable : ses résultats restent.
+    /// </summary>
+    private async Task ConfirmHitsAsync(IReadOnlyList<SearchHit> hits, CancellationTokenSource cancellation)
+    {
+        var unreachable = new HashSet<string>(StringComparer.Ordinal);
+        try
+        {
+            foreach (var group in hits.GroupBy(h => (h.AccountId, h.Folder)))
+            {
+                var (accountId, folder) = group.Key;
+                if (unreachable.Contains(accountId) || FindAccount?.Invoke(accountId) is not { } account)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    var uids = group.Select(h => h.Header.Uid).ToList();
+                    var states = await _mail.GetStatesAsync(account, folder, uids, cancellation.Token);
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    ShowStates(accountId, folder, states, _cache.ApplyStates(accountId, folder, uids, states));
+                }
+                catch (MailConnectionException)
+                {
+                    unreachable.Add(accountId);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (!cancellation.IsCancellationRequested)
+        {
+            IsLoading = false;
+            OnPropertyChanged(nameof(IsEmpty));
+        }
+    }
+
+    /// <summary>Lignes d'un dossier mises dans l'état donné par le serveur ; celles des mails partis s'en vont.</summary>
+    private void ShowStates(string accountId, string folder, FolderStates states, IReadOnlyList<uint> gone)
+    {
+        RemoveRows([.. Messages.Where(m => m.AccountId == accountId && m.Folder == folder && gone.Contains(m.Uid))]);
+        foreach (var state in states.States)
+        {
+            if (Find(accountId, folder, state.Uid) is { } row && (row.IsRead != state.IsRead || row.IsFlagged != state.IsFlagged))
+            {
+                row.Header = row.Header with { IsRead = state.IsRead, IsFlagged = state.IsFlagged };
+            }
+        }
     }
 
     /// <summary>Même recherche sur le serveur, dans le dossier d'où elle est partie (texte complet de tous les mails).</summary>

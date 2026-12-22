@@ -24,6 +24,12 @@ public interface IMailService
     /// </summary>
     Task<MessagePage> GetMessagesAsync(Account account, string folder, int skip, int take, ReadFilter filter, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// État actuel de ces mails sur le serveur (lu, étoile) ; ceux qu'il n'a plus (supprimés ou déplacés depuis un autre
+    /// appareil) manquent à la réponse.
+    /// </summary>
+    Task<FolderStates> GetStatesAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default);
+
     /// <summary>Un mail complet (corps, pièces jointes), sans le marquer lu : c'est l'application qui le décide.</summary>
     Task<MessageContent> GetMessageAsync(Account account, string folder, uint uid, CancellationToken cancellationToken = default);
 

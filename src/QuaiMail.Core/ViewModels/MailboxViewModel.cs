@@ -61,6 +61,7 @@ public sealed partial class MailboxViewModel : ObservableObject
         _cache = cache;
         _shell = shell;
         Messages = messages;
+        Messages.FindAccount = accounts.Find;
         Reader = reader;
         _dialogs = dialogs;
         _strings = strings;

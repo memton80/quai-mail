@@ -11,7 +11,7 @@ using QuaiMail.Core.ViewModels;
 
 namespace QuaiMail.Core.Tests.ViewModels;
 
-public sealed class MailViewModelsTests : IDisposable
+public sealed partial class MailViewModelsTests : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 11, 25, 12, 0, 0, TimeSpan.Zero);
 
@@ -1228,6 +1228,30 @@ public sealed class MailViewModelsTests : IDisposable
         Assert.False(list.IsSearching);
         Assert.Equal("Folder_Inbox", list.Title);
         Assert.Equal(4, list.Messages.Count);
+    }
+
+    [Fact]
+    public async Task Search_never_shows_mails_deleted_from_another_device()
+    {
+        var (mailbox, account) = await OpenInboxAsync();
+        var list = mailbox.Messages;
+
+        // Vus un jour ici, puis supprimés depuis le téléphone : le 2 de la boîte de réception, le 7 des Archives.
+        _cache.SaveMessages(account.Id, "Archives", 1, [Header(7), Header(8)]);
+        _mail.Messages["Archives"] = [Header(8) with { IsFlagged = true }];
+        _mail.Messages["INBOX"].RemoveAll(m => m.Uid == 2);
+
+        await list.SearchAsync("Objet");
+
+        Assert.Equal([1u, 3u, 4u, 8u], list.Messages.Select(m => m.Uid).Order());
+        Assert.True(list.Messages.Single(m => m.Uid == 8).IsFlagged);
+        Assert.False(list.IsLoading);
+
+        // Hors connexion ensuite : ils ne reviennent pas, et les autres restent trouvés.
+        _mail.Failure = new MailConnectionException(MailError.HostNotFound, "imap.example.org:993", "IMAP");
+        await list.SearchAsync("Objet");
+        Assert.Equal([1u, 3u, 4u, 8u], list.Messages.Select(m => m.Uid).Order());
+        Assert.False(list.HasError);
     }
 
     [Theory]

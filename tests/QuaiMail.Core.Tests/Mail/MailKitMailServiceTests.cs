@@ -185,6 +185,21 @@ public sealed class MailKitMailServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task States_tell_which_mails_are_still_on_the_server()
+    {
+        var account = Stored();
+        _imap.Folder("INBOX").Messages.RemoveAll(m => m.Uid == 118);
+
+        var states = await _service.GetStatesAsync(account, "INBOX", [117, 118, 120], TestContext.Current.CancellationToken);
+
+        Assert.Equal(1u, states.UidValidity);
+        Assert.Equal([new MessageState(117, true, false), new MessageState(120, true, false)], states.States.OrderBy(s => s.Uid));
+        Assert.Empty((await _service.GetStatesAsync(account, "INBOX", [], TestContext.Current.CancellationToken)).States);
+        Assert.Equal(121u, (await _service.GetMessagesAsync(account, "INBOX", 0, 5, ReadFilter.All, TestContext.Current.CancellationToken)).UidNext);
+        Assert.DoesNotContain(_imap.Commands, c => c.StartsWith("SELECT", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public async Task A_sub_folder_is_read_with_flags_and_non_ascii_subjects()
     {
         var account = Stored();

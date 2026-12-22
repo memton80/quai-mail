@@ -75,6 +75,45 @@ public sealed class MailCacheTests : IDisposable
     }
 
     [Fact]
+    public void Mails_deleted_from_another_device_leave_the_cache_when_their_page_is_read_again()
+    {
+        _cache.SaveMessages("a", "INBOX", 1, [.. Enumerable.Range(1, 6).Select(i => Header((uint)i))]);
+
+        // Page la plus récente : le 5 n'est plus sur le serveur. Le 9 est arrivé juste après la lecture (UIDNEXT 7) : gardé.
+        _cache.SaveMessages("a", "INBOX", 1, [Header(9)]);
+        _cache.SavePage("a", "INBOX", new MessagePage(1, 4, [Header(6), Header(4)]) { UidNext = 7 });
+        Assert.Equal([9u, 6u, 4u, 3u, 2u, 1u], _cache.GetMessages("a", "INBOX", 0, 10).Select(m => m.Uid));
+
+        // Page suivante, la dernière : seul le 2 reste (le 3, entre les deux pages, et le 1 supprimés ailleurs).
+        _cache.SavePage("a", "INBOX", new MessagePage(1, 3, [Header(2)]) { UidNext = 7 }, skip: 2, olderThan: 4);
+        Assert.Equal([9u, 6u, 4u, 2u], _cache.GetMessages("a", "INBOX", 0, 10).Select(m => m.Uid));
+
+        // Une page filtrée ne prouve rien sur les autres mails ; un dossier vidé ailleurs se vide ici.
+        _cache.SavePage("a", "INBOX", new MessagePage(1, 1, [Header(6)]) { UidNext = 10 }, filter: ReadFilter.Unread);
+        Assert.Equal(4, _cache.GetMessages("a", "INBOX", 0, 10).Count);
+        _cache.SavePage("a", "INBOX", new MessagePage(1, 0, []) { UidNext = 10 });
+        Assert.Empty(_cache.GetMessages("a", "INBOX", 0, 10));
+        Assert.Empty(_cache.Search("Objet", 10));
+    }
+
+    [Fact]
+    public void Server_states_update_the_flags_and_drop_what_the_server_no_longer_has()
+    {
+        _cache.SaveMessages("a", "INBOX", 7, [Header(1), Header(2), Header(3)]);
+
+        var gone = _cache.ApplyStates("a", "INBOX", [1, 2, 3], new FolderStates(7, [new MessageState(1, true, true), new MessageState(3, false, false)]));
+
+        Assert.Equal([2u], gone);
+        var kept = _cache.GetMessages("a", "INBOX", 0, 10);
+        Assert.Equal([3u, 1u], kept.Select(m => m.Uid));
+        Assert.True(kept[1] is { IsRead: true, IsFlagged: true });
+
+        // Dossier renuméroté par le serveur : plus aucun UID connu ne vaut.
+        Assert.Equal([1u, 3u], _cache.ApplyStates("a", "INBOX", [1, 3], new FolderStates(8, [new MessageState(1, true, true)])).Order());
+        Assert.Empty(_cache.GetMessages("a", "INBOX", 0, 10));
+    }
+
+    [Fact]
     public void Removing_an_account_or_clearing_loses_nothing_that_the_server_does_not_have()
     {
         _cache.SaveFolders("a", [new MailFolderInfo("INBOX", "INBOX", 0, FolderRole.Inbox, true, 0, 1)]);

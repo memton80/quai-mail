@@ -144,6 +144,21 @@ public sealed class FakeMailService : QuaiMail.Core.Mail.IMailService
         return new QuaiMail.Core.Mail.MessagePage(1, all.Count, page);
     }
 
+    /// <summary>Mails d'un dossier connu du faux serveur ; un dossier inconnu de lui a encore tout ce qu'on lui demande.</summary>
+    public Task<QuaiMail.Core.Mail.FolderStates> GetStatesAsync(QuaiMail.Core.Accounts.Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default)
+    {
+        Calls.Add($"states {folder} {string.Join(',', uids)}");
+        if (Failure is not null)
+        {
+            return Task.FromException<QuaiMail.Core.Mail.FolderStates>(Failure);
+        }
+
+        var states = Messages.TryGetValue(folder, out var known)
+            ? known.Where(m => uids.Contains(m.Uid)).Select(m => new QuaiMail.Core.Mail.MessageState(m.Uid, m.IsRead, m.IsFlagged)).ToList()
+            : null;
+        return Task.FromResult(new QuaiMail.Core.Mail.FolderStates(states is null ? 0u : 1u, states ?? []));
+    }
+
     /// <summary>Mails complets par UID.</summary>
     public Dictionary<uint, MimeKit.MimeMessage> Contents { get; } = [];
 

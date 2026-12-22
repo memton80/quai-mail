@@ -116,7 +116,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
                 var last = count - 1 - skip;
                 if (last < 0)
                 {
-                    return new MessagePage(mailFolder.UidValidity, count, []);
+                    return new MessagePage(mailFolder.UidValidity, count, []) { UidNext = mailFolder.UidNext?.Id ?? 0 };
                 }
 
                 var first = Math.Max(0, last - take + 1);
@@ -128,7 +128,7 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
                     .OrderByDescending(s => s.Index)
                     .Select(ToHeader)
                     .ToList();
-                return new MessagePage(mailFolder.UidValidity, count, headers);
+                return new MessagePage(mailFolder.UidValidity, count, headers) { UidNext = mailFolder.UidNext?.Id ?? 0 };
             }
             finally
             {
@@ -156,6 +156,32 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             | MessageSummaryItems.InternalDate | MessageSummaryItems.Size);
         var summaries = await mailFolder.FetchAsync(page, request, cancellationToken).ConfigureAwait(false);
         return new MessagePage(mailFolder.UidValidity, uids.Count, [.. summaries.Select(ToHeader).OrderByDescending(h => h.Uid)]);
+    }
+
+    public Task<FolderStates> GetStatesAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default) =>
+        WithImapAsync(account, async (client, ct) =>
+        {
+            var mailFolder = await OpenAsync(client, folder, FolderAccess.ReadOnly, ct).ConfigureAwait(false);
+            try
+            {
+                if (uids.Count == 0)
+                {
+                    return new FolderStates(mailFolder.UidValidity, []);
+                }
+
+                var summaries = await mailFolder.FetchAsync(Ids(uids), new FetchRequest(MessageSummaryItems.UniqueId | MessageSummaryItems.Flags), ct).ConfigureAwait(false);
+                return new FolderStates(mailFolder.UidValidity, [.. summaries.Select(ToState)]);
+            }
+            finally
+            {
+                await CloseAsync(client, mailFolder).ConfigureAwait(false);
+            }
+        }, cancellationToken);
+
+    private static MessageState ToState(IMessageSummary summary)
+    {
+        var flags = summary.Flags ?? MessageFlags.None;
+        return new MessageState(summary.UniqueId.Id, flags.HasFlag(MessageFlags.Seen), flags.HasFlag(MessageFlags.Flagged));
     }
 
     public Task<MessageContent> GetMessageAsync(Account account, string folder, uint uid, CancellationToken cancellationToken = default) =>
