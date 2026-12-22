@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using QuaiMail.App.Localization;
@@ -25,6 +26,9 @@ public sealed partial class ComposerView : UserControl
         Composer = services.GetRequiredService<ComposerViewModel>();
         _logger = services.GetRequiredService<ILogger<ComposerView>>();
         InitializeComponent();
+        _editor = new RichTextBridge(BodyBox);
+        Composer.ContentReplaced += (_, _) => DispatcherQueue.TryEnqueue(ShowContent);
+        ShowContent();
 
         // Fichiers déposés n'importe où sur le message, y compris sur un champ de texte (qui traite lui-même ces évènements).
         AllowDrop = true;
@@ -41,6 +45,169 @@ public sealed partial class ComposerView : UserControl
     }
 
     public ComposerViewModel Composer { get; }
+
+    private readonly RichTextBridge _editor;
+
+    /// <summary>Texte en train d'être montré : la zone de saisie signale ses propres changements, à ne pas relire.</summary>
+    private int _showing;
+
+    /// <summary>Texte changé par Quai Mail (brouillon ouvert, signature) : montré dans la zone de saisie.</summary>
+    private async void ShowContent()
+    {
+        _showing++;
+        try
+        {
+            await _editor.ShowAsync(Composer.Content, Composer.ImagePath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Texte du message mal affiché");
+        }
+        finally
+        {
+            // Après les évènements en attente de la zone de saisie.
+            if (!DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _showing--))
+            {
+                _showing--;
+            }
+        }
+    }
+
+    private void OnBodyTextChanged(object sender, RoutedEventArgs e) => ReadBody();
+
+    /// <summary>Lit la zone de saisie : texte et mise en forme passent dans le brouillon.</summary>
+    private void ReadBody()
+    {
+        if (_showing > 0)
+        {
+            return;
+        }
+
+        try
+        {
+            Composer.Type(_editor.Read());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Texte du message non lu");
+        }
+    }
+
+    private void OnBodySelectionChanged(object sender, RoutedEventArgs e)
+    {
+        var selection = BodyBox.Document.Selection;
+        BoldButton.IsChecked = selection.CharacterFormat.Bold == FormatEffect.On;
+        ItalicButton.IsChecked = selection.CharacterFormat.Italic == FormatEffect.On;
+        UnderlineButton.IsChecked = selection.CharacterFormat.Underline is not (UnderlineType.None or UnderlineType.Undefined);
+        BulletsButton.IsChecked = selection.ParagraphFormat.ListType == MarkerType.Bullet;
+        NumbersButton.IsChecked = selection.ParagraphFormat.ListType == MarkerType.Arabic;
+    }
+
+    /// <summary>Applique une mise en forme à la sélection, puis rend la main au texte.</summary>
+    private void Format(Action<ITextSelection> change)
+    {
+        change(BodyBox.Document.Selection);
+        BodyBox.Focus(FocusState.Programmatic);
+        OnBodySelectionChanged(this, new RoutedEventArgs());
+        ReadBody();
+    }
+
+    private void OnBoldClick(object sender, RoutedEventArgs e) => ToggleBold();
+
+    private void OnItalicClick(object sender, RoutedEventArgs e) => Format(s => s.CharacterFormat.Italic = FormatEffect.Toggle);
+
+    private void OnUnderlineClick(object sender, RoutedEventArgs e) =>
+        Format(s => s.CharacterFormat.Underline = s.CharacterFormat.Underline == UnderlineType.None ? UnderlineType.Single : UnderlineType.None);
+
+    private void OnBulletsClick(object sender, RoutedEventArgs e) => ToggleList(RichList.Bullet);
+
+    private void OnNumbersClick(object sender, RoutedEventArgs e) => ToggleList(RichList.Number);
+
+    internal void ToggleBold() => Format(s => s.CharacterFormat.Bold = FormatEffect.Toggle);
+
+    internal void ToggleList(RichList list) =>
+        Format(s => RichTextBridge.SetList(s, s.ParagraphFormat.ListType == (list == RichList.Bullet ? MarkerType.Bullet : MarkerType.Arabic) ? RichList.None : list));
+
+    /// <summary>Choisit une partie du texte (test de fumée).</summary>
+    internal void Select(int start, int end) => BodyBox.Document.Selection.SetRange(start, end);
+
+    private async void OnImageClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (await App.Current.Services.GetRequiredService<Core.Services.IFileDialogs>().PickImageAsync() is { } path)
+            {
+                await InsertImageAsync(path);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Image non placée dans le texte");
+        }
+    }
+
+    /// <summary>Place une image au curseur : copiée dans le brouillon, elle ne dépend plus de son fichier.</summary>
+    internal Task InsertImageAsync(string path) =>
+        InsertImageAsync(Path.GetFileName(path), async (stream, ct) =>
+        {
+            await using var source = File.OpenRead(path);
+            await source.CopyToAsync(stream, ct);
+        });
+
+    private async Task InsertImageAsync(string fileName, Func<Stream, CancellationToken, Task> write)
+    {
+        if (await Composer.AddImageAsync(fileName, write) is not var (id, copy))
+        {
+            return;
+        }
+
+        var selection = BodyBox.Document.Selection;
+        selection.SetText(TextSetOptions.None, string.Empty);
+        await RichTextBridge.InsertAsync(selection, id, copy);
+        selection.Collapse(false);
+        BodyBox.Focus(FocusState.Programmatic);
+        ReadBody();
+    }
+
+    /// <summary>
+    /// Coller : le texte seul, sans les polices ni les couleurs d'ailleurs (elles ne partiraient pas) ; une image, dans le
+    /// texte ; des fichiers, en pièces jointes.
+    /// </summary>
+    private async void OnBodyPaste(object sender, TextControlPasteEventArgs e)
+    {
+        try
+        {
+            var data = Clipboard.GetContent();
+            if (data.Contains(StandardDataFormats.Text))
+            {
+                e.Handled = true;
+                var selection = BodyBox.Document.Selection;
+                selection.SetText(TextSetOptions.None, (await data.GetTextAsync()).ReplaceLineEndings("\r"));
+                selection.Collapse(false);
+            }
+            else if (data.Contains(StandardDataFormats.StorageItems))
+            {
+                e.Handled = true;
+                await Composer.AttachFilesAsync([.. (await data.GetStorageItemsAsync()).Select(i => i.Path).Where(p => !string.IsNullOrEmpty(p))]);
+            }
+            else if (data.Contains(StandardDataFormats.Bitmap))
+            {
+                e.Handled = true;
+                using var picture = await (await data.GetBitmapAsync()).OpenReadAsync();
+                var pixels = await (await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(picture)).GetSoftwareBitmapAsync();
+                using var png = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+                var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, png);
+                encoder.SetSoftwareBitmap(pixels);
+                await encoder.FlushAsync();
+                png.Seek(0);
+                await InsertImageAsync("image.png", (stream, ct) => png.AsStreamForRead().CopyToAsync(stream, ct));
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Contenu non collé ({Error})", ex.GetType().Name);
+        }
+    }
 
     private void OnLaterMenuOpening(object? sender, object e)
     {

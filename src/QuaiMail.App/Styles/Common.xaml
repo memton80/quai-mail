@@ -802,7 +802,41 @@
         <Setter Property="Height" Value="32" />
     </Style>
 
-    <Style x:Key="ComposerBodyStyle" TargetType="TextBox">
+    <!-- Mise en forme du texte : petits boutons au-dessus de la zone de saisie. -->
+    <Style x:Key="ComposerEditorStyle" TargetType="Grid">
+        <Setter Property="RowSpacing" Value="4" />
+    </Style>
+
+    <Style x:Key="FormatBarStyle" TargetType="StackPanel">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="2" />
+    </Style>
+
+    <Style
+        x:Key="FormatToggleStyle"
+        BasedOn="{StaticResource DefaultToggleButtonStyle}"
+        TargetType="ToggleButton">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="IsTabStop" Value="False" />
+    </Style>
+
+    <Style
+        x:Key="FormatButtonStyle"
+        BasedOn="{StaticResource DefaultButtonStyle}"
+        TargetType="Button">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="IsTabStop" Value="False" />
+    </Style>
+
+    <Style x:Key="FormatIconStyle" TargetType="FontIcon">
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+
+    <Style x:Key="ComposerBodyStyle" TargetType="RichEditBox">
         <Setter Property="AcceptsReturn" Value="True" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="IsSpellCheckEnabled" Value="True" />

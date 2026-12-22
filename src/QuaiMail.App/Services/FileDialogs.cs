@@ -34,6 +34,23 @@ internal sealed class FileDialogs : IFileDialogs
         return result?.Path;
     }
 
+    public async Task<string?> PickImageAsync()
+    {
+        if (SmokeDirectory is not null)
+        {
+            return null;
+        }
+
+        var picker = new FileOpenPicker(WindowId) { SuggestedStartLocation = PickerLocationId.PicturesLibrary };
+        foreach (var extension in (string[])[".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"])
+        {
+            picker.FileTypeFilter.Add(extension);
+        }
+
+        var result = await picker.PickSingleFileAsync();
+        return result?.Path;
+    }
+
     /// <summary>Test de fumée : sauvegarde « choisie », sans ouvrir le sélecteur.</summary>
     public string? SmokeBackup { get; set; }
 

@@ -166,7 +166,7 @@ public sealed partial class ComposerViewModel : ObservableObject
         }
 
         draft.Quoted = null;
-        foreach (var image in draft.Attachments.Where(a => a.ContentId is not null).ToList())
+        foreach (var image in draft.Attachments.Where(a => a.ContentId is not null && !RichText.IsOwnImage(a.ContentId)).ToList())
         {
             _drafts.RemoveAttachment(draft, image);
         }
@@ -642,7 +642,7 @@ public sealed partial class ComposerViewModel : ObservableObject
             omissions.Add(_strings.Get("Composer_WarnNoSubject"));
         }
 
-        if (draft.Attachments.All(a => a.ContentId is not null) && SendChecks.MentionsAttachment(draft.Subject, draft.Body))
+        if (draft.Attachments.All(a => a.ContentId is not null && !RichText.IsOwnImage(a.ContentId)) && SendChecks.MentionsAttachment(draft.Subject, draft.Body))
         {
             omissions.Add(_strings.Get("Composer_WarnNoAttachment"));
         }
@@ -902,7 +902,80 @@ public sealed partial class ComposerViewModel : ObservableObject
 
     partial void OnSubjectChanged(string value) => Edit(d => d.Subject = value);
 
-    partial void OnBodyChanged(string value) => Edit(d => d.Body = MessageComposer.Normalize(value));
+    partial void OnBodyChanged(string value)
+    {
+        var text = MessageComposer.Normalize(value);
+        Edit(d => d.Body = text);
+        if (!_typing && !_loading)
+        {
+            Replace(Content.WithPlainText(text));
+        }
+    }
+
+    private bool _typing;
+
+    /// <summary>Texte du message avec sa mise en forme ; <see cref="Body"/> en est toujours la version texte.</summary>
+    public RichText Content { get; private set; } = RichText.Empty;
+
+    /// <summary>Le texte a changé ailleurs que dans la zone de saisie (brouillon ouvert, signature d'un autre compte…).</summary>
+    public event EventHandler? ContentReplaced;
+
+    private void Replace(RichText content)
+    {
+        Content = content;
+        Edit(d => d.BodyHtml = content.IsPlain ? null : content.ToHtml());
+        ContentReplaced?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>L'utilisateur vient d'écrire ou de mettre en forme dans la zone de saisie.</summary>
+    public void Type(RichText content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (_loading || content.ToHtml() == Content.ToHtml())
+        {
+            return;
+        }
+
+        _typing = true;
+        try
+        {
+            Content = content;
+            Edit(d => d.BodyHtml = content.IsPlain ? null : content.ToHtml());
+            Body = content.ToPlainText();
+        }
+        finally
+        {
+            _typing = false;
+        }
+    }
+
+    /// <summary>Copie une image dans le brouillon, pour la placer dans le texte.</summary>
+    /// <returns>Son identifiant et le fichier copié ; <c>null</c> si elle n'a pas pu l'être (dit à l'écran).</returns>
+    public async Task<(string Id, string Path)?> AddImageAsync(string fileName, Func<Stream, CancellationToken, Task> write)
+    {
+        if (Draft is not { } draft)
+        {
+            return null;
+        }
+
+        var id = RichText.NewImageId();
+        try
+        {
+            var image = await _drafts.AddAttachmentAsync(draft, fileName, write, contentId: id);
+            MarkDirty();
+            return (id, _drafts.AttachmentPath(draft, image)!);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning("Image non ajoutée au texte ({Error})", ex.GetType().Name);
+            ErrorMessage = _strings.Format("Composer_AttachFailed", fileName);
+            return null;
+        }
+    }
+
+    /// <summary>Fichier d'une image du texte, <c>null</c> si elle n'est plus dans le brouillon.</summary>
+    public string? ImagePath(string contentId) =>
+        Draft is { } draft && draft.Attachments.FirstOrDefault(a => a.ContentId == contentId) is { } image && _drafts.AttachmentPath(draft, image) is { } path && File.Exists(path) ? path : null;
 
     private bool CanSend() => !IsSending;
 
@@ -995,6 +1068,7 @@ public sealed partial class ComposerViewModel : ObservableObject
             if (draft is null)
             {
                 To = Cc = Bcc = Subject = Body = string.Empty;
+                Replace(RichText.Empty);
                 SigningKey = null;
                 Sign = false;
                 ShowQuoted(null);
@@ -1017,6 +1091,7 @@ public sealed partial class ComposerViewModel : ObservableObject
             Bcc = draft.Bcc;
             Subject = draft.Subject;
             Body = draft.Body;
+            Replace(draft.BodyHtml is { } html ? RichText.FromHtml(html) : RichText.FromPlainText(draft.Body));
             ShowCopies = !string.IsNullOrEmpty(draft.Cc) || !string.IsNullOrEmpty(draft.Bcc);
             foreach (var attachment in draft.Attachments.Where(a => a.ContentId is null))
             {

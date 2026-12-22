@@ -1704,4 +1704,34 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Backup_RestoreFailed" xml:space="preserve">
     <value>Réglages non restaurés : fichier illisible.</value>
   </data>
+  <data name="Format_Bar" xml:space="preserve">
+    <value>Mise en forme</value>
+  </data>
+  <data name="Format_Bold" xml:space="preserve">
+    <value>Gras</value>
+  </data>
+  <data name="Format_BoldTooltip" xml:space="preserve">
+    <value>Gras (Ctrl+B)</value>
+  </data>
+  <data name="Format_Italic" xml:space="preserve">
+    <value>Italique</value>
+  </data>
+  <data name="Format_ItalicTooltip" xml:space="preserve">
+    <value>Italique (Ctrl+I)</value>
+  </data>
+  <data name="Format_Underline" xml:space="preserve">
+    <value>Souligné</value>
+  </data>
+  <data name="Format_UnderlineTooltip" xml:space="preserve">
+    <value>Souligné (Ctrl+U)</value>
+  </data>
+  <data name="Format_Bullets" xml:space="preserve">
+    <value>Liste à puces</value>
+  </data>
+  <data name="Format_Numbers" xml:space="preserve">
+    <value>Liste numérotée</value>
+  </data>
+  <data name="Format_Image" xml:space="preserve">
+    <value>Placer une image dans le texte</value>
+  </data>
 </root>

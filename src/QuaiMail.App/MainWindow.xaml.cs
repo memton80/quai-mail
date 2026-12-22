@@ -444,6 +444,9 @@ public sealed partial class MainWindow : Window
     /// <summary>Volet de lecture (WebView2 verrouillée).</summary>
     internal Views.ReaderView Reader => ReaderPane;
 
+    /// <summary>Rédaction (test de fumée).</summary>
+    internal Views.ComposerView ComposerView => ComposerPane;
+
     /// <summary>La rédaction est devant le volet de lecture (test de fumée).</summary>
     internal bool IsComposerShown => ComposerPane.Visibility == Visibility.Visible;
 
@@ -912,6 +915,12 @@ public sealed partial class MainWindow : Window
 
     private void OnTogglePaneAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        // Dans le texte d'un message, Ctrl+B met en gras.
+        if (RootGrid.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is RichEditBox)
+        {
+            return;
+        }
+
         args.Handled = true;
         Mailbox.TogglePaneCommand.Execute(null);
     }

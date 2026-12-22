@@ -57,6 +57,10 @@ public sealed class Draft
 
     public string Body { get; set; } = string.Empty;
 
+    /// <summary>Le même texte avec sa mise en forme (fragment HTML, voir <c>RichText</c>) ; <c>null</c> : texte brut.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? BodyHtml { get; set; }
+
     /// <summary>En réponse à ce mail (Message-Id, sans chevrons).</summary>
     public string? InReplyTo { get; set; }
 

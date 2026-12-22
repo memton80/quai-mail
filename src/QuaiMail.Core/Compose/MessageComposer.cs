@@ -6,8 +6,8 @@ using QuaiMail.Core.Drafts;
 namespace QuaiMail.Core.Compose;
 
 /// <summary>
-/// Le mail MIME d'un brouillon (envoi, copie dans Brouillons) : texte brut UTF-8, pièces jointes copiées ; transfert avec
-/// mise en forme : une version HTML en plus, avec ses images jointes. Aucun style ajouté par Quai Mail.
+/// Le mail MIME d'un brouillon (envoi, copie dans Brouillons) : texte brut UTF-8, pièces jointes copiées ; texte mis en forme
+/// ou transfert : une version HTML en plus, avec ses images jointes. Aucun style ajouté par Quai Mail.
 /// </summary>
 public static class MessageComposer
 {
@@ -46,11 +46,21 @@ public static class MessageComposer
         if (draft.Quoted is { } quoted)
         {
             builder.TextBody = Lines((draft.Body.TrimEnd() + "\n\n" + ReplyBuilder.QuotedText(quoted.Header, quoted.Text)).TrimStart('\n'));
-            builder.HtmlBody = Page(Fragment(draft.Body.TrimEnd()) + "<hr>" + Fragment(quoted.Header) + $"<div>{quoted.Html}</div>");
+            builder.HtmlBody = Page((draft.BodyHtml ?? Fragment(draft.Body.TrimEnd())) + "<hr>" + Fragment(quoted.Header) + $"<div>{quoted.Html}</div>");
+        }
+        else if (draft.BodyHtml is { } formatted)
+        {
+            builder.HtmlBody = Page(formatted);
         }
 
         foreach (var attachment in draft.Attachments)
         {
+            if (RichText.IsOwnImage(attachment.ContentId) && draft.BodyHtml?.Contains("cid:" + attachment.ContentId, StringComparison.Ordinal) != true)
+            {
+                // Image retirée du texte depuis : elle ne part pas.
+                continue;
+            }
+
             var path = store.AttachmentPath(draft, attachment) ?? throw new InvalidOperationException("Pièce jointe introuvable.");
             if (attachment.ContentId is not { } id)
             {

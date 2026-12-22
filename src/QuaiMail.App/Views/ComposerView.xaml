@@ -162,13 +162,69 @@
             <TextBox Header="{l:Str Key=Composer_Subject}" Text="{x:Bind Composer.Subject, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         </StackPanel>
 
-        <!-- Texte du message (texte brut). -->
-        <TextBox
-            x:Name="BodyBox"
-            Grid.Row="3"
-            AutomationProperties.Name="{l:Str Key=Composer_Body}"
-            Style="{StaticResource ComposerBodyStyle}"
-            Text="{x:Bind Composer.Body, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <!-- Texte du message, et sa mise en forme (voir RichTextBridge) : sans elle, il part en texte brut. -->
+        <Grid Grid.Row="3" Style="{StaticResource ComposerEditorStyle}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel AutomationProperties.Name="{l:Str Key=Format_Bar}" Style="{StaticResource FormatBarStyle}">
+                <ToggleButton
+                    x:Name="BoldButton"
+                    AutomationProperties.Name="{l:Str Key=Format_Bold}"
+                    Click="OnBoldClick"
+                    Style="{StaticResource FormatToggleStyle}"
+                    ToolTipService.ToolTip="{l:Str Key=Format_BoldTooltip}">
+                    <FontIcon Glyph="&#xE8DD;" Style="{StaticResource FormatIconStyle}" />
+                </ToggleButton>
+                <ToggleButton
+                    x:Name="ItalicButton"
+                    AutomationProperties.Name="{l:Str Key=Format_Italic}"
+                    Click="OnItalicClick"
+                    Style="{StaticResource FormatToggleStyle}"
+                    ToolTipService.ToolTip="{l:Str Key=Format_ItalicTooltip}">
+                    <FontIcon Glyph="&#xE8DB;" Style="{StaticResource FormatIconStyle}" />
+                </ToggleButton>
+                <ToggleButton
+                    x:Name="UnderlineButton"
+                    AutomationProperties.Name="{l:Str Key=Format_Underline}"
+                    Click="OnUnderlineClick"
+                    Style="{StaticResource FormatToggleStyle}"
+                    ToolTipService.ToolTip="{l:Str Key=Format_UnderlineTooltip}">
+                    <FontIcon Glyph="&#xE8DC;" Style="{StaticResource FormatIconStyle}" />
+                </ToggleButton>
+                <ToggleButton
+                    x:Name="BulletsButton"
+                    AutomationProperties.Name="{l:Str Key=Format_Bullets}"
+                    Click="OnBulletsClick"
+                    Style="{StaticResource FormatToggleStyle}"
+                    ToolTipService.ToolTip="{l:Str Key=Format_Bullets}">
+                    <FontIcon Glyph="&#xE8FD;" Style="{StaticResource FormatIconStyle}" />
+                </ToggleButton>
+                <ToggleButton
+                    x:Name="NumbersButton"
+                    AutomationProperties.Name="{l:Str Key=Format_Numbers}"
+                    Click="OnNumbersClick"
+                    Content="1."
+                    Style="{StaticResource FormatToggleStyle}"
+                    ToolTipService.ToolTip="{l:Str Key=Format_Numbers}" />
+                <Button
+                    AutomationProperties.Name="{l:Str Key=Format_Image}"
+                    Click="OnImageClick"
+                    Style="{StaticResource FormatButtonStyle}"
+                    ToolTipService.ToolTip="{l:Str Key=Format_Image}">
+                    <FontIcon Glyph="&#xE8B9;" Style="{StaticResource FormatIconStyle}" />
+                </Button>
+            </StackPanel>
+            <RichEditBox
+                x:Name="BodyBox"
+                Grid.Row="1"
+                AutomationProperties.Name="{l:Str Key=Composer_Body}"
+                Paste="OnBodyPaste"
+                SelectionChanged="OnBodySelectionChanged"
+                Style="{StaticResource ComposerBodyStyle}"
+                TextChanged="OnBodyTextChanged" />
+        </Grid>
 
         <!-- Mail transféré avec sa mise en forme : ajouté sous le texte à l'envoi. -->
         <InfoBar

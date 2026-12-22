@@ -607,6 +607,7 @@ internal static class SmokeTest
         var drafts = services.GetRequiredService<DraftStore>();
         var files = services.GetRequiredService<FileDialogs>();
         Check(reader is { Content: not null, Account: not null }, "un mail ouvert est attendu pour y répondre");
+        var shell = services.GetRequiredService<ShellViewModel>();
         var account = reader.Account!;
 
         // Réponse.
@@ -750,6 +751,36 @@ internal static class SmokeTest
         await DiscardAsync(composer, dialogs);
         composer.SentMessage = null;
         report.Add("Envoi programmé : attend dans la boîte d'envoi, repris sans partir");
+
+        // Mise en forme, dans la vraie zone de saisie : gras, puces et image, gardés dans le brouillon puis envoyés.
+        await composer.NewAsync(account.Id);
+        (composer.To, composer.Subject) = ("destinataire@example.org", "Mise en forme");
+        composer.Body = "Bonjour à tous\nPremier point\nDernier point\nFin";
+        await Task.Delay(600);
+        var pane = window.ComposerView;
+        pane.Select(0, 7);
+        pane.ToggleBold();
+        pane.Select(15, 40);
+        pane.ToggleList(Core.Compose.RichList.Bullet);
+        pane.Select(46, 46);
+        await WithTimeout(pane.InsertImageAsync(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.png")), "image placée dans le texte");
+        await WaitForAsync(() => composer.Draft?.BodyHtml is { } html && html.Contains("<img", StringComparison.Ordinal), "mise en forme lue dans la zone de saisie");
+        await Task.Delay(600);
+        await CaptureAsync(hwnd, directory, "14-mise-en-forme.png", report);
+        var typedHtml = composer.Draft!.BodyHtml!;
+        Check(typedHtml.StartsWith("<div><b>Bonjour</b> à tous</div>\n<ul>\n<li>Premier point</li>\n<li>Dernier point</li>\n</ul>\n<div>Fin<img src=\"cid:", StringComparison.Ordinal), $"mise en forme : {typedHtml.ReplaceLineEndings(" ")}");
+        composer.SaveLocal();
+        var formattedId = composer.Draft.Id;
+        shell.CurrentDraft = null;
+        await Task.Delay(400);
+        Check(await WithTimeout(composer.ResumeAsync(formattedId), "brouillon mis en forme repris"), "brouillon mis en forme non repris");
+        await Task.Delay(800);
+        await CaptureAsync(hwnd, directory, "14-mise-en-forme-reprise.png", report);
+        Check(composer.Draft!.BodyHtml == typedHtml && drafts.Load(formattedId)?.BodyHtml == typedHtml, $"mise en forme changée par la reprise : {composer.Draft.BodyHtml?.ReplaceLineEndings(" ")}");
+        await WithTimeout(composer.SendCommand.ExecuteAsync(null), "message mis en forme envoyé");
+        Check(mail.Sent[^1].HtmlBody?.Contains("<b>Bonjour</b>", StringComparison.Ordinal) == true && mail.Sent[^1].TextBody!.Contains("• Premier point", StringComparison.Ordinal), "version HTML ou texte absente");
+        composer.SentMessage = null;
+        report.Add("Mise en forme : gras, puces et image, gardés dans le brouillon et envoyés en HTML et en texte");
 
         // Brouillon gardé : il apparaît dans « Brouillons gardés », et se reprend de là.
         Check(await WithTimeout(composer.NewAsync(account.Id), "message à garder"), "nouveau message non ouvert");
