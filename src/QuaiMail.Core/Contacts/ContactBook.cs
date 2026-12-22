@@ -128,6 +128,26 @@ public sealed class ContactBook
         });
     }
 
+    /// <summary>Contacts d'une sauvegarde : ceux qui manquent sont ajoutés, les autres gardent leur nom.</summary>
+    public void Import(IEnumerable<Contact> contacts)
+    {
+        ArgumentNullException.ThrowIfNull(contacts);
+        Change(book =>
+        {
+            var changed = false;
+            foreach (var contact in contacts.Where(c => c is not null))
+            {
+                if (TrustedSenders.NormalizeAddress(contact.Address) is { } address && book.All(c => c.Address != address))
+                {
+                    book.Add(contact with { Address = address, Name = Clean(contact.Name, address), Uses = Math.Max(0, contact.Uses) });
+                    changed = true;
+                }
+            }
+
+            return changed;
+        });
+    }
+
     public bool Remove(string address) => Change(contacts => contacts.RemoveAll(c => c.Address == address) > 0);
 
     /// <summary>

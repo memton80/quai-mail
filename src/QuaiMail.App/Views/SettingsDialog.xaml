@@ -69,6 +69,21 @@
                 <TextBlock Style="{StaticResource DialogHintStyle}" Text="{l:Str Key=Settings_ClearCacheDescription}" />
             </StackPanel>
 
+            <!-- Sauvegarde des réglages, sans aucun mot de passe. -->
+            <StackPanel Style="{StaticResource PgpSectionStyle}">
+                <TextBlock Style="{StaticResource DialogSectionStyle}" Text="{l:Str Key=Backup_Section}" />
+                <TextBlock Style="{StaticResource DialogHintStyle}" Text="{l:Str Key=Backup_Intro}" />
+                <StackPanel Style="{StaticResource PgpButtonsStyle}">
+                    <Button Command="{x:Bind Backup.SaveCommand}" Content="{l:Str Key=Backup_Save}" />
+                    <Button Command="{x:Bind Backup.RestoreCommand}" Content="{l:Str Key=Backup_Restore}" />
+                </StackPanel>
+                <InfoBar
+                    IsClosable="False"
+                    IsOpen="{x:Bind Backup.HasStatus, Mode=OneWay}"
+                    Message="{x:Bind Backup.Status, Mode=OneWay}"
+                    Severity="{x:Bind ui:UiHelpers.ErrorIf(Backup.HasFailed), Mode=OneWay}" />
+            </StackPanel>
+
             <!-- Carnet d'adresses : complété en écrivant, ou ici. -->
             <StackPanel Style="{StaticResource PgpSectionStyle}">
                 <TextBlock Style="{StaticResource DialogSectionStyle}" Text="{l:Str Key=Contacts_Section}" />

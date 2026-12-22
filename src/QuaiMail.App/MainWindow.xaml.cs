@@ -94,6 +94,7 @@ public sealed partial class MainWindow : Window
         };
         Composer.Closed += OnMessageClosed;
         Composer.OriginalAnswered += (_, mail) => Mailbox.OnAnswered(mail);
+        _services.GetRequiredService<BackupViewModel>().Restored += async (_, _) => await ActAsync(() => Mailbox.RefreshAsync(), "Comptes restaurés non affichés");
         Outbox.Sent += OnMessageClosed;
 
         Title = AppInfo.DisplayName;

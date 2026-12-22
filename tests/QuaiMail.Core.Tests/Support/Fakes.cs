@@ -488,6 +488,10 @@ public sealed class FakeFileDialogs : QuaiMail.Core.Services.IFileDialogs
 
     public Task<IReadOnlyList<string>> PickFilesToAttachAsync() => Task.FromResult<IReadOnlyList<string>>([.. ToAttach]);
 
+    public string? BackupFile { get; set; }
+
+    public Task<string?> PickBackupFileAsync() => Failure is null ? Task.FromResult(BackupFile) : Task.FromException<string?>(Failure);
+
     public string? KeyFile { get; set; }
 
     public Task<string?> PickKeyFileAsync() => Task.FromResult(KeyFile);

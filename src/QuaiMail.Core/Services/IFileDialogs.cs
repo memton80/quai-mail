@@ -9,6 +9,9 @@ public interface IFileDialogs
     /// <summary>Dossier où enregistrer plusieurs fichiers ; <c>null</c> si l'utilisateur annule.</summary>
     Task<string?> PickFolderAsync();
 
+    /// <summary>Sauvegarde des réglages à restaurer (.json) ; <c>null</c> si l'utilisateur annule.</summary>
+    Task<string?> PickBackupFileAsync();
+
     /// <summary>Fichiers à joindre à un message ; liste vide si l'utilisateur annule.</summary>
     Task<IReadOnlyList<string>> PickFilesToAttachAsync();
 

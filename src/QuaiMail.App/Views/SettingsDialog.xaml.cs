@@ -21,6 +21,8 @@ public sealed partial class SettingsDialog : ContentDialog
         Keys = services.GetRequiredService<PgpKeysViewModel>();
         Trusted = services.GetRequiredService<TrustedSendersViewModel>();
         Blocked = services.GetRequiredService<BlockedSendersViewModel>();
+        Backup = services.GetRequiredService<BackupViewModel>();
+        Backup.Status = null;
         Rules = services.GetRequiredService<RulesViewModel>();
         Rules.Refresh();
         _mailbox = services.GetRequiredService<MailboxViewModel>();
@@ -63,6 +65,9 @@ public sealed partial class SettingsDialog : ContentDialog
 
     /// <summary>Expéditeurs sûrs (lus sans le mode méfiant).</summary>
     public TrustedSendersViewModel Trusted { get; }
+
+    /// <summary>Sauvegarde et restauration des réglages.</summary>
+    public BackupViewModel Backup { get; }
 
     /// <summary>Règles de tri.</summary>
     public RulesViewModel Rules { get; }

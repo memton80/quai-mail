@@ -1674,4 +1674,34 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Unsubscribe_Refused" xml:space="preserve">
     <value>{0} n'a pas accepté la demande : désabonnez-vous sur sa page.</value>
   </data>
+  <data name="Backup_Section" xml:space="preserve">
+    <value>Sauvegarde des réglages</value>
+  </data>
+  <data name="Backup_Intro" xml:space="preserve">
+    <value>Un fichier avec vos réglages, comptes, contacts, expéditeurs et règles, pour changer d'ordinateur. Vos mots de passe n'y sont jamais : ils sont à ressaisir. Gardez-le pour vous : il contient des adresses.</value>
+  </data>
+  <data name="Backup_Save" xml:space="preserve">
+    <value>Sauvegarder…</value>
+  </data>
+  <data name="Backup_Restore" xml:space="preserve">
+    <value>Restaurer…</value>
+  </data>
+  <data name="Backup_Saved" xml:space="preserve">
+    <value>Réglages sauvegardés : {0}</value>
+  </data>
+  <data name="Backup_SaveFailed" xml:space="preserve">
+    <value>Réglages non sauvegardés : vérifiez l'espace disque, ou choisissez un autre dossier.</value>
+  </data>
+  <data name="Backup_Restored" xml:space="preserve">
+    <value>Réglages restaurés. Rien de ce qui était là n'a été retiré.</value>
+  </data>
+  <data name="Backup_RestoredAccounts" xml:space="preserve">
+    <value>Réglages restaurés, comptes ajoutés : {0}. Donnez leur mot de passe par un clic droit sur chacun, « Modifier ce compte ».</value>
+  </data>
+  <data name="Backup_NotABackup" xml:space="preserve">
+    <value>Ce fichier n'est pas une sauvegarde de Quai Mail (ou il vient d'une version plus récente).</value>
+  </data>
+  <data name="Backup_RestoreFailed" xml:space="preserve">
+    <value>Réglages non restaurés : fichier illisible.</value>
+  </data>
 </root>

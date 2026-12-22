@@ -78,6 +78,30 @@ public sealed class AppSettings
 
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 
+    /// <summary>
+    /// Reprend les réglages d'une sauvegarde, sauf ce qui dépend de cet ordinateur : place de la fenêtre, comptes repliés.
+    /// </summary>
+    public void RestoreFrom(AppSettings saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        Theme = saved.Theme;
+        BlockRemoteImages = saved.BlockRemoteImages;
+        ShowNotifications = saved.ShowNotifications;
+        ShowUnreadBadge = saved.ShowUnreadBadge;
+        BackgroundAgent = saved.BackgroundAgent;
+        CheckForUpdates = saved.CheckForUpdates;
+        LookUpPgpKeys = saved.LookUpPgpKeys;
+        NavPaneCompact = saved.NavPaneCompact;
+        RememberRecipients = saved.RememberRecipients;
+        ShowPreviews = saved.ShowPreviews;
+        ReaderTextSize = saved.ReaderTextSize;
+        GroupConversations = saved.GroupConversations;
+        MessageSort = saved.MessageSort;
+        UndoSendSeconds = saved.UndoSendSeconds;
+        NavPaneWidth = saved.NavPaneWidth;
+        ListPaneWidth = saved.ListPaneWidth;
+    }
+
     /// <summary>Ramène les valeurs dans leurs bornes (fichier modifié à la main, ancienne version…).</summary>
     public void Normalize()
     {
