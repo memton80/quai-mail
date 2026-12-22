@@ -22,10 +22,9 @@ public static class ReplyBuilder
     /// </summary>
     public static Draft Reply(MessageContent original, Account account, bool all)
     {
-        var self = account.Address;
         var sender = new MailboxAddress(original.FromName, original.FromAddress);
-        var to = original.ReplyToAddresses.Any(a => !IsSelf(a, self)) ? original.ReplyToAddresses.ToList()
-            : IsSelf(sender, self) ? [.. original.ToAddresses]
+        var to = original.ReplyToAddresses.Any(a => !account.Owns(a.Address)) ? original.ReplyToAddresses.ToList()
+            : account.Owns(sender.Address) ? [.. original.ToAddresses]
             : [sender];
         var cc = new List<MailboxAddress>();
         if (all)
@@ -34,13 +33,14 @@ public static class ReplyBuilder
             cc.AddRange(original.CcAddresses);
         }
 
-        var recipients = Distinct(to, self, []).ToList();
+        var recipients = Distinct(to, account, []).ToList();
         return new Draft
         {
             AccountId = account.Id,
+            From = AliasOf(original, account),
             Kind = all ? DraftKind.ReplyAll : DraftKind.Reply,
             To = Recipients.Format(recipients.Count > 0 ? recipients : [sender]),
-            Cc = Recipients.Format(Distinct(cc, self, to)),
+            Cc = Recipients.Format(Distinct(cc, account, to)),
             Subject = ReplySubject(original.Subject),
             Body = "\n\n" + Quote(original),
             InReplyTo = original.MessageId,
@@ -66,6 +66,7 @@ public static class ReplyBuilder
         return new Draft
         {
             AccountId = account.Id,
+            From = AliasOf(original, account),
             Kind = DraftKind.Forward,
             Subject = ForwardSubject(original.Subject),
             Body = quoted is null ? "\n\n" + QuotedText(header, PlainText(original)) : string.Empty,
@@ -104,12 +105,17 @@ public static class ReplyBuilder
         return references;
     }
 
-    private static bool IsSelf(MailboxAddress address, string self) =>
-        string.Equals(address.Address, self, StringComparison.OrdinalIgnoreCase);
-
-    private static IEnumerable<MailboxAddress> Distinct(IEnumerable<MailboxAddress> addresses, string self, IEnumerable<MailboxAddress> already)
+    /// <summary>Alias auquel le mail était adressé (ou depuis lequel il a été écrit) : la suite de l'échange part de lui.</summary>
+    private static string? AliasOf(MessageContent original, Account account)
     {
-        var seen = new HashSet<string>(already.Select(a => a.Address), StringComparer.OrdinalIgnoreCase) { self };
+        var used = original.ToAddresses.Concat(original.CcAddresses).Select(a => a.Address).Prepend(original.FromAddress).Where(account.Owns).ToList();
+        return used.Count == 0 || used.Contains(account.Address, StringComparer.OrdinalIgnoreCase) ? null : account.WritingFrom(used[0]).Address;
+    }
+
+    /// <summary>Sans doublon, et sans les adresses du compte lui-même.</summary>
+    private static IEnumerable<MailboxAddress> Distinct(IEnumerable<MailboxAddress> addresses, Account account, IEnumerable<MailboxAddress> already)
+    {
+        var seen = new HashSet<string>(already.Select(a => a.Address).Concat(account.Senders.Select(s => s.Address)), StringComparer.OrdinalIgnoreCase);
         return addresses.Where(a => !string.IsNullOrWhiteSpace(a.Address) && seen.Add(a.Address));
     }
 

@@ -1028,7 +1028,7 @@ public sealed partial class MailboxViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(messages);
         return _blocked is { } blocked && SenderOf(messages) is { } address && !blocked.IsBlocked(address)
-            && !_accounts.All.Any(a => Safety.TrustedSenders.NormalizeAddress(a.Address) == address);
+            && !_accounts.All.SelectMany(a => a.Senders).Any(s => Safety.TrustedSenders.NormalizeAddress(s.Address) == address);
     }
 
     private static string? SenderOf(IReadOnlyList<MessageItemViewModel> messages) =>

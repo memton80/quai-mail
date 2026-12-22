@@ -103,7 +103,7 @@ public sealed partial class ComposerViewModel : ObservableObject
         }
     }
 
-    /// <summary>Comptes d'envoi possibles.</summary>
+    /// <summary>Expéditeurs possibles : chaque compte, suivi de ses alias (même identifiant interne, autre adresse).</summary>
     public ObservableCollection<Account> Accounts { get; } = [];
 
     public ObservableCollection<DraftAttachment> Attachments { get; } = [];
@@ -483,7 +483,7 @@ public sealed partial class ComposerViewModel : ObservableObject
         _lastServerSync = _time.GetUtcNow();
         try
         {
-            var message = MessageComposer.Build(account, draft, _drafts, forSending: false);
+            var message = MessageComposer.Build(account.WritingFrom(draft.From), draft, _drafts, forSending: false);
             var previous = draft.ServerFolder is { } folder ? new ServerCopy(folder, draft.ServerUid) : null;
             var copy = await _mail.SaveDraftAsync(account, message, previous);
             if (Draft?.Id != draft.Id)
@@ -610,7 +610,7 @@ public sealed partial class ComposerViewModel : ObservableObject
         MimeKit.MimeMessage message;
         try
         {
-            message = MessageComposer.Build(account, draft, _drafts, forSending: true);
+            message = MessageComposer.Build(account.WritingFrom(draft.From), draft, _drafts, forSending: true);
         }
         catch (InvalidRecipientsException ex)
         {
@@ -822,6 +822,7 @@ public sealed partial class ComposerViewModel : ObservableObject
         {
             var signature = Accounts[value].Signature;
             draft.AccountId = Accounts[value].Id;
+            draft.From = _accounts.Find(draft.AccountId)?.Address == Accounts[value].Address ? null : Accounts[value].Address;
             Body = SignatureBlock.Change(draft.Body, draft.Signature, signature);
             draft.Signature = signature;
             MarkDirty();
@@ -985,9 +986,9 @@ public sealed partial class ComposerViewModel : ObservableObject
             IsOpen = draft is not null;
             ErrorMessage = null;
             Accounts.Clear();
-            foreach (var account in _accounts.All)
+            foreach (var sender in _accounts.All.SelectMany(a => a.Senders))
             {
-                Accounts.Add(account);
+                Accounts.Add(sender);
             }
 
             Attachments.Clear();
@@ -1008,7 +1009,9 @@ public sealed partial class ComposerViewModel : ObservableObject
                 draft.AccountId = Accounts[0].Id;
             }
 
-            AccountIndex = Math.Max(0, Accounts.ToList().FindIndex(a => a.Id == draft.AccountId));
+            var senders = Accounts.ToList();
+            var index = senders.FindIndex(a => a.Id == draft.AccountId && string.Equals(a.Address, draft.From, StringComparison.OrdinalIgnoreCase));
+            AccountIndex = Math.Max(0, index >= 0 ? index : senders.FindIndex(a => a.Id == draft.AccountId));
             To = draft.To;
             Cc = draft.Cc;
             Bcc = draft.Bcc;

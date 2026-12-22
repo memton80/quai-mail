@@ -41,6 +41,10 @@ public sealed class Draft
     /// <summary>Compte d'envoi (identifiant interne).</summary>
     public string? AccountId { get; set; }
 
+    /// <summary>Alias d'envoi (<c>null</c> : l'adresse du compte).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? From { get; set; }
+
     public DraftKind Kind { get; set; } = DraftKind.New;
 
     public string To { get; set; } = string.Empty;

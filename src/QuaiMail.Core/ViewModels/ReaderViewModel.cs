@@ -867,7 +867,7 @@ public sealed partial class ReaderViewModel : ObservableObject
 
         var address = content.FromAddress;
         var normalized = TrustedSenders.NormalizeAddress(address);
-        var own = normalized is not null && _account is { } account && normalized == TrustedSenders.NormalizeAddress(account.Address);
+        var own = normalized is not null && _account is { } account && account.Senders.Any(s => normalized == TrustedSenders.NormalizeAddress(s.Address));
         var trusted = own ? IsConfirmedAsOwn(content) : _trusted?.IsTrusted(address) ?? false;
         var failed = content.AuthenticationFailed;
         if (trusted && !failed)

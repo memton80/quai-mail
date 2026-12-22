@@ -32,6 +32,11 @@
                 PlaceholderText="{l:Str Key=AccountDialog_SignaturePlaceholder}"
                 Style="{StaticResource SignatureBoxStyle}"
                 Text="{x:Bind Editor.Signature, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBox
+                Header="{l:Str Key=AccountDialog_Aliases}"
+                PlaceholderText="{l:Str Key=AccountDialog_AliasesPlaceholder}"
+                Style="{StaticResource AliasBoxStyle}"
+                Text="{x:Bind Editor.Aliases, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <PasswordBox
                 Header="{l:Str Key=AccountDialog_Password}"
                 Password="{x:Bind Editor.Password, Mode=TwoWay}"

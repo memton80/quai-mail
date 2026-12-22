@@ -384,6 +384,9 @@
   <data name="AccountEditor_RequiresAppPassword" xml:space="preserve">
     <value>{0} demande un mot de passe d'application, à créer dans les réglages de sécurité de votre compte.</value>
   </data>
+  <data name="AccountEditor_InvalidAlias" xml:space="preserve">
+    <value>Alias invalide : {0} (une adresse par ligne, par exemple : Boutique &lt;contact@exemple.fr&gt;).</value>
+  </data>
   <data name="AccountDialog_Title" xml:space="preserve">
     <value>Ajouter un compte</value>
   </data>
@@ -446,6 +449,12 @@
   </data>
   <data name="AccountDialog_SignaturePlaceholder" xml:space="preserve">
     <value>Ajoutée en bas de vos messages</value>
+  </data>
+  <data name="AccountDialog_Aliases" xml:space="preserve">
+    <value>Autres adresses d'envoi (alias)</value>
+  </data>
+  <data name="AccountDialog_AliasesPlaceholder" xml:space="preserve">
+    <value>Une par ligne : Nom &lt;adresse@exemple.fr&gt;. Votre fournisseur doit vous permettre d'écrire depuis ces adresses.</value>
   </data>
   <data name="Toolbar_AddAccount" xml:space="preserve">
     <value>Ajouter un compte</value>

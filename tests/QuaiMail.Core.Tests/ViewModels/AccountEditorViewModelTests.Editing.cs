@@ -27,6 +27,29 @@ public sealed partial class AccountEditorViewModelTests
     }
 
     [Fact]
+    public async Task Aliases_are_written_one_per_line_and_checked()
+    {
+        var before = await AddedAsync();
+        var editor = Editor();
+        editor.Edit(before);
+        editor.Aliases = "Boutique <contact@example.org>\rpas une adresse";
+        Assert.Null(await editor.SaveAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("AccountEditor_InvalidAlias(pas une adresse)", editor.ErrorMessage);
+
+        // Vides, doublons et adresse du compte : ignorés.
+        editor.Aliases = $"Boutique <contact@example.org>\r\r{before.Address}\rCONTACT@example.org\ralice.m@example.net";
+        Assert.NotNull(await editor.SaveAsync(TestContext.Current.CancellationToken));
+        Assert.Equal([new MailAlias("contact@example.org", "Boutique"), new MailAlias("alice.m@example.net", "")], _accounts.All.Single().Aliases);
+
+        var again = Editor();
+        again.Edit(_accounts.All.Single());
+        Assert.Equal("Boutique <contact@example.org>\nalice.m@example.net", again.Aliases);
+        again.Aliases = " ";
+        await again.SaveAsync(TestContext.Current.CancellationToken);
+        Assert.Null(_accounts.All.Single().Aliases);
+    }
+
+    [Fact]
     public async Task A_new_password_replaces_the_old_one_only_once_accepted()
     {
         var before = await AddedAsync();

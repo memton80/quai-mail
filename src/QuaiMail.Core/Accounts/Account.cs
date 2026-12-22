@@ -38,6 +38,10 @@ public sealed record MailServer
     public bool IsValid => MailAddressRules.IsValidHost(Host) && Port is > 0 and < 65536 && Enum.IsDefined(Security);
 }
 
+/// <summary>Autre adresse d'envoi d'un compte : mêmes serveurs, même identifiant (le fournisseur doit l'autoriser).</summary>
+/// <param name="Name">Nom affiché aux destinataires (vide : celui du compte).</param>
+public sealed record MailAlias(string Address, string Name);
+
 /// <summary>
 /// Un compte mail (fichier <c>accounts.json</c>). Aucun secret ici : le mot de passe est dans le coffre de Windows
 /// (<see cref="ICredentialStore"/>), sous l'identifiant du compte.
@@ -69,6 +73,27 @@ public sealed record Account
     /// <summary>Signature de texte ajoutée aux messages écrits depuis ce compte (<c>null</c> : aucune).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Signature { get; init; }
+
+    /// <summary>Autres adresses d'envoi (<c>null</c> : aucune).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<MailAlias>? Aliases { get; init; }
+
+    /// <summary>
+    /// Le compte tel qu'il écrit depuis cette adresse : même identifiant interne et mêmes serveurs, autre expéditeur. Une
+    /// adresse qui n'est pas (ou plus) l'un de ses alias : le compte lui-même. Ne sert qu'à écrire, jamais à être enregistré.
+    /// </summary>
+    public Account WritingFrom(string? address) =>
+        Aliases?.FirstOrDefault(a => string.Equals(a.Address, address, StringComparison.OrdinalIgnoreCase)) is { } alias
+            ? this with { Address = alias.Address, DisplayName = string.IsNullOrWhiteSpace(alias.Name) ? DisplayName : alias.Name }
+            : this;
+
+    /// <summary>Expéditeurs possibles : le compte, puis ses alias.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<Account> Senders => [this, .. (Aliases ?? []).Select(a => WritingFrom(a.Address))];
+
+    /// <summary>L'adresse du compte, ou l'un de ses alias.</summary>
+    public bool Owns(string? address) =>
+        string.Equals(Address, address, StringComparison.OrdinalIgnoreCase) || (Aliases ?? []).Any(a => string.Equals(a.Address, address, StringComparison.OrdinalIgnoreCase));
 
     [JsonIgnore]
     public string Title => string.IsNullOrWhiteSpace(DisplayName) ? Address : DisplayName;

@@ -63,6 +63,32 @@ public sealed partial class AccountEditorViewModel : ObservableObject
     [ObservableProperty]
     public partial string? Signature { get; set; }
 
+    /// <summary>Autres adresses d'envoi, une par ligne (« Nom &lt;adresse&gt; » ou l'adresse seule).</summary>
+    [ObservableProperty]
+    public partial string? Aliases { get; set; }
+
+    private List<MailAlias>? ReadAliases(out IReadOnlyList<string> invalid)
+    {
+        var found = Compose.Recipients.Parse(Compose.MessageComposer.Normalize(Aliases).Replace('\n', ','), out invalid)
+            .Where(a => !string.Equals(a.Address, Address.Trim(), StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(a => a.Address, StringComparer.OrdinalIgnoreCase)
+            .Select(a => new MailAlias(a.Address, a.Name ?? string.Empty))
+            .ToList();
+        return found.Count == 0 ? null : found;
+    }
+
+    /// <summary>Alias mal écrit : dit avant toute connexion.</summary>
+    private bool AliasesAreValid()
+    {
+        ReadAliases(out var invalid);
+        if (invalid.Count > 0)
+        {
+            ErrorMessage = _strings.Format("AccountEditor_InvalidAlias", string.Join(", ", invalid));
+        }
+
+        return invalid.Count == 0;
+    }
+
     private string? CleanSignature => string.IsNullOrWhiteSpace(Signature) ? null : Compose.MessageComposer.Normalize(Signature).Trim('\n').TrimEnd();
 
     /// <summary>Mot de passe (ou mot de passe d'application) ; effacé de la mémoire du formulaire une fois enregistré.</summary>
@@ -143,6 +169,7 @@ public sealed partial class AccountEditorViewModel : ObservableObject
         Address = account.Address;
         DisplayName = account.DisplayName;
         Signature = account.Signature;
+        Aliases = string.Join('\n', (account.Aliases ?? []).Select(a => Compose.Recipients.Format([new MimeKit.MailboxAddress(a.Name, a.Address)])));
         UserName = account.UserName;
         ImapHost = account.Imap.Host;
         ImapPort = account.Imap.Port;
@@ -185,6 +212,11 @@ public sealed partial class AccountEditorViewModel : ObservableObject
             return null;
         }
 
+        if (!AliasesAreValid())
+        {
+            return null;
+        }
+
         if (_flow is null || _tokens is null || _tokens.Clients.For(auth) is not { } provider)
         {
             ErrorMessage = _strings.Get("AccountEditor_SignInUnavailable");
@@ -200,7 +232,7 @@ public sealed partial class AccountEditorViewModel : ObservableObject
             : new MailServer { Host = "smtp.office365.com", Port = 587, Security = MailSecurity.StartTls });
         var account = !string.IsNullOrWhiteSpace(ImapHost) && BuildAccount(address) is { } form
             ? form with { UserName = address, Auth = auth }
-            : new Account { Address = address, DisplayName = DisplayName.Trim(), Signature = CleanSignature, UserName = address, Imap = imap, Smtp = smtp, Auth = auth };
+            : new Account { Address = address, DisplayName = DisplayName.Trim(), Signature = CleanSignature, Aliases = ReadAliases(out _), UserName = address, Imap = imap, Smtp = smtp, Auth = auth };
         if (_accounts.All.Any(a => string.Equals(a.Address, address, StringComparison.OrdinalIgnoreCase) && a.Imap.Host == account.Imap.Host))
         {
             ErrorMessage = _strings.Get("AccountEditor_AlreadyAdded");
@@ -337,6 +369,11 @@ public sealed partial class AccountEditorViewModel : ObservableObject
     public async Task<Account?> SaveAsync(CancellationToken cancellationToken = default)
     {
         ErrorMessage = null;
+        if (!AliasesAreValid())
+        {
+            return null;
+        }
+
         if (Editing is { } editing)
         {
             return await SaveEditedAsync(editing, cancellationToken);
@@ -403,7 +440,7 @@ public sealed partial class AccountEditorViewModel : ObservableObject
     /// </summary>
     private async Task<Account?> SaveEditedAsync(Account before, CancellationToken cancellationToken)
     {
-        var after = CanEditServers ? BuildAccount(before.Address, before) : before with { DisplayName = DisplayName.Trim(), Signature = CleanSignature };
+        var after = CanEditServers ? BuildAccount(before.Address, before) : before with { DisplayName = DisplayName.Trim(), Signature = CleanSignature, Aliases = ReadAliases(out _) };
         if (after is null)
         {
             ShowServerSettings = true;
@@ -515,7 +552,7 @@ public sealed partial class AccountEditorViewModel : ObservableObject
         var imap = new MailServer { Host = imapHost, Port = (int)ImapPort, Security = ImapSecurityIndex == 1 ? MailSecurity.StartTls : MailSecurity.SslOnConnect };
         var smtp = new MailServer { Host = smtpHost, Port = (int)SmtpPort, Security = SmtpSecurityIndex == 1 ? MailSecurity.StartTls : MailSecurity.SslOnConnect };
         return (basis ?? new Account { Address = address, UserName = userName, Imap = imap, Smtp = smtp })
-            with { DisplayName = DisplayName.Trim(), Signature = CleanSignature, UserName = userName, Imap = imap, Smtp = smtp };
+            with { DisplayName = DisplayName.Trim(), Signature = CleanSignature, Aliases = ReadAliases(out _), UserName = userName, Imap = imap, Smtp = smtp };
     }
 
     private static bool IsPort(double value) => !double.IsNaN(value) && value is >= 1 and <= 65535 && value == Math.Floor(value);
