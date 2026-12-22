@@ -780,11 +780,23 @@ internal static class SmokeTest
         pane.ToggleList(Core.Compose.RichList.Bullet);
         pane.Select(46, 46);
         await WithTimeout(pane.InsertImageAsync(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.png")), "image placée dans le texte");
-        await WaitForAsync(() => composer.Draft?.BodyHtml is { } html && html.Contains("<img", StringComparison.Ordinal), "mise en forme lue dans la zone de saisie");
-        await Task.Delay(600);
+        await Task.Delay(1000);
         await CaptureAsync(hwnd, directory, "14-mise-en-forme.png", report);
-        var typedHtml = composer.Draft!.BodyHtml!;
-        Check(typedHtml.StartsWith("<div><b>Bonjour</b> à tous</div>\n<ul>\n<li>Premier point</li>\n<li>Dernier point</li>\n</ul>\n<div>Fin<img src=\"cid:", StringComparison.Ordinal), $"mise en forme : {typedHtml.ReplaceLineEndings(" ")}");
+
+        // En cas d'échec, ce que Windows dit du texte : caractères, objets et leur texte de remplacement.
+        string Typed()
+        {
+            var document = Find(pane, (RichEditBox _) => true)!.Document;
+            document.GetText(Microsoft.UI.Text.TextGetOptions.None, out var text);
+            return string.Concat(text.Select((c, i) =>
+            {
+                document.GetRange(i, i + 1).GetText(Microsoft.UI.Text.TextGetOptions.UseObjectText, out var name);
+                return c is >= ' ' and < '\uFFF0' ? c.ToString() : $"[{(int)c:X4} « {name.Trim()} »]";
+            }));
+        }
+
+        var typedHtml = composer.Draft!.BodyHtml ?? "(texte brut)";
+        Check(typedHtml.StartsWith("<div><b>Bonjour</b> à tous</div>\n<ul>\n<li>Premier point</li>\n<li>Dernier point</li>\n</ul>\n<div>Fin<img src=\"cid:", StringComparison.Ordinal), $"mise en forme : {typedHtml.ReplaceLineEndings(" ")} ; zone de saisie : {Typed()}");
         composer.SaveLocal();
         var formattedId = composer.Draft.Id;
         shell.CurrentDraft = null;
@@ -792,7 +804,7 @@ internal static class SmokeTest
         Check(await WithTimeout(composer.ResumeAsync(formattedId), "brouillon mis en forme repris"), "brouillon mis en forme non repris");
         await Task.Delay(800);
         await CaptureAsync(hwnd, directory, "14-mise-en-forme-reprise.png", report);
-        Check(composer.Draft!.BodyHtml == typedHtml && drafts.Load(formattedId)?.BodyHtml == typedHtml, $"mise en forme changée par la reprise : {composer.Draft.BodyHtml?.ReplaceLineEndings(" ")}");
+        Check(composer.Draft!.BodyHtml == typedHtml && drafts.Load(formattedId)?.BodyHtml == typedHtml, $"mise en forme changée par la reprise : {composer.Draft.BodyHtml?.ReplaceLineEndings(" ")} ; zone de saisie : {Typed()}");
         await WithTimeout(composer.SendCommand.ExecuteAsync(null), "message mis en forme envoyé");
         Check(mail.Sent[^1].HtmlBody?.Contains("<b>Bonjour</b>", StringComparison.Ordinal) == true && mail.Sent[^1].TextBody!.Contains("• Premier point", StringComparison.Ordinal), "version HTML ou texte absente");
         composer.SentMessage = null;
@@ -1099,6 +1111,19 @@ internal static class SmokeTest
         window.ResizePanes(Core.Models.PaneWidths.DefaultNav, Core.Models.PaneWidths.DefaultList, save: true);
         report.Add("Volets : largeurs réglées par les séparateurs, gardées dans les réglages");
 
+        // Sauvegarde des réglages : un fichier avec les comptes, sans aucun mot de passe ; restaurée, elle ne double rien.
+        var backup = services.GetRequiredService<BackupViewModel>();
+        var known = accounts.All.Count;
+        await WithTimeout(backup.SaveAsync(), "réglages sauvegardés");
+        var saved = Directory.GetFiles(directory, "Quai Mail *.json").Single();
+        var backupText = File.ReadAllText(saved);
+        Check(!backup.HasFailed && backupText.Contains(second.Address, StringComparison.Ordinal) && !backupText.Contains(SmokeMailService.Password, StringComparison.Ordinal), $"sauvegarde des réglages : {backup.Status}");
+        services.GetRequiredService<FileDialogs>().SmokeBackup = saved;
+        await WithTimeout(backup.RestoreAsync(), "réglages restaurés");
+        Check(!backup.HasFailed && accounts.All.Count == known, $"restauration des réglages : {backup.Status}, {accounts.All.Count} compte(s)");
+        await Task.Delay(500);
+        report.Add("Sauvegarde des réglages : fichier sans mot de passe, restauré sans rien doubler");
+
         var removing = mailbox.RemoveAccountAsync(second.Id);
         await WaitForAsync(() => dialogs.Current is not null, "retrait du deuxième compte");
         dialogs.Choose(ContentDialogResult.Primary);
@@ -1399,11 +1424,12 @@ internal static class SmokeTest
         new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(button!).Invoke();
     }
 
-    private static Button? Find(Microsoft.UI.Xaml.DependencyObject root, Func<Button, bool> match)
+    private static T? Find<T>(Microsoft.UI.Xaml.DependencyObject root, Func<T, bool> match)
+        where T : Microsoft.UI.Xaml.DependencyObject
     {
-        if (root is Button button && match(button))
+        if (root is T control && match(control))
         {
-            return button;
+            return control;
         }
 
         var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);

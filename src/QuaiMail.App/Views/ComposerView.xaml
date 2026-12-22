@@ -221,6 +221,7 @@
                 Grid.Row="1"
                 AutomationProperties.Name="{l:Str Key=Composer_Body}"
                 Paste="OnBodyPaste"
+                PreviewKeyDown="OnBodyPreviewKeyDown"
                 SelectionChanged="OnBodySelectionChanged"
                 Style="{StaticResource ComposerBodyStyle}"
                 TextChanged="OnBodyTextChanged" />

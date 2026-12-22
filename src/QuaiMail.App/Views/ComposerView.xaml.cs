@@ -1,13 +1,17 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.UI.Input;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using QuaiMail.App.Localization;
 using QuaiMail.Core.Compose;
 using QuaiMail.Core.Drafts;
 using QuaiMail.Core.ViewModels;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.System;
+using Windows.UI.Core;
 
 namespace QuaiMail.App.Views;
 
@@ -49,15 +53,29 @@ public sealed partial class ComposerView : UserControl
     private readonly RichTextBridge _editor;
 
     /// <summary>Texte en train d'être montré : la zone de saisie signale ses propres changements, à ne pas relire.</summary>
-    private int _showing;
+    private bool _showing;
+
+    /// <summary>Le texte a encore changé pendant qu'on le montrait (images à charger) : à montrer de nouveau.</summary>
+    private bool _showAgain;
 
     /// <summary>Texte changé par Quai Mail (brouillon ouvert, signature) : montré dans la zone de saisie.</summary>
     private async void ShowContent()
     {
-        _showing++;
+        if (_showing)
+        {
+            _showAgain = true;
+            return;
+        }
+
+        _showing = true;
         try
         {
-            await _editor.ShowAsync(Composer.Content, Composer.ImagePath);
+            do
+            {
+                _showAgain = false;
+                await _editor.ShowAsync(Composer.Content, Composer.ImagePath);
+            }
+            while (_showAgain);
         }
         catch (Exception ex)
         {
@@ -66,19 +84,51 @@ public sealed partial class ComposerView : UserControl
         finally
         {
             // Après les évènements en attente de la zone de saisie.
-            if (!DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => _showing--))
+            if (!DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, EndShowing))
             {
-                _showing--;
+                EndShowing();
             }
         }
     }
+
+    private void EndShowing()
+    {
+        _showing = false;
+        if (_showAgain)
+        {
+            ShowContent();
+        }
+    }
+
+    /// <summary>
+    /// Raccourcis de la zone de saisie de Windows sans équivalent dans un message de Quai Mail (alignement, interligne,
+    /// exposants, taille, capitales, puces en lettres) : ignorés, sinon l'écran montrerait ce qui ne partirait pas.
+    /// </summary>
+    private void OnBodyPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        static bool Down(VirtualKey key) => InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(CoreVirtualKeyStates.Down);
+
+        // AltGr compte comme Ctrl + Alt : « € » et les autres caractères de cette touche passent.
+        if (!Down(VirtualKey.Control) || Down(VirtualKey.Menu))
+        {
+            return;
+        }
+
+        e.Handled = e.Key is VirtualKey.L or VirtualKey.R or VirtualKey.E or VirtualKey.J or VirtualKey.Number1 or VirtualKey.Number2 or VirtualKey.Number5
+            || (int)e.Key is PlusKey or CommaKey or PeriodKey
+            || (e.Key == VirtualKey.A && Down(VirtualKey.Shift));
+    }
+
+    private const int PlusKey = 187;
+    private const int CommaKey = 188;
+    private const int PeriodKey = 190;
 
     private void OnBodyTextChanged(object sender, RoutedEventArgs e) => ReadBody();
 
     /// <summary>Lit la zone de saisie : texte et mise en forme passent dans le brouillon.</summary>
     private void ReadBody()
     {
-        if (_showing > 0)
+        if (_showing)
         {
             return;
         }
