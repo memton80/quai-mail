@@ -423,9 +423,15 @@ public sealed partial class ReaderViewModel : ObservableObject
     public Task ToggleFlagAsync() => SetFlagsAsync(seen: null, flagged: !IsFlagged);
 
     /// <summary>
+    /// Écrire à l'adresse d'un lien <c>mailto:</c> depuis ce compte (posé par la fenêtre : la rédaction de Quai Mail).
+    /// </summary>
+    public Func<Compose.MailtoLink, string?, Task<bool>>? Compose { get; set; }
+
+    /// <summary>
     /// Un lien du mail : seulement http, https et mailto, et seulement après confirmation montrant l'adresse réelle
     /// (pas le texte du lien, qui peut mentir). Lien dont le texte annonçait une autre adresse, ou expéditeur pas sûr :
-    /// la confirmation le dit.
+    /// la confirmation le dit. Un lien <c>mailto:</c> ouvre directement un brouillon : l'adresse réelle s'y voit, et rien ne
+    /// part sans le bouton Envoyer.
     /// </summary>
     public async Task<bool> OpenLinkAsync(Uri uri)
     {
@@ -434,6 +440,11 @@ public sealed partial class ReaderViewModel : ObservableObject
         {
             _logger.LogInformation("Lien refusé (schéma {Scheme})", uri.IsAbsoluteUri ? uri.Scheme : "relatif");
             return false;
+        }
+
+        if (uri.Scheme == "mailto" && Compose is { } compose && Core.Compose.MailtoLink.TryParse(uri.OriginalString, out var link))
+        {
+            return await compose(link, _account?.Id);
         }
 
         var message = _strings.Format("Link_Message", uri.AbsoluteUri, uri.IsDefaultPort || uri.Scheme == "mailto" ? uri.Host : $"{uri.Host}:{uri.Port}");

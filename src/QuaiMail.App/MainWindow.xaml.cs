@@ -73,6 +73,7 @@ public sealed partial class MainWindow : Window
             }
         };
         ApplyPaneMode();
+        Mailbox.Reader.Compose = Composer.NewFromLinkAsync;
         Composer.Closed += OnMessageClosed;
         Outbox.Sent += OnMessageClosed;
 

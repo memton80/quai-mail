@@ -862,8 +862,15 @@ internal static class SmokeTest
         Check(await WithTimeout(composer.NewFromLinkAsync(link, account.Id), "lien mailto"), "lien mailto non ouvert");
         Check(composer is { IsOpen: true, To: "lea@example.org", Subject: "Depuis un lien", Body: "Bonjour" }, "brouillon du lien mailto");
         await DiscardAsync(composer, dialogs);
+
+        // Le même lien cliqué dans un mail : la rédaction de Quai Mail, pas une autre messagerie.
+        var launcher = (SmokeLauncher)services.GetRequiredService<ILauncher>();
+        var before = launcher.Opened.Count;
+        Check(await WithTimeout(reader.OpenLinkAsync(new Uri("mailto:hugo@example.org?subject=Depuis%20un%20mail")), "lien mailto dans un mail"), "lien mailto d'un mail non ouvert");
+        Check(composer is { IsOpen: true, To: "hugo@example.org", Subject: "Depuis un mail" } && launcher.Opened.Count == before, "lien mailto d'un mail ouvert ailleurs que dans la rédaction");
+        await DiscardAsync(composer, dialogs);
         Check(mail.Sent.Count == sent, "un lien mailto ne doit rien envoyer");
-        report.Add("Lien mailto : brouillon prérempli, rien envoyé");
+        report.Add("Lien mailto (de Windows, ou dans un mail) : brouillon prérempli, rien envoyé");
     }
 
     /// <summary>
