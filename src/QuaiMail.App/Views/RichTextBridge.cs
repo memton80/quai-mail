@@ -176,7 +176,7 @@ internal sealed class RichTextBridge(RichEditBox box)
             place.SetText(TextSetOptions.None, string.Empty);
             if (imagePath(run.Image!) is { } path)
             {
-                await InsertAsync(place, run.Image!, path, run.Width);
+                await TryInsertAsync(place, run.Image!, path, run.Width);
             }
         }
 
@@ -206,16 +206,29 @@ internal sealed class RichTextBridge(RichEditBox box)
 
     /// <summary>Place une image du brouillon à cet endroit du texte.</summary>
     /// <param name="width">Largeur voulue (0 : la sienne, réduite si elle est très grande).</param>
-    public async Task InsertAsync(ITextRange place, string id, string path, int width = 0)
+    /// <returns><c>false</c> si Windows ne sait pas lire cette image.</returns>
+    public async Task<bool> TryInsertAsync(ITextRange place, string id, string path, int width = 0)
     {
         var stream = new InMemoryRandomAccessStream();
+        BitmapDecoder decoder;
+        try
+        {
+            await stream.WriteAsync((await File.ReadAllBytesAsync(path)).AsBuffer());
+            stream.Seek(0);
+            decoder = await BitmapDecoder.CreateAsync(stream);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Format inconnu de Windows (l'erreur dépend du décodeur), ou fichier parti.
+            stream.Dispose();
+            return false;
+        }
+
         _images.Add(stream);
-        await stream.WriteAsync((await File.ReadAllBytesAsync(path)).AsBuffer());
-        stream.Seek(0);
-        var decoder = await BitmapDecoder.CreateAsync(stream);
         var shown = width > 0 ? width : (int)Math.Min(decoder.OrientedPixelWidth, MaxImageWidth);
         var height = Math.Max(1, (int)Math.Round(shown * (double)decoder.OrientedPixelHeight / Math.Max(1, decoder.OrientedPixelWidth)));
         stream.Seek(0);
         place.InsertImage(shown, height, 0, VerticalCharacterAlignment.Baseline, string.Create(CultureInfo.InvariantCulture, $"{id}#{shown}"), stream);
+        return true;
     }
 }

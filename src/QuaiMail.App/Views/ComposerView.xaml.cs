@@ -213,7 +213,12 @@ public sealed partial class ComposerView : UserControl
 
         var selection = BodyBox.Document.Selection;
         selection.SetText(TextSetOptions.None, string.Empty);
-        await _editor.InsertAsync(selection, id, copy);
+        if (!await _editor.TryInsertAsync(selection, id, copy))
+        {
+            Composer.ErrorMessage = Loc.Format("Format_ImageUnreadable", fileName);
+            return;
+        }
+
         selection.Collapse(false);
         BodyBox.Focus(FocusState.Programmatic);
         ReadBody();

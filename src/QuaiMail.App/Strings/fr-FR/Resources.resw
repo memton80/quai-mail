@@ -1734,6 +1734,9 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Format_Image" xml:space="preserve">
     <value>Placer une image dans le texte</value>
   </data>
+  <data name="Format_ImageUnreadable" xml:space="preserve">
+    <value>Windows ne sait pas lire l'image « {0} » : essayez en PNG ou en JPEG, ou joignez-la au message.</value>
+  </data>
   <data name="Invitation_RequestTitle" xml:space="preserve">
     <value>Invitation : {0}</value>
   </data>
