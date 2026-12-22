@@ -269,6 +269,157 @@ public sealed partial class MessageListViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Relit la liste affichée sur le serveur (F5, Actualiser) sans la vider : les nouveaux mails apparaissent, ceux qui
+    /// ont disparu partent, lu / non lu et étoile suivent ; la sélection, le défilement et les pages déjà chargées
+    /// restent. Les résultats d'une recherche ne bougent pas.
+    /// </summary>
+    /// <returns>Les mails que le serveur n'a plus (supprimés ou déplacés depuis un autre appareil).</returns>
+    public async Task<IReadOnlyList<MessageItemViewModel>> RefreshAsync()
+    {
+        if (IsSearching || !HasFolder)
+        {
+            return [];
+        }
+
+        var cancellation = Restart();
+        ErrorMessage = null;
+        IsLoading = true;
+        try
+        {
+            var wanted = IsUnified ? await ReadUnifiedAgainAsync(cancellation.Token) : await ReadFolderAgainAsync(cancellation.Token);
+            return cancellation.IsCancellationRequested ? [] : Merge(wanted);
+        }
+        catch (MailConnectionException ex) when (!cancellation.IsCancellationRequested)
+        {
+            ErrorMessage = MailErrors.Describe(_strings, ex);
+            return [];
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // Un autre dossier a été choisi entre-temps.
+            return [];
+        }
+        finally
+        {
+            if (!cancellation.IsCancellationRequested)
+            {
+                IsLoading = false;
+                OnPropertyChanged(nameof(IsEmpty));
+            }
+        }
+    }
+
+    private async Task<List<(string AccountId, string Folder, MessageHeader Header)>> ReadFolderAgainAsync(CancellationToken cancellationToken)
+    {
+        if (_account is not { } account || _folder is not { } folder)
+        {
+            return [];
+        }
+
+        var page = await _mail.GetMessagesAsync(account, folder.FullName, 0, Math.Max(PageSize, Messages.Count), Filter, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        _total = page.Total;
+        _uidValidity = page.UidValidity;
+        _cache.SaveMessages(account.Id, folder.FullName, page.UidValidity, page.Messages);
+        HasMore = page.Total > page.Messages.Count;
+        return [.. page.Messages.Select(h => (account.Id, folder.FullName, h))];
+    }
+
+    private async Task<List<(string AccountId, string Folder, MessageHeader Header)>> ReadUnifiedAgainAsync(CancellationToken cancellationToken)
+    {
+        var count = Math.Max(PageSize, Messages.Count);
+        foreach (var account in _unified)
+        {
+            try
+            {
+                var page = await _mail.GetMessagesAsync(account, "INBOX", 0, count, Filter, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                _cache.SaveMessages(account.Id, "INBOX", page.UidValidity, page.Messages);
+                _sources[account.Id] = (new Queue<MessageHeader>(page.Messages), page.Messages.Count, page.Messages.Count < count || page.Messages.Count >= page.Total, page.UidValidity);
+            }
+            catch (MailConnectionException ex)
+            {
+                // Un compte injoignable garde ses mails déjà affichés.
+                ErrorMessage = MailErrors.Describe(_strings, ex);
+                var shown = Messages.Where(m => m.AccountId == account.Id).Select(m => m.Header).OrderByDescending(h => h.Date);
+                _sources[account.Id] = (new Queue<MessageHeader>(shown), 0, true, 0);
+            }
+        }
+
+        return TakeUnified(count);
+    }
+
+    /// <summary>
+    /// Met la liste dans l'état <paramref name="wanted"/> en gardant les lignes déjà là : une ligne remplacée perdrait la
+    /// sélection et le défilement.
+    /// </summary>
+    /// <returns>Les lignes parties (aucune avec un filtre : un mail lu quitte « Non lus » sans être supprimé).</returns>
+    private List<MessageItemViewModel> Merge(List<(string AccountId, string Folder, MessageHeader Header)> wanted)
+    {
+        var rows = new Dictionary<(string, string, uint), MessageItemViewModel>();
+        foreach (var row in Messages)
+        {
+            rows.TryAdd(row.Key, row);
+        }
+
+        var keep = wanted.Select(w => (w.AccountId, w.Folder, w.Header.Uid)).ToHashSet();
+        if (IsFiltered && SelectedMessage is { } open && rows.ContainsKey(open.Key) && keep.Add(open.Key))
+        {
+            // Le mail ouvert ne quitte pas la vue filtrée sous les yeux de l'utilisateur.
+            var at = wanted.FindIndex(w => w.Header.Date < open.Header.Date);
+            wanted.Insert(at < 0 ? wanted.Count : at, (open.AccountId, open.Folder, open.Header));
+        }
+
+        var gone = Messages.Where(m => !keep.Contains(m.Key)).ToList();
+        RemoveRows(gone);
+
+        var now = _time.GetUtcNow();
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            var (accountId, folder, header) = wanted[i];
+            if (!rows.TryGetValue((accountId, folder, header.Uid), out var row))
+            {
+                Messages.Insert(i, new MessageItemViewModel(accountId, folder, header, _strings.Get("Draft_NoSubject"), now));
+                continue;
+            }
+
+            if (row.Header != header)
+            {
+                row.Header = header;
+            }
+
+            if (!ReferenceEquals(Messages[i], row))
+            {
+                Messages.Move(Messages.IndexOf(row), i);
+            }
+        }
+
+        return IsFiltered ? [] : gone;
+    }
+
+    /// <summary>Retire des lignes sans ouvrir celle qui resterait seule choisie.</summary>
+    private void RemoveRows(IReadOnlyList<MessageItemViewModel> rows)
+    {
+        _removing = true;
+        try
+        {
+            if (SelectedMessage is { } selected && rows.Contains(selected))
+            {
+                SelectedMessage = null;
+            }
+
+            foreach (var row in rows)
+            {
+                Messages.Remove(row);
+            }
+        }
+        finally
+        {
+            _removing = false;
+        }
+    }
+
     /// <summary>Page suivante (mails plus anciens).</summary>
     [RelayCommand(CanExecute = nameof(CanLoadMore))]
     public async Task LoadMoreAsync()
@@ -493,8 +644,14 @@ public sealed partial class MessageListViewModel : ObservableObject
         }
 
         var now = _time.GetUtcNow();
-        var taken = new List<MessageItemViewModel>();
-        while (taken.Count < PageSize)
+        return [.. TakeUnified(PageSize).Select(t => new MessageItemViewModel(t.AccountId, t.Folder, t.Header, _strings.Get("Draft_NoSubject"), now))];
+    }
+
+    /// <summary>Les plus récents des réserves de tous les comptes, mêlés par date.</summary>
+    private List<(string AccountId, string Folder, MessageHeader Header)> TakeUnified(int count)
+    {
+        var taken = new List<(string, string, MessageHeader)>();
+        while (taken.Count < count)
         {
             var next = _unified.Where(a => _sources[a.Id].Buffer.Count > 0).OrderByDescending(a => _sources[a.Id].Buffer.Peek().Date).FirstOrDefault();
             if (next is null)
@@ -502,7 +659,7 @@ public sealed partial class MessageListViewModel : ObservableObject
                 break;
             }
 
-            taken.Add(new MessageItemViewModel(next.Id, "INBOX", _sources[next.Id].Buffer.Dequeue(), _strings.Get("Draft_NoSubject"), now));
+            taken.Add((next.Id, "INBOX", _sources[next.Id].Buffer.Dequeue()));
         }
 
         HasMore = _unified.Any(a => _sources[a.Id].Buffer.Count > 0 || !_sources[a.Id].Done);

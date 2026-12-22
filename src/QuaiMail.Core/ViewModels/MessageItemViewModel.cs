@@ -29,6 +29,9 @@ public sealed partial class MessageItemViewModel : ObservableObject
 
     public uint Uid => Header.Uid;
 
+    /// <summary>Ce qui désigne ce mail, quel que soit son état.</summary>
+    internal (string AccountId, string Folder, uint Uid) Key => (AccountId, Folder, Uid);
+
     public string Sender => Header.Sender;
 
     public string Subject { get; }

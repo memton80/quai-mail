@@ -763,6 +763,78 @@ public sealed class MailViewModelsTests : IDisposable
     }
 
     [Fact]
+    public async Task Refresh_reads_the_shown_list_again_and_keeps_the_selection()
+    {
+        var (mailbox, _) = await OpenInboxAsync();
+        var list = mailbox.Messages;
+        var open = list.Messages.Single(m => m.Uid == 2);
+        list.SetSelection([open]);
+        await WaitForAsync(() => mailbox.Reader.Content?.Uid == 2 && !mailbox.Reader.IsLoading);
+
+        // Depuis un autre appareil : le 3 supprimé, le 4 remis non lu avec une étoile, le 5 arrivé, le 2 remis non lu.
+        _mail.Messages["INBOX"] = [Header(1), Header(2) with { IsRead = false }, Header(4) with { IsRead = false, IsFlagged = true }, Header(5)];
+        await mailbox.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Equal([5u, 4u, 2u, 1u], list.Messages.Select(m => m.Uid));
+        Assert.True(list.Messages[1] is { IsRead: false, IsFlagged: true });
+
+        // Même ligne qu'avant : ni sélection ni défilement perdus, le mail ouvert reste ouvert et suit.
+        Assert.Same(open, list.Messages[2]);
+        Assert.Same(open, list.SelectedMessage);
+        Assert.Equal(2u, mailbox.Reader.Uid);
+        Assert.False(mailbox.Reader.IsRead);
+        Assert.False(list.IsLoading);
+    }
+
+    [Fact]
+    public async Task Refresh_closes_the_open_mail_when_another_device_deleted_it()
+    {
+        var (mailbox, _) = await OpenInboxAsync();
+        mailbox.Messages.SetSelection([mailbox.Messages.Messages.Single(m => m.Uid == 2)]);
+        await WaitForAsync(() => mailbox.Reader.Content?.Uid == 2 && !mailbox.Reader.IsLoading);
+
+        _mail.Messages["INBOX"] = [Header(1), Header(3), Header(4)];
+        await mailbox.RefreshAsync();
+
+        Assert.False(mailbox.Reader.HasMessage);
+        Assert.Null(mailbox.Messages.SelectedMessage);
+        Assert.Null(_shell.OpenMessageId);
+    }
+
+    [Fact]
+    public async Task Refresh_keeps_the_older_mails_already_loaded_and_works_in_the_unified_inbox()
+    {
+        var alice = AddAccount("alice@example.org");
+        var bob = AddAccount("bob@example.org");
+        _mail.Folders[alice.Id] = [new MailFolderInfo("INBOX", "INBOX", 0, FolderRole.Inbox, true, 0, 120)];
+        _mail.Folders[bob.Id] = [new MailFolderInfo("INBOX", "INBOX", 0, FolderRole.Inbox, true, 0, 120)];
+        _mail.Messages["INBOX"] = [.. Enumerable.Range(1, 120).Select(i => Header((uint)i) with { Date = Now.AddHours(i - 200) })];
+        var mailbox = Mailbox();
+        await mailbox.LoadAsync();
+        var list = mailbox.Messages;
+        await WaitForAsync(() => !list.IsLoading && list.Messages.Count == 50);
+        Assert.True(list.IsUnified);
+        await list.LoadMoreCommand.ExecuteAsync(null);
+        Assert.Equal(100, list.Messages.Count);
+
+        _mail.Messages["INBOX"].Add(Header(121) with { Date = Now });
+        await mailbox.RefreshAsync();
+
+        Assert.Equal(100, list.Messages.Count);
+        Assert.Equal([121u, 121u], list.Messages.Take(2).Select(m => m.Uid));
+        Assert.True(list.HasMore);
+
+        mailbox.SelectedItem = mailbox.Items.First(i => i.AccountId == alice.Id && i.Role == FolderRole.Inbox);
+        await WaitForAsync(() => !list.IsLoading && list.Messages.Count == 50);
+        await list.LoadMoreCommand.ExecuteAsync(null);
+        _mail.Messages["INBOX"].Add(Header(122) with { Date = Now });
+        await mailbox.RefreshAsync();
+        Assert.Equal(100, list.Messages.Count);
+        Assert.Equal(122u, list.Messages[0].Uid);
+        Assert.True(list.HasMore);
+    }
+
+    [Fact]
     public async Task Choosing_a_mail_while_writing_really_shows_it_and_keeps_the_draft_aside()
     {
         var (mailbox, _) = await OpenInboxAsync();

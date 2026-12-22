@@ -143,12 +143,15 @@ public sealed partial class MailboxViewModel : ObservableObject
     {
         Rebuild();
         SelectInitial();
-        await RefreshAsync();
+        await RefreshAsync(withList: false);
     }
 
-    /// <summary>Relit les dossiers de chaque compte sur son serveur.</summary>
+    /// <summary>Actualiser (F5) : les dossiers de chaque compte, puis la liste affichée, relus sur le serveur.</summary>
     [RelayCommand(CanExecute = nameof(CanRefresh))]
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => RefreshAsync(withList: true);
+
+    /// <param name="withList">Relire aussi la liste affichée (inutile si elle vient d'être demandée).</param>
+    private async Task RefreshAsync(bool withList)
     {
         IsRefreshing = true;
         ErrorMessage = null;
@@ -172,10 +175,33 @@ public sealed partial class MailboxViewModel : ObservableObject
             {
                 SelectInitial();
             }
+            else if (withList)
+            {
+                FollowServer(await Messages.RefreshAsync());
+            }
         }
         finally
         {
             IsRefreshing = false;
+        }
+    }
+
+    /// <summary>Le mail ouvert suit la liste relue : lu / étoile à jour, ou fermé s'il a été supprimé depuis un autre appareil.</summary>
+    private void FollowServer(IReadOnlyList<MessageItemViewModel> gone)
+    {
+        if (Reader is not { HasMessage: true, Account.Id: { } accountId, Folder: { } folder, Uid: { } uid })
+        {
+            return;
+        }
+
+        if (gone.Any(m => m.Key == (accountId, folder, uid)))
+        {
+            Reader.Clear();
+            _shell.OpenMessageId = null;
+        }
+        else if (Messages.Find(accountId, folder, uid) is { } row)
+        {
+            Reader.SyncHeader(accountId, folder, row.Header);
         }
     }
 
@@ -251,7 +277,7 @@ public sealed partial class MailboxViewModel : ObservableObject
     {
         var shown = Messages.AccountId is { } account && Messages.FolderName is { } folder ? (account, folder) : default;
         _cache.Clear();
-        await RefreshAsync();
+        await RefreshAsync(withList: false);
         if (shown != default && _all.FirstOrDefault(i => i.Folder is { } f && (i.AccountId, f.FullName) == shown) is { } item
             && _accounts.Find(item.AccountId) is { } owner)
         {

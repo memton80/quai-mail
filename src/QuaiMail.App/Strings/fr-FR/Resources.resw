@@ -202,7 +202,7 @@
     <value>Actualiser</value>
   </data>
   <data name="Mailbox_RefreshTooltip" xml:space="preserve">
-    <value>Actualiser les dossiers (F5)</value>
+    <value>Actualiser les dossiers et les mails affichés (F5)</value>
   </data>
   <data name="Mailbox_RemoveAccount" xml:space="preserve">
     <value>Retirer ce compte de Quai Mail…</value>
