@@ -492,7 +492,7 @@ public sealed partial class MailViewModelsTests : IDisposable
         var message = mailbox.Messages.Messages.First(m => !m.IsRead);
 
         mailbox.Messages.SelectedMessage = message;
-        await WaitForAsync(() => reader.HasMessage && !reader.IsLoading && reader.IsRead);
+        await WaitForAsync(() => reader.HasMessage && !reader.IsLoading && reader.IsRead && mailbox.Items[1].Unread != unreadBefore);
 
         Assert.Equal(message.Subject, reader.Subject);
         Assert.Equal("Bob <bob@example.org>", reader.From);
