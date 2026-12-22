@@ -57,37 +57,37 @@ Ce qui touche à l'interface Windows n'est jamais « vérifié » ici : voir [`A
 ## Lot 5 : le reste
 
 Écrire
-- [ ] 5.1 Gras, listes, images
-- [ ] 5.2 Glisser-déposer (pièces jointes)
-- [ ] 5.3 Envoi programmé
-- [ ] 5.4 Alias
+- [x] 5.1 Gras, listes, images
+- [x] 5.2 Glisser-déposer (pièces jointes)
+- [x] 5.3 Envoi programmé
+- [x] 5.4 Alias
 
 Lire
-- [ ] 5.5 Conversations groupées
-- [ ] 5.6 Tri
-- [ ] 5.7 Marque répondu / transféré
-- [ ] 5.8 Impression
-- [ ] 5.9 Export .eml
-- [ ] 5.10 En-têtes complets
-- [ ] 5.11 Recherche dans le mail
-- [ ] 5.12 Taille du texte
-- [ ] 5.13 Désabonnement en un clic (jamais automatique)
-- [ ] 5.14 Invitations d'agenda
-- [ ] 5.15 Fenêtre séparée
+- [x] 5.5 Conversations groupées
+- [x] 5.6 Tri
+- [x] 5.7 Marque répondu / transféré
+- [x] 5.8 Impression
+- [x] 5.9 Export .eml
+- [x] 5.10 En-têtes complets
+- [x] 5.11 Recherche dans le mail
+- [x] 5.12 Taille du texte
+- [x] 5.13 Désabonnement en un clic (jamais automatique)
+- [x] 5.14 Invitations d'agenda
+- [x] 5.15 Fenêtre séparée
 
 Ranger
-- [ ] 5.16 Créer, renommer, supprimer un dossier
-- [ ] 5.17 Vider la corbeille
-- [ ] 5.18 Tout marquer lu
-- [ ] 5.19 Glisser vers un dossier
-- [ ] 5.20 Règles de tri
-- [ ] 5.21 Blocage d'expéditeur
-- [ ] 5.22 Annuler suppression ou déplacement
+- [x] 5.16 Créer, renommer, supprimer un dossier
+- [x] 5.17 Vider la corbeille
+- [x] 5.18 Tout marquer lu
+- [x] 5.19 Glisser vers un dossier
+- [x] 5.20 Règles de tri
+- [x] 5.21 Blocage d'expéditeur
+- [x] 5.22 Annuler suppression ou déplacement
 
 Général et docs
-- [ ] 5.23 Sauvegarde des réglages (sans mots de passe)
-- [ ] 5.24 README et guide à jour
-- [ ] 5.25 Numéro de version
+- [x] 5.23 Sauvegarde des réglages (sans mots de passe)
+- [x] 5.24 README et guide à jour
+- [x] 5.25 Numéro de version
 
 ## État du CI
 
@@ -95,6 +95,9 @@ Général et docs
 |---|---|---|---|
 | 1 | `c6764d6` | [51055974197](https://github.com/memton80/quai-mail/actions/runs/51055974197) (push), [51056179628](https://github.com/memton80/quai-mail/actions/runs/51056179628) (PR) | vert |
 | 2 | `96b3872` | [51058256842](https://github.com/memton80/quai-mail/actions/runs/51058256842) (push), [51058266078](https://github.com/memton80/quai-mail/actions/runs/51058266078) (PR) | vert |
+| 3 | `f233968` | [51066881386](https://github.com/memton80/quai-mail/actions/runs/51066881386) (push) | rouge : arrêt de Quai Mail en fermant sa fenêtre, corrigé (`3a8e139`) et vert au lot 4 |
+| 4 | `58176e5` | [51069059159](https://github.com/memton80/quai-mail/actions/runs/51069059159) (push) | vert |
+| 5 | CI_LOT5 |
 
 ## Décisions
 
@@ -127,9 +130,36 @@ Choix faits seul, l'option la plus sûre et la plus simple à chaque fois (les c
 - 4.6 : 10 secondes d'origine, réglable de 0 à 30. Fermer Quai Mail pendant ce délai envoie tout de suite : l'utilisateur a déjà cliqué sur Envoyer.
 - 4.7 : `Ctrl+R`, `Ctrl+Maj+R`, `Ctrl+L` (`Ctrl+F` reste la recherche). Envoyer n'a volontairement pas de raccourci (règle du projet).
 
+- 5.1 : gras, italique, souligné, listes et images, rien de plus : l'écran ne montre que ce qui partira (un texte collé perd ses polices et couleurs). Sans mise en forme, le message reste en texte brut. Les réponses citent toujours en texte.
+- 5.3 : un message programmé part si Quai Mail est ouvert, sinon à sa prochaine ouverture ; il le dit au moment de programmer et à la fermeture. L'agent n'envoie rien.
+- 5.4 : un alias est une adresse de plus du même compte (même serveur, même boîte) ; la réponse part de l'adresse à laquelle on a écrit.
+- 5.5 : conversations reconnues par les identifiants des mails, jamais par l'objet (deux « Facture » ne se mélangent pas) ; coupées d'origine, et seulement dans le dossier affiché.
+- 5.6 : tri fait sur l'ordinateur, sur les 2 000 mails les plus récents : Gmail et Outlook.com n'offrent pas le tri par le serveur.
+- 5.7 : la marque « répondu » ou « transféré » est posée quand le message part vraiment, pas à l'ouverture de la réponse.
+- 5.8 : impression par la boîte de Windows, sur la page déjà affichée (mêmes interdits qu'à l'écran).
+- 5.11 : `F3` pour chercher dans le mail ; `Ctrl+F` reste la recherche dans tous les mails.
+- 5.13 : le désabonnement en un clic contacte un site qui n'est pas dans la liste des connexions de `CLAUDE.md`. Il est donc toujours confirmé, réservé aux expéditeurs authentifiés et aux sites publics en HTTPS, sans autre information envoyée. Sinon : la page dans le navigateur, ou un mail que l'utilisateur envoie.
+- 5.14 : la réponse à une invitation passe par la rédaction, et ne part qu'avec Envoyer (règle du projet).
+- 5.16 : les dossiers particuliers (Envoyés, Corbeille…) ne se renomment ni ne se suppriment ; les mails d'un dossier supprimé vont d'abord dans la corbeille ; un dossier qui a des sous-dossiers est refusé.
+- 5.17 : seuls les mails comptés dans la question sont supprimés, pas ceux arrivés entre-temps.
+- 5.19 : un dossier de l'Explorateur déposé sur un message est refusé (il faudrait le compresser sans le demander).
+- 5.20 et 5.21 : règles et blocage s'appliquent sur l'ordinateur, Quai Mail ouvert, et rattrapent à l'ouverture ce qui est arrivé depuis. Aucune règle ne supprime ; les mails déjà là ne bougent pas. L'agent ne notifie pas les expéditeurs bloqués.
+- 5.22 : seul le dernier déplacement s'annule.
+- 5.23 : la sauvegarde ne contient aucun mot de passe. Restaurer ajoute ce qui manque et ne retire rien.
+- 5.25 : 0.15.0, une seule version pour toute la mission.
+
+### Bugs trouvés en chemin (hors des 9)
+
+- Retours à la ligne perdus dans les mails envoyés (lot 4, plus haut).
+- La feuille de style des mails (`mail.css`) n'était **jamais appliquée**, depuis les premières versions : mails en Times, citations sans barre. Trouvé en regardant les captures du CI ; le test de fumée le vérifie maintenant.
+- L'état du brouillon, dans un volet étroit, repoussait toute la rédaction vers le bas.
+- Les aperçus ne revenaient pas après « Vider le cache » (défaut de mon point 4.4).
+- « En-têtes complets » n'affichait que la première ligne, et la fermeture de la fenêtre arrêtait Quai Mail en erreur (défauts de mes points 5.10 et 3.14), trouvés par le test de fumée avant toute livraison.
+- **Pas corrigé, à décider** : en thème sombre, un mail dont l'auteur a choisi un texte noir sans choisir de fond est illisible. C'était déjà le cas ; le corriger veut dire afficher ces mails sur fond blanc.
+
 ## Dépendances ajoutées
 
-Aucune pour l'instant.
+- **Ical.Net 5.2.4** (MIT ; tire NodaTime 3.2.2, Apache-2.0), pour les invitations d'agenda (5.14) : le format iCalendar a ses propres règles de lignes repliées, d'échappement, de fuseaux horaires (dont ceux d'Outlook) et de répétitions. Règle n°1 du projet : ne pas le réécrire. Utilisée par l'application seulement ; l'agent n'en charge rien.
 
 ## Hors périmètre (à lister à la fin, pas à faire)
 
