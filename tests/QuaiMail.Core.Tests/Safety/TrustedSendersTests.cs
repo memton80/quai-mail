@@ -7,6 +7,42 @@ namespace QuaiMail.Core.Tests.Safety;
 public sealed class TrustedSendersTests
 {
     [Fact]
+    public void An_address_or_a_domain_is_added_from_the_settings_with_a_clear_refusal_otherwise()
+    {
+        using var temp = new TempDirectory();
+        var store = new TrustedSenders(temp.File("trusted.json"));
+        var list = new QuaiMail.Core.ViewModels.TrustedSendersViewModel(store, new KeyStrings());
+
+        void Add(string text)
+        {
+            list.NewEntry = text;
+            list.AddCommand.Execute(null);
+        }
+
+        Add(" Léa Dubois <Lea@Example.org> ");
+        Add("@mairie-lyon.example");
+        Add("banque.example");
+        Assert.Equal(["lea@example.org"], store.Addresses);
+        Assert.Equal(["banque.example", "mairie-lyon.example"], store.Domains);
+        Assert.Equal(3, list.Items.Count);
+        Assert.Equal((string.Empty, false), (list.NewEntry, list.HasError));
+
+        foreach (var (text, error) in new[]
+        {
+            ("gmail.com", "Trusted_PublicDomain(gmail.com)"), ("lea@example.org", "Trusted_Already(lea@example.org)"),
+            ("banque.example", "Trusted_Already(banque.example)"), ("pas valide", "Trusted_Invalid(pas valide)"), ("a@", "Trusted_Invalid(a@)"), ("", "Trusted_Invalid()"),
+        })
+        {
+            Add(text);
+            Assert.Equal((text, error), (list.NewEntry, list.ErrorMessage));
+        }
+
+        Assert.Equal(3, list.Items.Count);
+        list.NewEntry = "corrigé";
+        Assert.False(list.HasError);
+    }
+
+    [Fact]
     public void An_address_is_trusted_whatever_its_case_and_kept_on_disk()
     {
         using var temp = new TempDirectory();

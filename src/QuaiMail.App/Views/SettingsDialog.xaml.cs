@@ -56,6 +56,16 @@ public sealed partial class SettingsDialog : ContentDialog
     /// <summary>Expéditeurs sûrs (lus sans le mode méfiant).</summary>
     public TrustedSendersViewModel Trusted { get; }
 
+    /// <summary>Entrée dans le champ « expéditeur sûr » : l'ajoute, au lieu de fermer les Réglages.</summary>
+    private void OnTrustedEntryKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            e.Handled = true;
+            Trusted.AddCommand.Execute(null);
+        }
+    }
+
     private void OnRemoveTrustedClick(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is TrustedSenderItem item)

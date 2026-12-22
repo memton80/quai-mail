@@ -485,6 +485,13 @@ internal static class SmokeTest
         await CaptureAsync(hwnd, directory, "22-expediteurs-surs.png", report);
         var list = services.GetRequiredService<TrustedSendersViewModel>();
         Check(list.Items.Count == 1, $"expéditeurs sûrs dans les réglages : {list.Items.Count}");
+        list.NewEntry = "gmail.com";
+        list.AddCommand.Execute(null);
+        Check(list.HasError && list.Items.Count == 1, "domaine d'une messagerie publique accepté");
+        list.NewEntry = "mairie-lyon.example";
+        list.AddCommand.Execute(null);
+        Check(!list.HasError && list.Items.Count == 2, $"domaine non ajouté depuis les réglages : {list.ErrorMessage}");
+        list.Remove(list.Items[0]);
         list.Remove(list.Items[0]);
         Check(trusted.Addresses.Count == 0 && reader.Sender == Core.Safety.SenderStatus.Unknown, "expéditeur retiré mais encore sûr");
         dialogs.Current?.Hide();

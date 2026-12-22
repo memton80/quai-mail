@@ -54,10 +54,30 @@
                 <TextBlock Style="{StaticResource DialogHintStyle}" Text="{l:Str Key=Settings_ClearCacheDescription}" />
             </StackPanel>
 
-            <!-- Expéditeurs sûrs : ajoutés depuis la lecture d'un mail (« Faire confiance »), retirés ici. -->
+            <!-- Expéditeurs sûrs : ajoutés depuis la lecture d'un mail (« Faire confiance ») ou ici, retirés ici. -->
             <StackPanel Style="{StaticResource PgpSectionStyle}">
                 <TextBlock Style="{StaticResource DialogSectionStyle}" Text="{l:Str Key=Trusted_Section}" />
                 <TextBlock Style="{StaticResource DialogHintStyle}" Text="{l:Str Key=Trusted_Intro}" />
+                <Grid Style="{StaticResource ServerRowStyle}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        AutomationProperties.Name="{l:Str Key=Trusted_AddLabel}"
+                        KeyDown="OnTrustedEntryKeyDown"
+                        PlaceholderText="{l:Str Key=Trusted_AddPlaceholder}"
+                        Text="{x:Bind Trusted.NewEntry, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button
+                        Grid.Column="1"
+                        Command="{x:Bind Trusted.AddCommand}"
+                        Content="{l:Str Key=Trusted_Add}" />
+                </Grid>
+                <InfoBar
+                    IsClosable="False"
+                    IsOpen="{x:Bind Trusted.HasError, Mode=OneWay}"
+                    Message="{x:Bind Trusted.ErrorMessage, Mode=OneWay}"
+                    Severity="Warning" />
                 <TextBlock
                     Style="{StaticResource DialogHintStyle}"
                     Text="{l:Str Key=Trusted_None}"
