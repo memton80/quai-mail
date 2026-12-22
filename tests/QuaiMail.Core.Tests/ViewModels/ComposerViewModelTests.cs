@@ -73,6 +73,26 @@ public sealed class ComposerViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Dropped_files_are_attached_and_a_folder_is_refused_with_a_reason()
+    {
+        var composer = Composer();
+        var file = _temp.File("plan.txt");
+        File.WriteAllText(file, "plan");
+        var folder = Directory.CreateDirectory(Path.Combine(_temp.Path, "Photos")).FullName;
+
+        await composer.AttachFilesAsync([file]);
+        Assert.False(composer.HasAttachments);
+
+        await composer.NewAsync(null);
+        await composer.AttachFilesAsync([folder, file, _temp.File("absent.txt")]);
+        Assert.Equal(["plan.txt"], composer.Attachments.Select(a => a.FileName));
+        Assert.Equal("Composer_AttachFailed(absent.txt)", composer.ErrorMessage);
+        await composer.AttachFilesAsync([folder]);
+        Assert.Equal("Composer_AttachFolder(Photos)", composer.ErrorMessage);
+        Assert.Single(_drafts.Load(composer.Draft!.Id)!.Attachments);
+    }
+
+    [Fact]
     public async Task Offline_the_draft_stays_local_and_nothing_is_lost()
     {
         var composer = Composer();

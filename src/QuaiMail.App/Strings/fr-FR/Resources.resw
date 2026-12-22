@@ -1001,6 +1001,12 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Composer_SendAnyway" xml:space="preserve">
     <value>Envoyer quand même</value>
   </data>
+  <data name="Composer_DropCaption" xml:space="preserve">
+    <value>Joindre au message</value>
+  </data>
+  <data name="Composer_AttachFolder" xml:space="preserve">
+    <value>« {0} » est un dossier : compressez-le (clic droit, Compresser) pour le joindre.</value>
+  </data>
   <data name="Passphrase_Title" xml:space="preserve">
     <value>Phrase de passe OpenPGP</value>
   </data>

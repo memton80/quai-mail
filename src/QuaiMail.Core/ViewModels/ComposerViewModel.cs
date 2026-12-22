@@ -711,13 +711,29 @@ public sealed partial class ComposerViewModel : ObservableObject
     [RelayCommand]
     public async Task AttachAsync()
     {
+        if (Draft is not null)
+        {
+            await AttachFilesAsync(await _files.PickFilesToAttachAsync());
+        }
+    }
+
+    /// <summary>Joint ces fichiers (choisis, ou déposés sur le message). Un dossier ne se joint pas : c'est dit.</summary>
+    public async Task AttachFilesAsync(IEnumerable<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
         if (Draft is not { } draft)
         {
             return;
         }
 
-        foreach (var path in await _files.PickFilesToAttachAsync())
+        foreach (var path in paths)
         {
+            if (Directory.Exists(path))
+            {
+                ErrorMessage = _strings.Format("Composer_AttachFolder", Path.GetFileName(path.TrimEnd('/', '\\')));
+                continue;
+            }
+
             try
             {
                 var attachment = await _drafts.AddAttachmentAsync(draft, Path.GetFileName(path), async (stream, ct) =>
