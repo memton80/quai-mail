@@ -115,12 +115,15 @@ internal static class SmokeTest
             await CaptureAsync(hwnd, directory, "3-sombre.png", report);
             settings.ThemeIndex = 0;
 
-            // Taille et position : notées telles quelles, pour le prochain lancement.
-            window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(40, 30, 1100, 760));
+            // Taille et position : notées telles quelles, pour le prochain lancement (l'écran du CI ne fait que 1024 px de large).
+            var (position, size) = (window.AppWindow.Position, window.AppWindow.Size);
+            window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(40, 30, 900, 680));
             await Task.Delay(500);
             window.SavePlacement();
             var placement = services.GetRequiredService<ISettingsService>().Current.Window;
-            Check(placement is { X: 40, Y: 30, Width: 1100, Height: 760, IsMaximized: false }, $"place de la fenêtre notée : {placement}");
+            Check(placement is { X: 40, Y: 30, Width: 900, Height: 680, IsMaximized: false }, $"place de la fenêtre notée : {placement}");
+            window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(position.X, position.Y, size.Width, size.Height));
+            await Task.Delay(300);
             report.Add("Fenêtre : taille et position notées dans les réglages");
 
             await DraftAsync(shell, dialogs, services.GetRequiredService<DraftStore>(), hwnd, directory, report);
@@ -569,7 +572,7 @@ internal static class SmokeTest
         var other = window.Messages.Messages.First(m => m.Uid == SmokeMailService.TrappedUid - 1);
         window.Messages.SelectedMessage = other;
         await WaitForAsync(() => !window.IsComposerShown && reader.Content?.Uid == other.Uid && !reader.IsLoading, "mail choisi pendant la rédaction affiché");
-        Check(composer.IsOpen && composer.Body == typed && drafts.Load(composer.Draft!.Id)?.Body == typed, "message mis de côté non enregistré");
+        Check(composer.IsOpen && composer.Body == typed && drafts.Load(composer.Draft!.Id)?.Body == Core.Compose.MessageComposer.Normalize(typed), "message mis de côté non enregistré");
         await Task.Delay(600);
         await CaptureAsync(hwnd, directory, "13-message-de-cote.png", report);
         window.Shell.ResumeDraftCommand.Execute(null);
@@ -895,9 +898,9 @@ internal static class SmokeTest
         report.Add("Volet : bouton « menu » réduit le volet en rail d'icônes et le redéploie, choix gardé dans les réglages");
 
         // Séparateurs : largeurs changées, gardées dans les réglages, puis remises.
-        window.ResizePanes(300, 420, save: true);
-        await WaitForAsync(() => Math.Abs(window.NavPaneWidth - 300) < 2 && Math.Abs(window.ListPaneWidth - 420) < 2, "volets redimensionnés");
-        Check(settings.Current is { NavPaneWidth: 300, ListPaneWidth: 420 }, "largeurs des volets non gardées dans les réglages");
+        window.ResizePanes(220, 380, save: true);
+        await WaitForAsync(() => Math.Abs(window.NavPaneWidth - 220) < 2 && Math.Abs(window.ListPaneWidth - 380) < 2, $"volets redimensionnés ({window.NavPaneWidth}, {window.ListPaneWidth})");
+        Check(settings.Current is { NavPaneWidth: 220, ListPaneWidth: 380 }, "largeurs des volets non gardées dans les réglages");
         await Task.Delay(500);
         await CaptureAsync(hwnd, directory, "18-volets-redimensionnes.png", report);
         window.ResizePanes(Core.Models.PaneWidths.DefaultNav, Core.Models.PaneWidths.DefaultList, save: true);
