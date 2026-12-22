@@ -23,9 +23,9 @@ Ce qui touche à l'interface Windows n'est jamais « vérifié » ici : voir [`A
 
 ## Lot 2 : l'essentiel
 
-- [ ] 2.1 Modifier un compte
-- [ ] 2.2 Liste des brouillons et reprise (locaux et dossier Brouillons)
-- [ ] 2.3 Synchronisation lu / supprimé / étoile et actualisation des autres dossiers
+- [x] 2.1 Modifier un compte
+- [x] 2.2 Liste des brouillons et reprise (locaux et dossier Brouillons)
+- [x] 2.3 Synchronisation lu / supprimé / étoile et actualisation des autres dossiers
 
 ## Lot 3 : finir le reste
 
@@ -93,6 +93,7 @@ Général et docs
 
 | Lot | Commit | Run | Résultat |
 |---|---|---|---|
+| 1 | `c6764d6` | [51055974197](https://github.com/memton80/quai-mail/actions/runs/51055974197) (push), [51056179628](https://github.com/memton80/quai-mail/actions/runs/51056179628) (PR) | vert |
 
 ## Décisions
 
@@ -106,6 +107,9 @@ Choix faits seul, l'option la plus sûre et la plus simple à chaque fois (les c
 - 1.7 : le test existant `Mails_from_the_account_itself_are_trusted…` supposait qu'un mail à sa propre adresse est sûr **sans** résultat d'authentification, c'est-à-dire le bug : son mail porte maintenant une réussite DMARC, et sept tests nouveaux couvrent l'absence de résultat, un résultat d'un autre domaine et une réussite écrite par l'expéditeur. Pour les expéditeurs de la liste (choix explicite de l'utilisateur), la règle d'avant reste : seul un échec suspend la confiance.
 - 1.8 : sans UIDPLUS, `EXPUNGE` (général) n'est demandé que si tous les mails marqués supprimés du dossier l'ont été par Quai Mail ; sinon ils restent marqués et cachés jusqu'à la fois suivante. Aucun mail d'un autre logiciel n'est purgé ni démarqué.
 - 1.9 : le rôle n'est deviné que pour un dossier à la racine (ou juste sous INBOX / [Gmail]) : « Clients/Corbeille » reste un dossier ordinaire.
+- 2.1 : l'adresse d'un compte ne se change pas (c'est un autre compte) ; nom affiché, mot de passe, identifiant et serveurs oui, vérifiés par une connexion avant d'être enregistrés. Autre serveur de réception ou autre identifiant : le cache de l'ancienne boîte est oublié et relu (il se reconstruit, rien n'est perdu).
+- 2.2 : un brouillon écrit ailleurs (webmail, téléphone) est copié sur cet ordinateur dès qu'on le reprend ; sa copie du serveur est ensuite remplacée comme celle d'un brouillon d'ici. Supprimer un brouillon gardé demande toujours confirmation.
+- 2.3 : en direct pour la boîte de réception (le serveur l'annonce), toutes les 5 minutes et au retour au premier plan pour les autres dossiers. Les 500 mails les plus récents de chaque dossier du cache sont comparés : au-delà, un mail ancien est vérifié quand on l'affiche ou qu'on le cherche.
 
 ## Dépendances ajoutées
 
