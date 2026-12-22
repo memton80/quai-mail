@@ -55,6 +55,9 @@ public sealed class AppSettings
     /// <summary>Début du texte de chaque mail dans la liste. Vrai par défaut.</summary>
     public bool ShowPreviews { get; set; } = true;
 
+    /// <summary>Ordre de la liste des mails.</summary>
+    public Mail.MessageSort MessageSort { get; set; }
+
     /// <summary>Secondes laissées pour annuler un envoi (0 : le mail part tout de suite).</summary>
     public int UndoSendSeconds { get; set; } = 10;
 
@@ -75,6 +78,11 @@ public sealed class AppSettings
         if (!Enum.IsDefined(Theme))
         {
             Theme = AppTheme.System;
+        }
+
+        if (!Enum.IsDefined(MessageSort))
+        {
+            MessageSort = Mail.MessageSort.Newest;
         }
 
         UndoSendSeconds = Math.Clamp(UndoSendSeconds, 0, 60);

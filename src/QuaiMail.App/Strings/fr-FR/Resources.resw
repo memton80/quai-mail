@@ -1398,4 +1398,22 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Undo_Missing" xml:space="preserve">
     <value>Mails introuvables, donc non remis en place : {0}.</value>
   </data>
+  <data name="Sort_Newest" xml:space="preserve">
+    <value>Les plus récents d'abord</value>
+  </data>
+  <data name="Sort_Oldest" xml:space="preserve">
+    <value>Les plus anciens d'abord</value>
+  </data>
+  <data name="Sort_Sender" xml:space="preserve">
+    <value>Par expéditeur</value>
+  </data>
+  <data name="Sort_Subject" xml:space="preserve">
+    <value>Par objet</value>
+  </data>
+  <data name="Sort_Size" xml:space="preserve">
+    <value>Les plus gros d'abord</value>
+  </data>
+  <data name="Sort_Partial" xml:space="preserve">
+    <value>Tri des {0} mails les plus récents de ce dossier. « Afficher plus de mails » ajoute les suivants.</value>
+  </data>
 </root>

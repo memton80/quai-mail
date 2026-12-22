@@ -19,7 +19,8 @@ namespace QuaiMail.Core.Storage;
     ReadCommentHandling = JsonCommentHandling.Skip,
     AllowTrailingCommas = true,
     Converters = [typeof(CamelCaseEnumConverter<AppTheme>), typeof(CamelCaseEnumConverter<MailSecurity>), typeof(CamelCaseEnumConverter<DraftKind>), typeof(CamelCaseEnumConverter<AccountAuth>),
-        typeof(CamelCaseEnumConverter<OutboxReason>), typeof(CamelCaseEnumConverter<OutboxState>), typeof(CamelCaseEnumConverter<MailError>)])]
+        typeof(CamelCaseEnumConverter<OutboxReason>), typeof(CamelCaseEnumConverter<OutboxState>), typeof(CamelCaseEnumConverter<MailError>),
+        typeof(CamelCaseEnumConverter<MessageSort>)])]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(WindowState))]
 [JsonSerializable(typeof(Draft))]

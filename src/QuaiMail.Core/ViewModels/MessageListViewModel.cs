@@ -45,6 +45,7 @@ public sealed partial class MessageListViewModel : ObservableObject
         Storage.ISettingsService? settings = null)
     {
         _settings = settings;
+        Sort = settings?.Current.MessageSort ?? MessageSort.Newest;
         if (settings is not null)
         {
             settings.Changed += (_, _) => OnSettingsChanged();
@@ -71,6 +72,8 @@ public sealed partial class MessageListViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(LoadMoreCommand))]
+    [NotifyPropertyChangedFor(nameof(SortNotice))]
+    [NotifyPropertyChangedFor(nameof(HasSortNotice))]
     public partial bool HasMore { get; set; }
 
     [ObservableProperty]
@@ -111,14 +114,75 @@ public sealed partial class MessageListViewModel : ObservableObject
 
     public bool IsFilterFlagged => Filter == ReadFilter.Flagged;
 
-    /// <summary>Texte du bouton de filtre : le filtre en cours.</summary>
+    /// <summary>Texte du bouton de filtre : le filtre en cours, et l'ordre s'il n'est pas l'habituel.</summary>
     public string FilterLabel => _strings.Get(Filter switch
     {
         ReadFilter.Unread => "Filter_Unread",
         ReadFilter.Read => "Filter_Read",
         ReadFilter.Flagged => "Filter_Flagged",
         _ => "Filter_All",
-    });
+    }) + Sort switch
+    {
+        MessageSort.Oldest => " · " + _strings.Get("Sort_Oldest"),
+        MessageSort.Sender => " · " + _strings.Get("Sort_Sender"),
+        MessageSort.Subject => " · " + _strings.Get("Sort_Subject"),
+        MessageSort.Size => " · " + _strings.Get("Sort_Size"),
+        _ => string.Empty,
+    };
+
+    /// <summary>Mails lus d'un coup pour un tri autre que « les plus récents » : une page ne suffirait pas à trier.</summary>
+    internal const int SortedCount = 2000;
+
+    /// <summary>Ordre de la liste (gardé dans les réglages). Une recherche reste triée par date.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterLabel))]
+    [NotifyPropertyChangedFor(nameof(SortNotice))]
+    [NotifyPropertyChangedFor(nameof(HasSortNotice))]
+    public partial MessageSort Sort { get; private set; }
+
+    private int PageCount => Sort == MessageSort.Newest ? PageSize : SortedCount;
+
+    /// <summary>« Tri des 2000 mails les plus récents » : tout le dossier n'a pas été lu.</summary>
+    public string? SortNotice => Sort != MessageSort.Newest && HasMore ? _strings.Format("Sort_Partial", Messages.Count) : null;
+
+    public bool HasSortNotice => SortNotice is not null;
+
+    /// <summary>Entrée du menu « Trier » (nom d'une valeur de <see cref="MessageSort"/>).</summary>
+    [RelayCommand]
+    private Task ChangeSortAsync(string name) => Enum.TryParse<MessageSort>(name, out var sort) ? ApplySortAsync(sort) : Task.CompletedTask;
+
+    /// <summary>Change l'ordre de la liste, le garde dans les réglages, et recharge le dossier affiché.</summary>
+    public async Task ApplySortAsync(MessageSort sort)
+    {
+        if (sort == Sort)
+        {
+            return;
+        }
+
+        Sort = sort;
+        _settings?.Update(s => s.MessageSort = sort);
+        await ReloadAsync();
+    }
+
+    /// <summary>Ajoute une ligne à sa place : à la fin (ordre du serveur), ou selon le tri choisi.</summary>
+    private void Place(MessageItemViewModel row)
+    {
+        var (low, high) = (Sort == MessageSort.Newest ? Messages.Count : 0, Messages.Count);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (MessageSorting.Compare(Messages[middle].Header, row.Header, Sort) <= 0)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        Messages.Insert(low, row);
+    }
 
     /// <summary>Message de la liste vide : « Aucun mail », ou « Aucun mail non lu / lu » avec un filtre.</summary>
     public string EmptyTitle => _strings.Get(Filter switch
@@ -153,6 +217,11 @@ public sealed partial class MessageListViewModel : ObservableObject
         }
 
         Filter = filter;
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
         if (IsSearching)
         {
             return;
@@ -258,6 +327,9 @@ public sealed partial class MessageListViewModel : ObservableObject
 
     private Task _details = Task.CompletedTask;
 
+    /// <summary>Compléments demandés à la fois : une longue liste triée ne lit pas le début de milliers de mails.</summary>
+    private const int MaxDetails = 200;
+
     /// <summary>
     /// Aperçus et trombones manquants, lus après la liste pour ne pas la ralentir : par paquets, du haut vers le bas. Un
     /// confort : sans connexion, il ne se passe rien, et rien n'est affiché.
@@ -271,7 +343,7 @@ public sealed partial class MessageListViewModel : ObservableObject
 
         try
         {
-            foreach (var group in Messages.Where(m => m.Preview.Length == 0 && !_detailed.Contains(m.Key)).GroupBy(m => (m.AccountId, m.Folder)).ToList())
+            foreach (var group in Messages.Where(m => m.Preview.Length == 0 && !_detailed.Contains(m.Key)).Take(MaxDetails).GroupBy(m => (m.AccountId, m.Folder)).ToList())
             {
                 var (accountId, folder) = group.Key;
                 if ((_account?.Id == accountId ? _account : _unified.FirstOrDefault(a => a.Id == accountId) ?? FindAccount?.Invoke(accountId)) is not { } account)
@@ -350,12 +422,12 @@ public sealed partial class MessageListViewModel : ObservableObject
         HasFolder = true;
         ErrorMessage = null;
         HasMore = false;
-        Replace(_cache.GetMessages(account.Id, folder.FullName, 0, PageSize, Filter));
+        Replace(_cache.GetMessages(account.Id, folder.FullName, 0, PageCount, Filter));
 
         IsLoading = true;
         try
         {
-            var page = await _mail.GetMessagesAsync(account, folder.FullName, 0, PageSize, Filter, cancellation.Token);
+            var page = await _mail.GetMessagesAsync(account, folder.FullName, 0, PageCount, Filter, cancellation.Token);
             if (cancellation.IsCancellationRequested)
             {
                 return;
@@ -460,7 +532,7 @@ public sealed partial class MessageListViewModel : ObservableObject
             return [];
         }
 
-        var page = await _mail.GetMessagesAsync(account, folder.FullName, 0, Math.Max(PageSize, Messages.Count), Filter, cancellationToken);
+        var page = await _mail.GetMessagesAsync(account, folder.FullName, 0, Math.Max(PageCount, Messages.Count), Filter, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         _total = page.Total;
         _uidValidity = page.UidValidity;
@@ -471,7 +543,7 @@ public sealed partial class MessageListViewModel : ObservableObject
 
     private async Task<List<(string AccountId, string Folder, MessageHeader Header)>> ReadUnifiedAgainAsync(CancellationToken cancellationToken)
     {
-        var count = Math.Max(PageSize, Messages.Count);
+        var count = Math.Max(PageCount, Messages.Count);
         foreach (var account in _unified)
         {
             try
@@ -514,6 +586,7 @@ public sealed partial class MessageListViewModel : ObservableObject
             wanted.Insert(at < 0 ? wanted.Count : at, (open.AccountId, open.Folder, open.Header));
         }
 
+        wanted = MessageSorting.Sort(wanted, w => w.Header, Sort);
         var gone = Messages.Where(m => !keep.Contains(m.Key)).ToList();
         RemoveRows(gone);
 
@@ -580,8 +653,10 @@ public sealed partial class MessageListViewModel : ObservableObject
             {
                 foreach (var item in await NextUnifiedPageAsync(unifiedCancellation.Token))
                 {
-                    Messages.Add(item);
+                    Place(item);
                 }
+
+                OnPropertyChanged(nameof(SortNotice));
 
                 _details = LoadDetailsAsync(unifiedCancellation.Token);
             }
@@ -610,7 +685,7 @@ public sealed partial class MessageListViewModel : ObservableObject
         {
             // Avec un filtre, les mails lus entre-temps ici ne comptent plus dans la liste du serveur.
             var skip = Messages.Count(m => m.Header.Matches(Filter));
-            var page = await _mail.GetMessagesAsync(account, folder.FullName, skip, PageSize, Filter, cancellation.Token);
+            var page = await _mail.GetMessagesAsync(account, folder.FullName, skip, PageCount, Filter, cancellation.Token);
             if (cancellation.IsCancellationRequested)
             {
                 return;
@@ -623,10 +698,11 @@ public sealed partial class MessageListViewModel : ObservableObject
             var now = _time.GetUtcNow();
             foreach (var header in page.Messages.Where(h => known.Add(h.Uid)))
             {
-                Messages.Add(Row(account.Id, folder.FullName, header, now));
+                Place(Row(account.Id, folder.FullName, header, now));
             }
 
             HasMore = page.Messages.Count > 0 && _total > Messages.Count(m => m.Header.Matches(Filter));
+            OnPropertyChanged(nameof(SortNotice));
             _details = LoadDetailsAsync(cancellation.Token);
         }
         catch (MailConnectionException ex) when (!cancellation.IsCancellationRequested)
@@ -725,10 +801,10 @@ public sealed partial class MessageListViewModel : ObservableObject
         Messages.Clear();
         var now = _time.GetUtcNow();
         foreach (var (account, header) in accounts
-            .SelectMany(a => _cache.GetMessages(a.Id, "INBOX", 0, PageSize, Filter).Select(h => (a, h)))
-            .OrderByDescending(p => p.h.Date).Take(PageSize))
+            .SelectMany(a => _cache.GetMessages(a.Id, "INBOX", 0, PageCount, Filter).Select(h => (a, h)))
+            .OrderByDescending(p => p.h.Date).Take(PageCount))
         {
-            Messages.Add(Row(account.Id, "INBOX", header, now));
+            Place(Row(account.Id, "INBOX", header, now));
         }
 
         IsLoading = true;
@@ -737,6 +813,19 @@ public sealed partial class MessageListViewModel : ObservableObject
             foreach (var account in accounts)
             {
                 _sources[account.Id] = (new Queue<MessageHeader>(), 0, false, 0);
+            }
+
+            if (Sort != MessageSort.Newest)
+            {
+                // Trié : tout d'un coup (dans la limite de SortedCount), et non page par page.
+                var wanted = await ReadUnifiedAgainAsync(cancellation.Token);
+                if (!cancellation.IsCancellationRequested)
+                {
+                    Merge(wanted);
+                    _details = LoadDetailsAsync(cancellation.Token);
+                }
+
+                return;
             }
 
             var page = await NextUnifiedPageAsync(cancellation.Token);
@@ -850,7 +939,15 @@ public sealed partial class MessageListViewModel : ObservableObject
         {
             if (Find(accountId, folder, header.Uid) is null)
             {
-                Messages.Insert(0, Row(accountId, folder, header, now));
+                if (Sort == MessageSort.Newest)
+                {
+                    Messages.Insert(0, Row(accountId, folder, header, now));
+                }
+                else
+                {
+                    Place(Row(accountId, folder, header, now));
+                }
+
                 _total++;
             }
         }
@@ -1280,7 +1377,7 @@ public sealed partial class MessageListViewModel : ObservableObject
         var selected = SelectedMessage?.Uid;
         Messages.Clear();
         var now = _time.GetUtcNow();
-        foreach (var header in headers)
+        foreach (var header in MessageSorting.Sort(headers, h => h, Sort))
         {
             Messages.Add(Row(_account!.Id, _folder!.FullName, header, now));
         }

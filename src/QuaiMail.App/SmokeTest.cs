@@ -900,6 +900,17 @@ internal static class SmokeTest
         Check(messages.Messages.Any(m => m.IsRead) && messages.Messages.Any(m => !m.IsRead), "« Tous » ne remontre pas lus et non lus");
         report.Add("Filtre : « Non lus » et « Lus » cherchés sur le serveur par le vrai menu, puis retour à « Tous »");
 
+        // Tri par expéditeur, par le vrai menu (après les quatre filtres et le séparateur), puis retour à l'ordre habituel.
+        window.ChooseReadFilter(7);
+        await WaitForAsync(() => messages.Sort == MessageSort.Sender && !messages.IsLoading && messages.Messages.Count > MessageListViewModel.PageSize, "tri par expéditeur");
+        var names = messages.Messages.Select(m => m.Sender).Distinct().ToList();
+        Check(names.Count > 1 && names.SequenceEqual(names.Order(StringComparer.CurrentCultureIgnoreCase)), $"tri par expéditeur : {string.Join(", ", names)}");
+        await Task.Delay(400);
+        await CaptureAsync(hwnd, directory, "25-tri-expediteur.png", report);
+        window.ChooseReadFilter(5);
+        await WaitForAsync(() => messages.Sort == MessageSort.Newest && !messages.IsLoading && messages.Messages.Count == MessageListViewModel.PageSize, "retour au tri par date");
+        report.Add("Tri : par expéditeur puis par date, par le vrai menu");
+
         // Boîte de réception unifiée : un deuxième compte (même serveur de test).
         var accounts = services.GetRequiredService<AccountStore>();
         var credentials = services.GetRequiredService<ICredentialStore>();

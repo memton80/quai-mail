@@ -135,4 +135,7 @@ public static class UiHelpers
     public static string RemoveAttachmentName(string fileName) => Loc.Format("Composer_RemoveAttachmentName", fileName);
 
     public static bool IsSet(object? value) => value is not null;
+
+    /// <summary>Entrée cochée du menu « Trier ».</summary>
+    public static bool IsSort(MessageSort sort, string name) => sort.ToString() == name;
 }

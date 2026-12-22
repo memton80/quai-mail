@@ -587,6 +587,38 @@
                                             GroupName="ReadFilter"
                                             IsChecked="{x:Bind Messages.IsFilterFlagged, Mode=OneWay}"
                                             Text="{l:Str Key=Filter_Flagged}" />
+                                        <!-- Ordre de la liste (gardé d'un lancement à l'autre). -->
+                                        <MenuFlyoutSeparator />
+                                        <RadioMenuFlyoutItem
+                                            Command="{x:Bind Messages.ChangeSortCommand}"
+                                            CommandParameter="Newest"
+                                            GroupName="MessageSort"
+                                            IsChecked="{x:Bind ui:UiHelpers.IsSort(Messages.Sort, 'Newest'), Mode=OneWay}"
+                                            Text="{l:Str Key=Sort_Newest}" />
+                                        <RadioMenuFlyoutItem
+                                            Command="{x:Bind Messages.ChangeSortCommand}"
+                                            CommandParameter="Oldest"
+                                            GroupName="MessageSort"
+                                            IsChecked="{x:Bind ui:UiHelpers.IsSort(Messages.Sort, 'Oldest'), Mode=OneWay}"
+                                            Text="{l:Str Key=Sort_Oldest}" />
+                                        <RadioMenuFlyoutItem
+                                            Command="{x:Bind Messages.ChangeSortCommand}"
+                                            CommandParameter="Sender"
+                                            GroupName="MessageSort"
+                                            IsChecked="{x:Bind ui:UiHelpers.IsSort(Messages.Sort, 'Sender'), Mode=OneWay}"
+                                            Text="{l:Str Key=Sort_Sender}" />
+                                        <RadioMenuFlyoutItem
+                                            Command="{x:Bind Messages.ChangeSortCommand}"
+                                            CommandParameter="Subject"
+                                            GroupName="MessageSort"
+                                            IsChecked="{x:Bind ui:UiHelpers.IsSort(Messages.Sort, 'Subject'), Mode=OneWay}"
+                                            Text="{l:Str Key=Sort_Subject}" />
+                                        <RadioMenuFlyoutItem
+                                            Command="{x:Bind Messages.ChangeSortCommand}"
+                                            CommandParameter="Size"
+                                            GroupName="MessageSort"
+                                            IsChecked="{x:Bind ui:UiHelpers.IsSort(Messages.Sort, 'Size'), Mode=OneWay}"
+                                            Text="{l:Str Key=Sort_Size}" />
                                     </MenuFlyout>
                                 </DropDownButton.Flyout>
                             </DropDownButton>
@@ -766,11 +798,17 @@
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                             <ListView.Footer>
-                                <Button
-                                    Command="{x:Bind Messages.LoadMoreCommand}"
-                                    Content="{l:Str Key=Messages_LoadMore}"
-                                    Style="{StaticResource LoadMoreButtonStyle}"
-                                    Visibility="{x:Bind ui:UiHelpers.VisibleIf(Messages.HasMore), Mode=OneWay}" />
+                                <StackPanel>
+                                    <TextBlock
+                                        Style="{StaticResource SortNoticeStyle}"
+                                        Text="{x:Bind Messages.SortNotice, Mode=OneWay}"
+                                        Visibility="{x:Bind ui:UiHelpers.VisibleIf(Messages.HasSortNotice), Mode=OneWay}" />
+                                    <Button
+                                        Command="{x:Bind Messages.LoadMoreCommand}"
+                                        Content="{l:Str Key=Messages_LoadMore}"
+                                        Style="{StaticResource LoadMoreButtonStyle}"
+                                        Visibility="{x:Bind ui:UiHelpers.VisibleIf(Messages.HasMore), Mode=OneWay}" />
+                                </StackPanel>
                             </ListView.Footer>
                         </ListView>
 
