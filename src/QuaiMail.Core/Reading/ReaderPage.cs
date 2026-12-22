@@ -20,6 +20,8 @@ public static class ReaderPage
 
     private const string BodyClass = "<main class=\"mail-body\">";
 
+    private const string PageTag = "<html lang=\"fr\">";
+
     /// <summary>En-tête du mail pour l'impression (cachée à l'écran, où il est déjà montré hors de la page) : tout y est du texte.</summary>
     public static string PrintHeader(string subject, IEnumerable<string?> lines)
     {
@@ -31,8 +33,9 @@ public static class ReaderPage
 
     /// <param name="textSize">L'une des <see cref="TextSizes"/>.</param>
     /// <param name="printHeader">Voir <see cref="PrintHeader"/>.</param>
+    /// <param name="ownColors">Le mail choisit ses couleurs : la page reste claire, même dans le thème sombre.</param>
     /// <exception cref="InvalidOperationException">Gabarit sans marqueur ou sans la politique attendue : rien n'est affiché.</exception>
-    public static string Build(string template, string cleanedBody, bool allowRemoteImages, int textSize = 100, string printHeader = "")
+    public static string Build(string template, string cleanedBody, bool allowRemoteImages, int textSize = 100, string printHeader = "", bool ownColors = false)
     {
         ArgumentNullException.ThrowIfNull(template);
         if (!template.Contains(BodyMarker, StringComparison.Ordinal) || !template.Contains(StrictImageSource, StringComparison.Ordinal))
@@ -44,6 +47,11 @@ public static class ReaderPage
         if (textSize != 100 && TextSizes.Contains(textSize))
         {
             page = page.Replace(BodyClass, $"<main class=\"mail-body mail-text-{textSize}\">", StringComparison.Ordinal);
+        }
+
+        if (ownColors)
+        {
+            page = page.Replace(PageTag, "<html lang=\"fr\" class=\"mail-own-colors\">", StringComparison.Ordinal);
         }
 
         return page.Replace(BodyMarker, printHeader + cleanedBody, StringComparison.Ordinal);

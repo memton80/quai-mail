@@ -135,6 +135,7 @@ Le contenu d'un mail vient de l'extérieur : Quai Mail le traite comme tel.
 - **Images distantes bloquées** : les images hébergées sur Internet servent souvent à savoir quand et où vous lisez un mail (« pixel espion »). Elles ne sont pas chargées ; un bandeau l'indique, et **Afficher les images** les charge pour ce mail-là. Les images jointes au mail s'affichent toujours. Le réglage **Bloquer les images distantes** permet de toujours les afficher.
 - **Liens** : un clic sur un lien n'ouvre rien directement. Quai Mail montre d'abord **l'adresse réelle** et le site visé (le texte d'un lien peut montrer une autre destination que la vraie, ce que font les arnaques) ; **Ouvrir** lance votre navigateur. Seuls les liens web et `mailto:` sont acceptés.
 - Un mail sans version mise en forme s'affiche en texte, avec ses liens cliquables (même confirmation).
+- **Thème sombre** : un mail qui choisit ses propres couleurs reste sur fond clair, comme son auteur l'a vu, pour rester lisible. Les autres suivent le thème.
 
 ### Expéditeurs sûrs et mode méfiant
 
@@ -279,6 +280,5 @@ Quai Mail ne se connecte qu'aux serveurs mail de vos comptes, aux sites des imag
 - **Mise en forme** : ni couleurs, ni polices, ni tableaux. Une réponse cite le mail d'origine en texte.
 - **Agenda** : les invitations se lisent et reçoivent une réponse, mais rien n'est inscrit dans un agenda.
 - **Mode méfiant** : aucune liste noire en ligne n'est consultée, tout se décide dans le mail lui-même ; le filtre de votre fournisseur reste la première barrière. Les images d'un expéditeur s'autorisent en le déclarant sûr (pas de réglage « images seulement »).
-- **Thème sombre** : un mail dont l'auteur a choisi un texte noir sans choisir de fond reste difficile à lire.
 
 Affichage : le moteur WebView2 de Microsoft (déjà présent sur Windows 11 et la plupart des Windows 10) est nécessaire. S'il manque, Quai Mail le dit et donne le lien officiel.

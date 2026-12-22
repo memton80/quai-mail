@@ -188,4 +188,30 @@ public sealed class HtmlCleanerTests
 
         return Path.Combine(directory!.FullName, "src", "QuaiMail.App", "Assets", "Mail", "reader.html");
     }
+
+    [Theory]
+    [InlineData("<div style=\"color:#222222;font-family:arial\">Bonjour</div>", true)] // Gmail
+    [InlineData("<p class=MsoNormal><span style='font-size:11.0pt;color:black'>Bonjour</span></p>", true)] // Outlook
+    [InlineData("<style>.titre { color: #0f4c81 }</style><h1 class=\"titre\">Bonjour</h1>", true)]
+    [InlineData("<font color=\"#000080\">Bonjour</font>", true)]
+    [InlineData("<table bgcolor=\"#ffffff\"><tr><td>Bonjour</td></tr></table>", true)]
+    [InlineData("<div style=\"background:#fff\">Bonjour</div>", true)]
+    [InlineData("<div dir=\"ltr\">Bonjour <b>Léa</b></div>", false)]
+    [InlineData("<blockquote style=\"margin:0 0 0 .8ex;border-left:1px #ccc solid\">Citation de Gmail</blockquote>", false)]
+    [InlineData("<a style=\"color:inherit;background:none;background-color:transparent\" href=\"https://example.org/\">lien</a>", false)]
+    [InlineData("<p>En CSS, on écrit color: red ou background: blue.</p>", false)]
+    public void A_mail_that_chooses_its_colors_is_recognised(string html, bool expected) =>
+        Assert.Equal(expected, HtmlCleaner.Clean(html, allowRemoteImages: false, []).HasOwnColors);
+
+    [Fact]
+    public void A_mail_with_its_own_colors_keeps_a_light_page_in_the_dark_theme()
+    {
+        var template = File.ReadAllText(TemplatePath());
+        var css = File.ReadAllText(Path.Combine(Path.GetDirectoryName(TemplatePath())!, "mail.css"));
+
+        Assert.Contains("<html lang=\"fr\" class=\"mail-own-colors\">", ReaderPage.Build(template, "x", false, ownColors: true), StringComparison.Ordinal);
+        Assert.DoesNotContain("mail-own-colors", ReaderPage.Build(template, "x", false), StringComparison.Ordinal);
+        Assert.Contains(":root.mail-own-colors {", css, StringComparison.Ordinal);
+        Assert.Contains(":root:not(.mail-own-colors) {", css, StringComparison.Ordinal);
+    }
 }

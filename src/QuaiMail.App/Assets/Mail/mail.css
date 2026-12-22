@@ -14,8 +14,16 @@
   --code-background: #f3f3f3;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+/*
+  Mail qui choisit ses couleurs (classe posée sur la page) : son auteur l'a écrit pour un fond clair, il y reste même dans
+  le thème sombre. Un texte noir y serait illisible.
+*/
+:root.mail-own-colors {
+  color-scheme: light;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root:not(.mail-own-colors) {
     --text: #ffffff;
     --text-secondary: #c5c5c5;
     --background: #202020;

@@ -106,4 +106,17 @@ public sealed partial class MailViewModelsTests
         await reader.ExportAsync();
         Assert.Equal("Reader_ExportName.eml", Assert.Single(Files.Suggested));
     }
+
+    [Fact]
+    public async Task Only_mails_that_choose_their_colors_leave_the_dark_theme()
+    {
+        Assert.Contains("mail-own-colors", (await ShowAsync(Html(4, "<div style=\"color:#222\">Bonjour</div>"))).Page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_plain_text_mail_follows_the_theme()
+    {
+        var mail = new MimeKit.MimeMessage([new MimeKit.MailboxAddress("Bob", "bob@example.org")], [], "Objet", new MimeKit.TextPart("plain") { Text = "Bonjour, color: red" });
+        Assert.DoesNotContain("mail-own-colors", (await ShowAsync(mail)).Page, StringComparison.Ordinal);
+    }
 }

@@ -9,6 +9,8 @@ using QuaiMail.App.Localization;
 using QuaiMail.Core.Reading;
 using QuaiMail.Core.Storage;
 using QuaiMail.Core.ViewModels;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
 using Windows.System;
 
 namespace QuaiMail.App.Views;
@@ -251,6 +253,16 @@ public sealed partial class ReaderView : UserControl
 
     /// <summary>Test de fumée : la même impression, dans un fichier PDF.</summary>
     internal async Task<bool> PrintToPdfAsync(string path) => Body.CoreWebView2 is { } core && await core.PrintToPdfAsync(path, null);
+
+    /// <summary>Test de fumée : clarté moyenne du mail affiché, de 0 (noir) à 255 (blanc).</summary>
+    internal async Task<double> BrightnessAsync()
+    {
+        using var image = new InMemoryRandomAccessStream();
+        await Body.CoreWebView2!.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, image);
+        image.Seek(0);
+        var pixels = (await (await BitmapDecoder.CreateAsync(image)).GetPixelDataAsync()).DetachPixelData();
+        return pixels.Where((_, i) => i % 4 != 3).Average(value => (double)value);
+    }
 
     public ReaderViewModel Reader { get; }
 

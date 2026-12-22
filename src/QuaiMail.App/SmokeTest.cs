@@ -545,6 +545,22 @@ internal static class SmokeTest
         Check(view.IsReady, "volet de lecture arrêté avec la fenêtre de mail");
         report.Add("Mail dans sa propre fenêtre : affiché, verrouillé, refermé");
 
+        // Thème sombre : le mail piégé choisit ses couleurs et reste sur fond clair ; un mail en texte simple suit le thème.
+        var theme = services.GetRequiredService<SettingsViewModel>();
+        theme.ThemeIndex = 2;
+        await Task.Delay(1000);
+        var withColors = await WithTimeout(view.BrightnessAsync(), "clarté d'un mail avec ses couleurs");
+        await CaptureAsync(hwnd, directory, "12-mail-avec-couleurs-theme-sombre.png", report);
+        messages.SelectedMessage = messages.Messages.First(m => m.Uid == 119);
+        await WaitForAsync(() => reader.Content?.Uid == 119 && IsShown(), "mail en texte simple");
+        await Task.Delay(1000);
+        var plain = await WithTimeout(view.BrightnessAsync(), "clarté d'un mail en texte simple");
+        await CaptureAsync(hwnd, directory, "12-mail-simple-theme-sombre.png", report);
+        Check(withColors > 170 && plain < 90, $"thème sombre : clarté {withColors:0} pour un mail avec ses couleurs (clair attendu), {plain:0} pour un mail simple (sombre attendu)");
+        theme.ThemeIndex = 0;
+        await Task.Delay(500);
+        report.Add($"Thème sombre : mail avec ses couleurs sur fond clair ({withColors:0}), mail simple sur fond sombre ({plain:0})");
+
         // Invitation d'agenda : lue (la bibliothèque iCalendar survit à la publication réduite), réponse préparée, jamais envoyée.
         messages.SelectedMessage = messages.Messages.First(m => m.Uid == SmokeMailService.InvitationUid);
         await WaitForAsync(() => reader.Content?.Uid == SmokeMailService.InvitationUid && !reader.IsLoading, "mail avec une invitation");

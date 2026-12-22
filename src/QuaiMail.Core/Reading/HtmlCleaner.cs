@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using Ganss.Xss;
 
@@ -6,7 +7,11 @@ namespace QuaiMail.Core.Reading;
 /// <summary>HTML d'un mail nettoyé, prêt pour le gabarit de lecture.</summary>
 /// <param name="Html">Fragment HTML sûr (ni script, ni cadre, ni formulaire, ni gestionnaire d'évènement).</param>
 /// <param name="BlockedImages">Images distantes retirées (images, arrière-plans, CSS) : 0 si elles sont autorisées.</param>
-public sealed record CleanedHtml(string Html, int BlockedImages);
+/// <param name="HasOwnColors">
+/// Le mail choisit des couleurs, de texte ou de fond : il a été écrit pour un fond clair, et serait en partie illisible sur un
+/// fond sombre.
+/// </param>
+public sealed record CleanedHtml(string Html, int BlockedImages, bool HasOwnColors = false);
 
 /// <summary>
 /// Nettoyage du HTML des mails par HtmlSanitizer (liste blanche de balises, d'attributs et de propriétés CSS) :
@@ -14,7 +19,7 @@ public sealed record CleanedHtml(string Html, int BlockedImages);
 /// mailto. Images : jointes (<c>cid:</c>, servies par l'hôte local), intégrées (<c>data:image/…</c>), et distantes
 /// seulement si l'utilisateur l'a demandé (sinon elles sont retirées et comptées : pas de pixel espion).
 /// </summary>
-public static class HtmlCleaner
+public static partial class HtmlCleaner
 {
     /// <summary>Hôte local qui sert la page du mail et ses images jointes (jamais un vrai serveur : <c>.example</c> est réservé).</summary>
     public const string MessageHost = "message." + LocalDomain;
@@ -97,9 +102,22 @@ public static class HtmlCleaner
             }
         };
 
+        // Sur le mail nettoyé : seules comptent les couleurs qui s'afficheront.
+        var ownColors = false;
+        sanitizer.PostProcessDom += (_, e) => ownColors = SetsColors(e.Document);
+
         var cleaned = sanitizer.Sanitize(html);
-        return new CleanedHtml(cleaned, blocked);
+        return new CleanedHtml(cleaned, blocked, ownColors);
     }
+
+    /// <summary>Le mail choisit une couleur de texte ou de fond (style en ligne, balise <c>style</c>, ou anciens attributs HTML).</summary>
+    private static bool SetsColors(IParentNode document) =>
+        document.QuerySelector("[bgcolor], [background], font[color]") is not null
+        || document.QuerySelectorAll("[style], style").Any(e => ColorProperty().IsMatch(e.LocalName == "style" ? e.TextContent : e.GetAttribute("style")!));
+
+    /// <summary><c>color</c> ou <c>background</c>, sauf une valeur sans couleur ; ni les bordures, ni les soulignements.</summary>
+    [GeneratedRegex(@"(?<![\w-])(?:color|background(?:-color|-image)?)\s*:(?!\s*(?:inherit|initial|unset|revert|currentcolor|transparent|none|rgba\([^)]*,\s*0\)))", RegexOptions.IgnoreCase)]
+    private static partial Regex ColorProperty();
 
     private static string? FilterLink(string url)
     {

@@ -1142,7 +1142,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         try
         {
             var header = ReaderPage.PrintHeader(Subject, [_strings.Format("Reader_PrintFrom", From), _strings.Format("Reader_To", To), HasCc ? _strings.Format("Reader_Cc", Cc) : null, DateText]);
-            SetPage(ReaderPage.Build(_template.Html, body.Html, _imagesAllowed, _settings.Current.ReaderTextSize, header));
+            SetPage(ReaderPage.Build(_template.Html, body.Html, _imagesAllowed, _settings.Current.ReaderTextSize, header, body.HasOwnColors));
         }
         catch (InvalidOperationException ex)
         {
