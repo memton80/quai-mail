@@ -213,7 +213,7 @@ public sealed partial class ComposerView : UserControl
 
         var selection = BodyBox.Document.Selection;
         selection.SetText(TextSetOptions.None, string.Empty);
-        await RichTextBridge.InsertAsync(selection, id, copy);
+        await _editor.InsertAsync(selection, id, copy);
         selection.Collapse(false);
         BodyBox.Focus(FocusState.Programmatic);
         ReadBody();

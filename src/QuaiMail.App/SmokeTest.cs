@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
@@ -789,10 +790,34 @@ internal static class SmokeTest
         await Task.Delay(1000);
         await CaptureAsync(hwnd, directory, "14-mise-en-forme.png", report);
 
+        // L'image est dessinée, et pas seulement sa place réservée : des pixels de couleur dans la zone de saisie (son bord
+        // accentué mis à part ; le reste est du texte noir sur blanc).
+        var box = Find(pane, (RichEditBox _) => true)!;
+        async Task<int> ColoredPixelsAsync()
+        {
+            var bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+            await bitmap.RenderAsync(box);
+            var pixels = (await bitmap.GetPixelsAsync()).ToArray();
+            var count = 0;
+            for (var y = 6; y < bitmap.PixelHeight - 6; y++)
+            {
+                for (var x = 6; x < bitmap.PixelWidth - 6; x++)
+                {
+                    var colors = pixels.AsSpan(((y * bitmap.PixelWidth) + x) * 4, 3);
+                    count += Math.Max(colors[0], Math.Max(colors[1], colors[2])) - Math.Min(colors[0], Math.Min(colors[1], colors[2])) > 60 ? 1 : 0;
+                }
+            }
+
+            return count;
+        }
+
+        var colored = await ColoredPixelsAsync();
+        Check(colored > 1500, $"image réservée mais pas dessinée dans le texte ({colored} pixels de couleur)");
+
         // En cas d'échec, ce que Windows dit du texte : caractères, objets et leur texte de remplacement.
         string Typed()
         {
-            var document = Find(pane, (RichEditBox _) => true)!.Document;
+            var document = box.Document;
             document.GetText(Microsoft.UI.Text.TextGetOptions.None, out var text);
             return string.Concat(text.Select((c, i) =>
             {
@@ -814,6 +839,8 @@ internal static class SmokeTest
         Check(await WithTimeout(composer.ResumeAsync(formattedId), "brouillon mis en forme repris"), "brouillon mis en forme non repris");
         await Task.Delay(800);
         await CaptureAsync(hwnd, directory, "14-mise-en-forme-reprise.png", report);
+        colored = await ColoredPixelsAsync();
+        Check(colored > 1500, $"image non dessinée dans le brouillon repris ({colored} pixels de couleur)");
         Check(composer.Draft!.BodyHtml == typedHtml && drafts.Load(formattedId)?.BodyHtml == typedHtml, $"mise en forme changée par la reprise : {composer.Draft.BodyHtml?.ReplaceLineEndings(" ")} ; zone de saisie : {Typed()}");
         await WithTimeout(composer.SendCommand.ExecuteAsync(null), "message mis en forme envoyé");
         Check(mail.Sent[^1].HtmlBody?.Contains("<b>Bonjour</b>", StringComparison.Ordinal) == true && mail.Sent[^1].TextBody!.Contains("• Premier point", StringComparison.Ordinal), "version HTML ou texte absente");
@@ -1437,6 +1464,12 @@ internal static class SmokeTest
     private static T? Find<T>(Microsoft.UI.Xaml.DependencyObject root, Func<T, bool> match)
         where T : Microsoft.UI.Xaml.DependencyObject
     {
+        if (root is Microsoft.UI.Xaml.UIElement { Visibility: Microsoft.UI.Xaml.Visibility.Collapsed })
+        {
+            // Caché : un utilisateur ne pourrait pas le cliquer (bouton de conversation d'un mail seul…).
+            return null;
+        }
+
         if (root is T control && match(control))
         {
             return control;

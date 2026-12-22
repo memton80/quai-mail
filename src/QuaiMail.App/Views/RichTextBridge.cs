@@ -1,8 +1,10 @@
 using System.Globalization;
+using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml.Controls;
 using QuaiMail.Core.Compose;
 using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
 
 namespace QuaiMail.App.Views;
 
@@ -27,32 +29,50 @@ internal sealed class RichTextBridge(RichEditBox box)
             raw = raw[..^1];
         }
 
-        if (raw.Length == 0)
-        {
-            return RichText.Empty;
-        }
-
-        if (!raw.Contains(ObjectMark) && IsPlain(document.GetRange(0, raw.Length)))
-        {
-            return RichText.FromPlainText(raw.Replace('\v', '\r'));
-        }
-
-        var paragraphs = new List<RichParagraph>();
+        var lines = new List<(int Start, int End)>();
         var start = 0;
         foreach (var line in raw.Split('\r', '\v'))
         {
-            var end = start + line.Length;
-            var list = document.GetRange(start, end).ParagraphFormat.ListType switch
+            lines.Add((start, start + line.Length));
+            start += line.Length + 1;
+        }
+
+        var paragraphs = new RichParagraph[lines.Count];
+        Read(document, raw, lines, 0, lines.Count, paragraphs);
+        return new RichText(paragraphs);
+    }
+
+    /// <summary>
+    /// Lit ces lignes : d'un coup si rien n'y est mis en forme, sinon par moitiés. Un long message cité reste ainsi fluide à la
+    /// frappe, même avec un mot en gras au début.
+    /// </summary>
+    private static void Read(RichEditTextDocument document, string raw, List<(int Start, int End)> lines, int from, int to, RichParagraph[] paragraphs)
+    {
+        var (start, end) = (lines[from].Start, lines[to - 1].End);
+        var range = document.GetRange(start, end);
+        if (raw.IndexOf(ObjectMark, start, end - start) < 0 && IsPlain(range))
+        {
+            for (var i = from; i < to; i++)
+            {
+                paragraphs[i] = new RichParagraph([new RichRun(raw[lines[i].Start..lines[i].End])]);
+            }
+        }
+        else if (to - from == 1)
+        {
+            var list = range.ParagraphFormat.ListType switch
             {
                 MarkerType.Bullet => RichList.Bullet,
                 MarkerType.Arabic => RichList.Number,
                 _ => RichList.None,
             };
-            paragraphs.Add(new RichParagraph([.. Runs(document, raw, start, end)], list));
-            start = end + 1;
+            paragraphs[from] = new RichParagraph([.. Runs(document, raw, start, end)], list);
         }
-
-        return new RichText(paragraphs);
+        else
+        {
+            var middle = (from + to) / 2;
+            Read(document, raw, lines, from, middle, paragraphs);
+            Read(document, raw, lines, middle, to, paragraphs);
+        }
     }
 
     private static bool IsPlain(ITextRange range) =>
@@ -108,6 +128,8 @@ internal sealed class RichTextBridge(RichEditBox box)
         var limit = document.UndoLimit;
         document.UndoLimit = 0;
         document.SetText(TextSetOptions.None, string.Join('\r', text.Paragraphs.Select(p => string.Concat(p.Runs.Select(r => r.Image is null ? r.Text : " ")))));
+        _images.ForEach(image => image.Dispose());
+        _images.Clear();
         var whole = document.GetRange(0, int.MaxValue);
         whole.CharacterFormat.Bold = FormatEffect.Off;
         whole.CharacterFormat.Italic = FormatEffect.Off;
@@ -176,12 +198,20 @@ internal sealed class RichTextBridge(RichEditBox box)
         format.SetIndents(list == RichList.None ? 0 : -14, list == RichList.None ? 0 : 24, 0);
     }
 
+    /// <summary>
+    /// Images du texte affiché : Windows ne les décode qu'au moment de les dessiner, leurs données doivent rester ouvertes (en
+    /// mémoire, pour ne pas bloquer les fichiers du brouillon).
+    /// </summary>
+    private readonly List<InMemoryRandomAccessStream> _images = [];
+
     /// <summary>Place une image du brouillon à cet endroit du texte.</summary>
     /// <param name="width">Largeur voulue (0 : la sienne, réduite si elle est très grande).</param>
-    public static async Task InsertAsync(ITextRange place, string id, string path, int width = 0)
+    public async Task InsertAsync(ITextRange place, string id, string path, int width = 0)
     {
-        using var file = File.OpenRead(path);
-        using var stream = file.AsRandomAccessStream();
+        var stream = new InMemoryRandomAccessStream();
+        _images.Add(stream);
+        await stream.WriteAsync((await File.ReadAllBytesAsync(path)).AsBuffer());
+        stream.Seek(0);
         var decoder = await BitmapDecoder.CreateAsync(stream);
         var shown = width > 0 ? width : (int)Math.Min(decoder.OrientedPixelWidth, MaxImageWidth);
         var height = Math.Max(1, (int)Math.Round(shown * (double)decoder.OrientedPixelHeight / Math.Max(1, decoder.OrientedPixelWidth)));
