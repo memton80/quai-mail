@@ -25,6 +25,10 @@ public sealed partial class MessageListViewModel : ObservableObject
     private readonly IStrings _strings;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
+    private readonly Storage.ISettingsService? _settings;
+
+    /// <summary>Mails dont le complément (aperçu, pièces jointes) a déjà été demandé : pas deux fois, même s'ils n'ont pas de texte.</summary>
+    private readonly HashSet<(string, string, uint)> _detailed = [];
     private CancellationTokenSource? _loading;
     private Account? _account;
     private MailFolderInfo? _folder;
@@ -32,8 +36,20 @@ public sealed partial class MessageListViewModel : ObservableObject
     private uint _uidValidity;
     private string? _folderTitle;
 
-    public MessageListViewModel(IMailService mail, MailCache cache, IStrings strings, TimeProvider? time = null, ILogger<MessageListViewModel>? logger = null)
+    public MessageListViewModel(
+        IMailService mail,
+        MailCache cache,
+        IStrings strings,
+        TimeProvider? time = null,
+        ILogger<MessageListViewModel>? logger = null,
+        Storage.ISettingsService? settings = null)
     {
+        _settings = settings;
+        if (settings is not null)
+        {
+            settings.Changed += (_, _) => OnSettingsChanged();
+        }
+
         _mail = mail;
         _cache = cache;
         _strings = strings;
@@ -215,6 +231,87 @@ public sealed partial class MessageListViewModel : ObservableObject
         }
     }
 
+    private bool ShowsPreviews => _settings?.Current.ShowPreviews == true;
+
+    private MessageItemViewModel Row(string accountId, string folder, MessageHeader header, DateTimeOffset now) =>
+        new(accountId, folder, header, _strings.Get("Draft_NoSubject"), now) { ShowPreview = ShowsPreviews };
+
+    /// <summary>Réglage « Aperçu » changé : la liste affichée suit tout de suite.</summary>
+    private void OnSettingsChanged()
+    {
+        var shown = ShowsPreviews;
+        if (Messages.All(m => m.ShowPreview == shown))
+        {
+            return;
+        }
+
+        foreach (var row in Messages)
+        {
+            row.ShowPreview = shown;
+        }
+
+        _details = LoadDetailsAsync(_loading?.Token ?? CancellationToken.None);
+    }
+
+    /// <summary>Dernière lecture des compléments (les tests l'attendent).</summary>
+    internal Task Details => _details;
+
+    private Task _details = Task.CompletedTask;
+
+    /// <summary>
+    /// Aperçus et trombones manquants, lus après la liste pour ne pas la ralentir : par paquets, du haut vers le bas. Un
+    /// confort : sans connexion, il ne se passe rien, et rien n'est affiché.
+    /// </summary>
+    private async Task LoadDetailsAsync(CancellationToken cancellationToken)
+    {
+        if (!ShowsPreviews)
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var group in Messages.Where(m => m.Preview.Length == 0 && !_detailed.Contains(m.Key)).GroupBy(m => (m.AccountId, m.Folder)).ToList())
+            {
+                var (accountId, folder) = group.Key;
+                if ((_account?.Id == accountId ? _account : _unified.FirstOrDefault(a => a.Id == accountId) ?? FindAccount?.Invoke(accountId)) is not { } account)
+                {
+                    continue;
+                }
+
+                foreach (var chunk in group.Select(m => m.Uid).Chunk(PageSize))
+                {
+                    var details = await _mail.GetDetailsAsync(account, folder, chunk, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    foreach (var uid in chunk)
+                    {
+                        _detailed.Add((accountId, folder, uid));
+                    }
+
+                    _cache.SaveDetails(accountId, folder, details);
+                    foreach (var item in details)
+                    {
+                        if (Find(accountId, folder, item.Uid) is { } row)
+                        {
+                            row.Header = row.Header with { Preview = item.Preview, HasAttachments = item.HasAttachments };
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is MailConnectionException or OperationCanceledException)
+        {
+            // Injoignable, ou un autre dossier a été choisi : complété à la prochaine lecture.
+        }
+    }
+
+    /// <summary>En-têtes relus sur le serveur (sans aperçu) complétés par ce que la liste affichait déjà.</summary>
+    private List<MessageHeader> WithKnownDetails(string accountId, string folder, IEnumerable<MessageHeader> headers)
+    {
+        var known = Messages.Where(m => m.AccountId == accountId && m.Folder == folder && m.Preview.Length > 0).ToDictionary(m => m.Uid, m => m.Preview);
+        return [.. headers.Select(h => h.Preview.Length == 0 && known.TryGetValue(h.Uid, out var preview) ? h with { Preview = preview } : h)];
+    }
+
     /// <summary>Compte modifié : la vue affichée utilise ses nouveaux réglages.</summary>
     internal void UseAccount(Account account)
     {
@@ -267,8 +364,9 @@ public sealed partial class MessageListViewModel : ObservableObject
             _total = page.Total;
             _uidValidity = page.UidValidity;
             _cache.SavePage(account.Id, folder.FullName, page, filter: Filter);
-            Replace(page.Messages);
+            Replace(WithKnownDetails(account.Id, folder.FullName, page.Messages));
             HasMore = page.Total > Messages.Count;
+            _details = LoadDetailsAsync(cancellation.Token);
         }
         catch (MailConnectionException ex) when (!cancellation.IsCancellationRequested)
         {
@@ -316,7 +414,14 @@ public sealed partial class MessageListViewModel : ObservableObject
         try
         {
             var wanted = IsUnified ? await ReadUnifiedAgainAsync(cancellation.Token) : await ReadFolderAgainAsync(cancellation.Token);
-            return cancellation.IsCancellationRequested ? [] : Merge(wanted);
+            if (cancellation.IsCancellationRequested)
+            {
+                return [];
+            }
+
+            var gone = Merge(wanted);
+            _details = LoadDetailsAsync(cancellation.Token);
+            return gone;
         }
         catch (MailConnectionException ex) when (!cancellation.IsCancellationRequested)
         {
@@ -418,8 +523,13 @@ public sealed partial class MessageListViewModel : ObservableObject
             var (accountId, folder, header) = wanted[i];
             if (!rows.TryGetValue((accountId, folder, header.Uid), out var row))
             {
-                Messages.Insert(i, new MessageItemViewModel(accountId, folder, header, _strings.Get("Draft_NoSubject"), now));
+                Messages.Insert(i, Row(accountId, folder, header, now));
                 continue;
+            }
+
+            if (header.Preview.Length == 0 && row.Preview.Length > 0)
+            {
+                header = header with { Preview = row.Preview };
             }
 
             if (row.Header != header)
@@ -472,6 +582,8 @@ public sealed partial class MessageListViewModel : ObservableObject
                 {
                     Messages.Add(item);
                 }
+
+                _details = LoadDetailsAsync(unifiedCancellation.Token);
             }
             catch (OperationCanceledException) when (unifiedCancellation.IsCancellationRequested)
             {
@@ -511,10 +623,11 @@ public sealed partial class MessageListViewModel : ObservableObject
             var now = _time.GetUtcNow();
             foreach (var header in page.Messages.Where(h => known.Add(h.Uid)))
             {
-                Messages.Add(new MessageItemViewModel(account.Id, folder.FullName, header, _strings.Get("Draft_NoSubject"), now));
+                Messages.Add(Row(account.Id, folder.FullName, header, now));
             }
 
             HasMore = page.Messages.Count > 0 && _total > Messages.Count(m => m.Header.Matches(Filter));
+            _details = LoadDetailsAsync(cancellation.Token);
         }
         catch (MailConnectionException ex) when (!cancellation.IsCancellationRequested)
         {
@@ -615,7 +728,7 @@ public sealed partial class MessageListViewModel : ObservableObject
             .SelectMany(a => _cache.GetMessages(a.Id, "INBOX", 0, PageSize, Filter).Select(h => (a, h)))
             .OrderByDescending(p => p.h.Date).Take(PageSize))
         {
-            Messages.Add(new MessageItemViewModel(account.Id, "INBOX", header, _strings.Get("Draft_NoSubject"), now));
+            Messages.Add(Row(account.Id, "INBOX", header, now));
         }
 
         IsLoading = true;
@@ -637,6 +750,8 @@ public sealed partial class MessageListViewModel : ObservableObject
             {
                 Messages.Add(item);
             }
+
+            _details = LoadDetailsAsync(cancellation.Token);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -669,7 +784,7 @@ public sealed partial class MessageListViewModel : ObservableObject
                 var from = Math.Max(0, source.Skip - changed);
                 var page = await _mail.GetMessagesAsync(account, "INBOX", from, PageSize, Filter, cancellationToken);
                 _cache.SavePage(account.Id, "INBOX", page, from, Oldest(account.Id), Filter);
-                foreach (var header in page.Messages)
+                foreach (var header in WithKnownDetails(account.Id, "INBOX", page.Messages))
                 {
                     source.Buffer.Enqueue(header);
                 }
@@ -686,7 +801,7 @@ public sealed partial class MessageListViewModel : ObservableObject
         }
 
         var now = _time.GetUtcNow();
-        return [.. TakeUnified(PageSize).Select(t => new MessageItemViewModel(t.AccountId, t.Folder, t.Header, _strings.Get("Draft_NoSubject"), now))];
+        return [.. TakeUnified(PageSize).Select(t => Row(t.AccountId, t.Folder, t.Header, now))];
     }
 
     /// <summary>Plus petit UID déjà lu pour ce compte dans la vue affichée (lignes et réserve), <c>null</c> s'il n'y en a pas.</summary>
@@ -735,7 +850,7 @@ public sealed partial class MessageListViewModel : ObservableObject
         {
             if (Find(accountId, folder, header.Uid) is null)
             {
-                Messages.Insert(0, new MessageItemViewModel(accountId, folder, header, _strings.Get("Draft_NoSubject"), now));
+                Messages.Insert(0, Row(accountId, folder, header, now));
                 _total++;
             }
         }
@@ -746,6 +861,9 @@ public sealed partial class MessageListViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(IsEmpty));
+
+        // La réception en direct ne donne ni l'aperçu, ni les pièces jointes.
+        _details = LoadDetailsAsync(_loading?.Token ?? CancellationToken.None);
     }
 
     /// <summary>Mail déplacé ou supprimé : retiré de la liste (et du cache).</summary>
@@ -882,7 +1000,7 @@ public sealed partial class MessageListViewModel : ObservableObject
         var hits = _cache.Search(search, 200);
         foreach (var hit in hits)
         {
-            Messages.Add(new MessageItemViewModel(hit.AccountId, hit.Folder, hit.Header, _strings.Get("Draft_NoSubject"), now));
+            Messages.Add(Row(hit.AccountId, hit.Folder, hit.Header, now));
         }
 
         HasFolder = true;
@@ -1098,7 +1216,7 @@ public sealed partial class MessageListViewModel : ObservableObject
                 at++;
             }
 
-            Messages.Insert(at, new MessageItemViewModel(accountId, folder, header, _strings.Get("Draft_NoSubject"), now));
+            Messages.Insert(at, Row(accountId, folder, header, now));
         }
     }
 
@@ -1162,10 +1280,9 @@ public sealed partial class MessageListViewModel : ObservableObject
         var selected = SelectedMessage?.Uid;
         Messages.Clear();
         var now = _time.GetUtcNow();
-        var noSubject = _strings.Get("Draft_NoSubject");
         foreach (var header in headers)
         {
-            Messages.Add(new MessageItemViewModel(_account!.Id, _folder!.FullName, header, noSubject, now));
+            Messages.Add(Row(_account!.Id, _folder!.FullName, header, now));
         }
 
         // Liste rafraîchie (cache puis serveur) : le mail ouvert reste choisi.

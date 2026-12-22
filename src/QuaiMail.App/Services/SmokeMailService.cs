@@ -66,6 +66,9 @@ internal sealed class SmokeMailService : IMailService
             HasAttachments = folder == "INBOX" && uid is (int)TrappedUid or (int)InlineUid,
         };
 
+    public Task<IReadOnlyList<MessageDetails>> GetDetailsAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<MessageDetails>>([.. uids.Select(uid => new MessageDetails(uid, $"Bonjour, message de test n° {uid}. Voir la page du site.", folder == "INBOX" && uid is TrappedUid or InlineUid))]);
+
     public Task<FolderStates> GetStatesAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default) =>
         Task.FromResult(new FolderStates(0, []));
 

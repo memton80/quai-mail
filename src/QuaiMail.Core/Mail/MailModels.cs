@@ -81,6 +81,9 @@ public sealed record MessagePage(uint UidValidity, int Total, IReadOnlyList<Mess
     public uint UidNext { get; init; }
 }
 
+/// <summary>Complément d'une ligne de la liste, lu après elle : début du texte et pièces jointes.</summary>
+public sealed record MessageDetails(uint Uid, string Preview, bool HasAttachments);
+
 /// <summary>État d'un mail sur le serveur.</summary>
 public sealed record MessageState(uint Uid, bool IsRead, bool IsFlagged);
 

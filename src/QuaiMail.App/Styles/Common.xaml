@@ -418,6 +418,21 @@
         <Setter Property="Spacing" Value="6" />
     </Style>
 
+    <Style x:Key="PaperclipStyle" TargetType="FontIcon">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style
+        x:Key="MessagePreviewStyle"
+        BasedOn="{StaticResource CaptionTextBlockStyle}"
+        TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+    </Style>
+
     <!-- Étoile d'un mail de la liste : discrète tant qu'elle n'est pas posée, couleur d'accent ensuite. -->
     <Style
         x:Key="StarButtonStyle"

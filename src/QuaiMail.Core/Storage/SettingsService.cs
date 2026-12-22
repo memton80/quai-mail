@@ -90,6 +90,7 @@ public sealed class JsonSettingsService : ISettingsService
         && a.BackgroundAgent == b.BackgroundAgent
         && a.Window == b.Window
         && a.UndoSendSeconds == b.UndoSendSeconds
+        && a.ShowPreviews == b.ShowPreviews
         && a.NavPaneWidth == b.NavPaneWidth
         && a.ListPaneWidth == b.ListPaneWidth
         && a.CollapsedAccounts.SequenceEqual(b.CollapsedAccounts, StringComparer.Ordinal);

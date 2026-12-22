@@ -49,6 +49,9 @@ public sealed class AppSettings
     /// <summary>Volet de gauche réduit en rail d'icônes (bouton « menu » en haut du volet). Déplié par défaut.</summary>
     public bool NavPaneCompact { get; set; }
 
+    /// <summary>Début du texte de chaque mail dans la liste. Vrai par défaut.</summary>
+    public bool ShowPreviews { get; set; } = true;
+
     /// <summary>Secondes laissées pour annuler un envoi (0 : le mail part tout de suite).</summary>
     public int UndoSendSeconds { get; set; } = 10;
 

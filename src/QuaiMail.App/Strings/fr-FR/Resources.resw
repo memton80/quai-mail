@@ -827,6 +827,9 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Messages_NotJunkMany" xml:space="preserve">
     <value>Ces {0} mails ne sont pas des indésirables</value>
   </data>
+  <data name="Messages_HasAttachment" xml:space="preserve">
+    <value>Pièce jointe</value>
+  </data>
   <data name="DeleteForever_Title" xml:space="preserve">
     <value>Supprimer définitivement ?</value>
   </data>
@@ -1007,6 +1010,12 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="Settings_UndoSendDescription" xml:space="preserve">
     <value>Après un clic sur Envoyer, un bandeau permet de reprendre le message pendant ce délai.</value>
+  </data>
+  <data name="Settings_Previews" xml:space="preserve">
+    <value>Aperçu du texte dans la liste</value>
+  </data>
+  <data name="Settings_PreviewsDescription" xml:space="preserve">
+    <value>Montre le début de chaque mail sous son objet. Lu sur votre serveur sans marquer le mail comme lu.</value>
   </data>
   <data name="Signature_Title" xml:space="preserve">
     <value>Mail signé (OpenPGP)</value>

@@ -24,6 +24,9 @@ public interface IMailService
     /// </summary>
     Task<MessagePage> GetMessagesAsync(Account account, string folder, int skip, int take, ReadFilter filter, CancellationToken cancellationToken = default);
 
+    /// <summary>Début du texte et pièces jointes de ces mails, sans les télécharger ni les marquer lus.</summary>
+    Task<IReadOnlyList<MessageDetails>> GetDetailsAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default);
+
     /// <summary>
     /// État actuel de ces mails sur le serveur (lu, étoile) ; ceux qu'il n'a plus (supprimés ou déplacés depuis un autre
     /// appareil) manquent à la réponse, qui donne aussi le nombre de non lus du dossier.

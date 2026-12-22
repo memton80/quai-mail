@@ -241,6 +241,30 @@ public sealed class MailCache
         return gone;
     }
 
+    /// <summary>Aperçu et pièces jointes de mails déjà en cache (lus après leur en-tête).</summary>
+    public void SaveDetails(string accountId, string folder, IReadOnlyList<MessageDetails> details) =>
+        Run(connection =>
+        {
+            using var transaction = connection.BeginTransaction();
+            foreach (var item in details)
+            {
+                Execute(
+                    connection,
+                    transaction,
+                    """
+                    UPDATE messages SET has_attachments = $hasAttachments, preview = CASE WHEN $preview = '' THEN preview ELSE $preview END
+                    WHERE account = $account AND folder = $folder AND uid = $uid
+                    """,
+                    ("$hasAttachments", item.HasAttachments ? 1 : 0),
+                    ("$preview", item.Preview),
+                    ("$account", accountId),
+                    ("$folder", folder),
+                    ("$uid", (long)item.Uid));
+            }
+
+            transaction.Commit();
+        });
+
     /// <summary>UID en cache de chaque dossier d'un compte, les <paramref name="limit"/> plus récents (à comparer au serveur).</summary>
     public IReadOnlyDictionary<string, List<uint>> GetCachedUids(string accountId, int limit) =>
         Query(connection =>

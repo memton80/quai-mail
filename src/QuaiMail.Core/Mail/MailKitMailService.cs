@@ -192,6 +192,40 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
     /// <summary>Marque une erreur dont la cause vient d'être écartée : la même opération peut être refaite.</summary>
     private const string RetryKey = "QuaiMail.Retry";
 
+    /// <summary>Longueur gardée d'un aperçu : une ligne de la liste, même large.</summary>
+    private const int PreviewLength = 200;
+
+    public Task<IReadOnlyList<MessageDetails>> GetDetailsAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default) =>
+        uids.Count == 0 || _withoutStructure.ContainsKey(account.Id)
+            ? Task.FromResult<IReadOnlyList<MessageDetails>>([])
+            : WithImapAsync(account, async (client, ct) =>
+            {
+                var mailFolder = await OpenAsync(client, folder, FolderAccess.ReadOnly, ct).ConfigureAwait(false);
+                try
+                {
+                    var request = new FetchRequest(MessageSummaryItems.UniqueId | MessageSummaryItems.BodyStructure | MessageSummaryItems.PreviewText);
+                    var summaries = await mailFolder.FetchAsync(Ids(uids), request, ct).ConfigureAwait(false);
+                    return (IReadOnlyList<MessageDetails>)[.. summaries.Select(s => new MessageDetails(s.UniqueId.Id, OneLine(s.PreviewText), BodyStructures.HasAttachments(s.Body)))];
+                }
+                catch (ImapProtocolException) when (_withoutStructure.TryAdd(account.Id, true))
+                {
+                    _logger.LogWarning("IMAP {Server} : structure des mails mal décrite, liste sans aperçu", Describe(account.Imap));
+                    throw;
+                }
+                finally
+                {
+                    await CloseAsync(client, mailFolder).ConfigureAwait(false);
+                }
+            }, cancellationToken);
+
+    /// <summary>Aperçu sur une ligne : espaces et retours réunis, caractères invisibles des lettres d'information retirés.</summary>
+    private static string OneLine(string? text)
+    {
+        var words = new string([.. (text ?? string.Empty).Where(c => !char.IsControl(c) || char.IsWhiteSpace(c)).Where(c => c is not ('\u200B' or '\u200C' or '\u200D' or '\u2060' or '\uFEFF' or '\u00AD' or '\u034F'))])
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return Agent.NewMailSummary.Clip(string.Join(' ', words), PreviewLength);
+    }
+
     public Task<FolderStates> GetStatesAsync(Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default) =>
         WithImapAsync(account, async (client, ct) =>
         {

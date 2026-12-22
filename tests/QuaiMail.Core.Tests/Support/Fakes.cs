@@ -159,6 +159,20 @@ public sealed class FakeMailService : QuaiMail.Core.Mail.IMailService
         return Task.FromResult(new QuaiMail.Core.Mail.FolderStates(states is null ? 0u : 1u, states ?? []) { Unread = known?.Count(m => !m.IsRead) });
     }
 
+    /// <summary>Compléments demandés, par « dossier uid,uid… » (à part de <see cref="Calls"/> : ils arrivent quand ils peuvent).</summary>
+    public List<string> DetailCalls { get; } = [];
+
+    /// <summary>Mails sans texte (aucun aperçu).</summary>
+    public HashSet<uint> WithoutText { get; } = [];
+
+    public Task<IReadOnlyList<QuaiMail.Core.Mail.MessageDetails>> GetDetailsAsync(QuaiMail.Core.Accounts.Account account, string folder, IReadOnlyList<uint> uids, CancellationToken cancellationToken = default)
+    {
+        DetailCalls.Add($"{folder} {string.Join(',', uids)}");
+        return Failure is not null
+            ? Task.FromException<IReadOnlyList<QuaiMail.Core.Mail.MessageDetails>>(Failure)
+            : Task.FromResult<IReadOnlyList<QuaiMail.Core.Mail.MessageDetails>>([.. uids.Select(u => new QuaiMail.Core.Mail.MessageDetails(u, WithoutText.Contains(u) ? string.Empty : $"Aperçu {u}", u == 3))]);
+    }
+
     /// <summary>Mails complets par UID.</summary>
     public Dictionary<uint, MimeKit.MimeMessage> Contents { get; } = [];
 

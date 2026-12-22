@@ -648,6 +648,7 @@
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -655,13 +656,19 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <Rectangle
-                                            Grid.RowSpan="2"
+                                            Grid.RowSpan="3"
                                             Style="{x:Bind ui:UiHelpers.UnreadStyle(IsRead, 'MessageMarker'), Mode=OneWay}" />
                                         <TextBlock
                                             Grid.Column="1"
                                             Style="{x:Bind ui:UiHelpers.UnreadStyle(IsRead, 'MessageSender'), Mode=OneWay}"
                                             Text="{x:Bind Sender}" />
                                         <StackPanel Grid.Column="2" Style="{StaticResource MessageMetaStyle}">
+                                            <FontIcon
+                                                AutomationProperties.Name="{l:Str Key=Messages_HasAttachment}"
+                                                Glyph="&#xE723;"
+                                                Style="{StaticResource PaperclipStyle}"
+                                                ToolTipService.ToolTip="{l:Str Key=Messages_HasAttachment}"
+                                                Visibility="{x:Bind ui:UiHelpers.VisibleIf(HasAttachments), Mode=OneWay}" />
                                             <TextBlock Style="{x:Bind ui:UiHelpers.UnreadStyle(IsRead, 'MessageDate'), Mode=OneWay}" Text="{x:Bind DateText}" />
                                         </StackPanel>
                                         <TextBlock
@@ -669,6 +676,14 @@
                                             Grid.Column="1"
                                             Style="{x:Bind ui:UiHelpers.UnreadStyle(IsRead, 'MessageSubject'), Mode=OneWay}"
                                             Text="{x:Bind Subject}" />
+                                        <!-- Aperçu : début du texte, sur une ligne (réglage). -->
+                                        <TextBlock
+                                            Grid.Row="2"
+                                            Grid.Column="1"
+                                            Grid.ColumnSpan="2"
+                                            Style="{StaticResource MessagePreviewStyle}"
+                                            Text="{x:Bind Preview, Mode=OneWay}"
+                                            Visibility="{x:Bind ui:UiHelpers.VisibleIf(HasPreview), Mode=OneWay}" />
                                         <!-- Étoile : un clic la pose ou la retire, sans ouvrir le mail. -->
                                         <Button
                                             Grid.Row="1"

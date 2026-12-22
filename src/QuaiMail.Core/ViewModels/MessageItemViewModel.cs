@@ -19,7 +19,15 @@ public sealed partial class MessageItemViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRead))]
     [NotifyPropertyChangedFor(nameof(IsFlagged))]
+    [NotifyPropertyChangedFor(nameof(HasAttachments))]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    [NotifyPropertyChangedFor(nameof(HasPreview))]
     public partial MessageHeader Header { get; set; }
+
+    /// <summary>Aperçu montré (réglage).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPreview))]
+    public partial bool ShowPreview { get; set; }
 
     /// <summary>Compte du mail (une recherche ou la boîte de réception unifiée mêlent plusieurs comptes).</summary>
     public string AccountId { get; }
@@ -41,6 +49,14 @@ public sealed partial class MessageItemViewModel : ObservableObject
     public bool IsRead => Header.IsRead;
 
     public bool IsFlagged => Header.IsFlagged;
+
+    /// <summary>Trombone.</summary>
+    public bool HasAttachments => Header.HasAttachments;
+
+    /// <summary>Début du texte.</summary>
+    public string Preview => Header.Preview;
+
+    public bool HasPreview => ShowPreview && Header.Preview.Length > 0;
 
     /// <summary>Aujourd'hui : l'heure ; cette année : jour et mois ; sinon la date complète (heure locale).</summary>
     public static string ShortDate(DateTimeOffset date, DateTimeOffset now)

@@ -110,7 +110,8 @@ internal static class AppServices
             provider.GetRequiredService<MailCache>(),
             provider.GetRequiredService<IStrings>(),
             TimeProvider.System,
-            provider.GetService<ILogger<MessageListViewModel>>()));
+            provider.GetService<ILogger<MessageListViewModel>>(),
+            provider.GetRequiredService<ISettingsService>()));
         services.AddSingleton<MailboxViewModel>();
 
         // Lecture : gabarit Assets/Mail/reader.html (lu une fois), liens ouverts dans le navigateur après confirmation,

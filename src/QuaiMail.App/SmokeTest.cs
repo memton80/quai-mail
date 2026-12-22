@@ -316,6 +316,7 @@ internal static class SmokeTest
         await WaitForAsync(() => mailbox.Items.Count == 7 && !messages.IsLoading && messages.Messages.Count == MessageListViewModel.PageSize, "dossiers et premiers mails");
         Check(mailbox.SelectedItem is { Role: FolderRole.Inbox }, "boîte de réception choisie après l'ajout");
         Check(messages.HasMore && messages.Messages[0].Uid == 120, "mails du plus récent au plus ancien");
+        await WaitForAsync(() => messages.Messages.All(m => m.HasPreview) && messages.Messages[0].HasAttachments, "aperçus et trombone dans la liste");
         await Task.Delay(1000);
         await CaptureAsync(hwnd, directory, "8-boite-de-reception.png", report);
 

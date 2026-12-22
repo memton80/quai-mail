@@ -75,6 +75,30 @@ public sealed partial class MailKitMailServiceTests
     }
 
     [Fact]
+    public async Task Previews_come_from_the_beginning_of_the_text_without_downloading_or_marking_the_mail()
+    {
+        var account = Account();
+        _credentials.SetPassword(account.Id, _imap.Password);
+        var folder = new FakeFolder("Apercus");
+        _imap.Folders.Add(folder);
+        static byte[] Mime(string rest) => Encoding.UTF8.GetBytes("From: lea@example.org\r\nSubject: Objet\r\nMIME-Version: 1.0\r\n" + rest + "\r\n");
+        folder.Messages.Add(new FakeMessage(1, "Texte", "Léa", "lea@example.org", Newest) { Raw = Mime("Content-Type: text/plain; charset=utf-8\r\n\r\nBonjour,\r\n\r\n  voici   le\tdevis.") });
+        folder.Messages.Add(new FakeMessage(2, "HTML", "Léa", "lea@example.org", Newest) { Raw = Mime("Content-Type: text/html; charset=utf-8\r\n\r\n<html><head><style>p { color: red }</style></head><body><p>Votre&nbsp;colis est <b>parti</b></p><p>\u200B\u200B Suivi</p></body></html>") });
+        folder.Messages.Add(new FakeMessage(3, "Pièce", "Léa", "lea@example.org", Newest) { Raw = WithAttachment("plan.pdf") });
+        folder.Messages.Add(new FakeMessage(4, "Long", "Léa", "lea@example.org", Newest) { Raw = Mime("Content-Type: text/plain; charset=utf-8\r\n\r\n" + string.Join(' ', Enumerable.Repeat("mot", 300))) });
+
+        var details = (await _service.GetDetailsAsync(account, "Apercus", [1, 2, 3, 4], TestContext.Current.CancellationToken)).ToDictionary(d => d.Uid);
+
+        Assert.Equal(("Bonjour, voici le devis.", false), (details[1].Preview, details[1].HasAttachments));
+        Assert.Equal("Votre colis est parti Suivi", details[2].Preview);
+        Assert.Equal(("Voici la pièce.", true), (details[3].Preview, details[3].HasAttachments));
+        Assert.True(details[4].Preview.Length <= 200 && details[4].Preview.StartsWith("mot mot", StringComparison.Ordinal));
+        Assert.All(folder.Messages, m => Assert.False(m.Seen));
+        Assert.DoesNotContain(_imap.Commands, c => c.Contains("BODY.PEEK[]", StringComparison.Ordinal) || c.Contains("BODY[", StringComparison.Ordinal));
+        Assert.Empty(await _service.GetDetailsAsync(account, "Apercus", [], TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task The_star_filter_is_searched_on_the_server()
     {
         var account = Account();

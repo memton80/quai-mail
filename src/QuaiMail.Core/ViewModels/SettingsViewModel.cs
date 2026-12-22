@@ -42,6 +42,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ShowNotifications { get; set; }
 
+    /// <summary>Début du texte de chaque mail dans la liste.</summary>
+    [ObservableProperty]
+    public partial bool ShowPreviews { get; set; }
+
+    partial void OnShowPreviewsChanged(bool value)
+    {
+        if (!_loading)
+        {
+            _settings.Update(s => s.ShowPreviews = value);
+        }
+    }
+
     /// <summary>Délais proposés pour annuler un envoi, en secondes (dans l'ordre de la liste des Réglages).</summary>
     public static readonly int[] UndoDelays = [0, 5, 10, 20, 30];
 
@@ -179,6 +191,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             ShowNotifications = current.ShowNotifications;
             ShowUnreadBadge = current.ShowUnreadBadge;
             LookUpPgpKeys = current.LookUpPgpKeys;
+            ShowPreviews = current.ShowPreviews;
             UndoSendIndex = Array.FindLastIndex(UndoDelays, d => d <= current.UndoSendSeconds);
             BackgroundAgent = current.BackgroundAgent;
             AgentAutoStart = _agent?.IsAutoStartEnabled == true;
