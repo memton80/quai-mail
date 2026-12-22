@@ -68,6 +68,7 @@ Conseil : essayez sur une copie de votre profil ou un compte mail secondaire.
 Lire
 
 - [ ] **Police des mails** (bug corrigé) : les mails s'affichent en Segoe UI et non plus en Times, les citations ont une barre à gauche. Ouvrir quelques lettres d'information : leur mise en page est intacte, en thème clair et sombre. (CI : feuille de style appliquée)
+- [ ] **Thème sombre** : une réponse écrite depuis Gmail ou Outlook et une lettre d'information s'affichent sur fond clair ; un mail en texte simple, sur fond sombre. Dire si ce fond clair vous gêne. (CI : clarté mesurée)
 - [ ] 5.5 Menu **Tous**, **Grouper par conversation** : un échange tient sur une ligne ; clic sur le nombre pour déplier et replier ; le choix est gardé. (CI)
 - [ ] 5.6 Trier par expéditeur, objet, taille, puis revenir aux plus récents. (CI : par expéditeur)
 - [ ] 5.7 Répondre, puis transférer un mail : la flèche apparaît dans la liste, et sur le site de votre fournisseur. (CI : réponse)

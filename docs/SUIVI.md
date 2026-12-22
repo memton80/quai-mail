@@ -171,7 +171,7 @@ Choix faits seul, l'option la plus sûre et la plus simple à chaque fois (les c
 - Les aperçus de la liste ne revenaient pas après « Vider le cache », ni pour les mails anciens quand on revenait dans leur dossier (défauts de mon point 4.4).
 - Une image placée dans un message réservait sa place sans se dessiner (défaut de mon point 5.1), trouvé sur les captures du CI ; le test de fumée compte maintenant ses pixels.
 - « En-têtes complets » n'affichait que la première ligne, et la fermeture de la fenêtre arrêtait Quai Mail en erreur (défauts de mes points 5.10 et 3.14), trouvés par le test de fumée avant toute livraison.
-- **Pas corrigé, à décider** : en thème sombre, un mail dont l'auteur a choisi un texte noir sans choisir de fond est illisible. C'était déjà le cas ; le corriger veut dire afficher ces mails sur fond blanc.
+- En thème sombre, un mail dont l'auteur a choisi un texte noir sans choisir de fond était illisible (déjà en 0.14). Corrigé à la demande d'Alexandre : un mail qui choisit ses couleurs reste sur fond clair, les autres suivent le thème.
 
 ## Dépendances ajoutées
 
