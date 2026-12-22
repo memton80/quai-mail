@@ -719,6 +719,14 @@
                                                         <FontIcon Glyph="&#xE715;" />
                                                     </MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
+                                                <MenuFlyoutItem
+                                                    Click="OnBlockSenderClick"
+                                                    Tag="Block"
+                                                    Text="{l:Str Key=Block_Sender}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE733;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
                                                 <MenuFlyoutSubItem Text="{l:Str Key=Messages_MoveTo}">
                                                     <MenuFlyoutSubItem.Icon>
                                                         <FontIcon Glyph="&#xE8DE;" />

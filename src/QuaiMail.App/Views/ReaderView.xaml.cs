@@ -616,6 +616,8 @@ public sealed partial class ReaderView : UserControl
 
     private void OnDeleteClick(object sender, RoutedEventArgs e) => Act((mailbox, message) => mailbox.DeleteAsync(message));
 
+    private void OnBlockSenderClick(object sender, RoutedEventArgs e) => Act((mailbox, message) => mailbox.BlockSenderAsync([message]));
+
     private void OnArchiveClick(object sender, RoutedEventArgs e) => Act((mailbox, message) => mailbox.ArchiveAsync([message]));
 
     private void OnJunkClick(object sender, RoutedEventArgs e) =>

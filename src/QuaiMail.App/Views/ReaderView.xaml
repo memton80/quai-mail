@@ -161,6 +161,11 @@
                             <FontIcon Glyph="&#xE946;" />
                         </AppBarButton.Icon>
                     </AppBarButton>
+                    <AppBarButton Click="OnBlockSenderClick" Label="{l:Str Key=Block_Sender}">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE733;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
                     <AppBarButton Command="{x:Bind Reader.AddSenderToContactsCommand}" Label="{l:Str Key=Contacts_AddSender}">
                         <AppBarButton.Icon>
                             <FontIcon Glyph="&#xE8FA;" />

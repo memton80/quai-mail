@@ -130,6 +130,37 @@
                 </Expander>
             </StackPanel>
 
+            <!-- Expéditeurs bloqués depuis un mail : débloqués ici. -->
+            <StackPanel Style="{StaticResource PgpSectionStyle}" Visibility="{x:Bind ui:UiHelpers.VisibleIf(Blocked.HasItems), Mode=OneWay}">
+                <TextBlock Style="{StaticResource DialogSectionStyle}" Text="{l:Str Key=Block_Section}" />
+                <TextBlock Style="{StaticResource DialogHintStyle}" Text="{l:Str Key=Block_Intro}" />
+                <ItemsRepeater x:Name="BlockedRepeater" ItemsSource="{x:Bind Blocked.Items}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="4" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TrustedSenderItem">
+                            <Grid Style="{StaticResource TrustedRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource TrustedNameStyle}" Text="{x:Bind Label}" />
+                                <Button
+                                    Grid.Column="1"
+                                    AutomationProperties.Name="{x:Bind RemoveName}"
+                                    Click="OnUnblockClick"
+                                    Style="{StaticResource ReaderActionButtonStyle}"
+                                    Tag="{x:Bind}"
+                                    ToolTipService.ToolTip="{x:Bind RemoveName}">
+                                    <FontIcon Glyph="&#xE711;" Style="{StaticResource ButtonIconStyle}" />
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </StackPanel>
+
             <!-- Expéditeurs sûrs : ajoutés depuis la lecture d'un mail (« Faire confiance ») ou ici, retirés ici. -->
             <StackPanel Style="{StaticResource PgpSectionStyle}">
                 <TextBlock Style="{StaticResource DialogSectionStyle}" Text="{l:Str Key=Trusted_Section}" />

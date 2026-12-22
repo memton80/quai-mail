@@ -1497,4 +1497,25 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Shortcut_Find" xml:space="preserve">
     <value>F3</value>
   </data>
+  <data name="Block_Sender" xml:space="preserve">
+    <value>Bloquer l'expéditeur…</value>
+  </data>
+  <data name="Block_Title" xml:space="preserve">
+    <value>Bloquer {0} ?</value>
+  </data>
+  <data name="Block_Message" xml:space="preserve">
+    <value>Ce mail et les prochains iront directement dans les indésirables, sans notification (tant que Quai Mail est ouvert ; sinon à sa prochaine ouverture). Rien n'est supprimé, et vous pourrez débloquer cet expéditeur dans les Réglages.</value>
+  </data>
+  <data name="Block_Confirm" xml:space="preserve">
+    <value>Bloquer</value>
+  </data>
+  <data name="Block_Section" xml:space="preserve">
+    <value>Expéditeurs bloqués</value>
+  </data>
+  <data name="Block_Intro" xml:space="preserve">
+    <value>Leurs nouveaux mails vont directement dans les indésirables. Bloquez-en un depuis l'un de ses mails.</value>
+  </data>
+  <data name="Block_Remove" xml:space="preserve">
+    <value>Débloquer {0}</value>
+  </data>
 </root>

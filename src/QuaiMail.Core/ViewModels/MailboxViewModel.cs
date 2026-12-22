@@ -32,6 +32,8 @@ public sealed partial class MailboxViewModel : ObservableObject
     private readonly IStrings _strings;
     private readonly ILogger _logger;
     private readonly ISettingsService? _settings;
+    private readonly Safety.BlockedSenders? _blocked;
+    private readonly Safety.TrustedSenders? _trusted;
     private readonly HashSet<string> _collapsed;
     private List<NavItemViewModel> _all = [];
     /// <summary>Mails comparés au serveur dans chaque dossier du cache, les plus récents, à chaque synchronisation.</summary>
@@ -58,8 +60,12 @@ public sealed partial class MailboxViewModel : ObservableObject
         ILogger<MailboxViewModel>? logger = null,
         AccessTokens? tokens = null,
         ISettingsService? settings = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        Safety.BlockedSenders? blocked = null,
+        Safety.TrustedSenders? trusted = null)
     {
+        _blocked = blocked;
+        _trusted = trusted;
         _time = time ?? TimeProvider.System;
         _tokens = tokens;
         _settings = settings;
@@ -843,6 +849,116 @@ public sealed partial class MailboxViewModel : ObservableObject
         }
 
         return unread;
+    }
+
+    /// <summary>
+    /// Nouveaux mails, en direct : ceux des expéditeurs bloqués partent dans les indésirables, les autres vont dans la liste et
+    /// les compteurs.
+    /// </summary>
+    /// <returns>Les mails non lus restés en boîte de réception (pour une notification).</returns>
+    public async Task<IReadOnlyList<MessageHeader>> ReceiveAsync(Account account, IReadOnlyList<MessageHeader> messages)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(messages);
+        return OnNewMail(account, await SortIncomingAsync(account, messages));
+    }
+
+    /// <summary>Range les nouveaux mails d'une boîte de réception. Un échec ne perd rien : le mail reste où il est.</summary>
+    /// <returns>Ceux qui restent en boîte de réception, du plus récent au plus ancien.</returns>
+    private async Task<List<MessageHeader>> SortIncomingAsync(Account account, IReadOnlyList<MessageHeader> messages)
+    {
+        var kept = new List<MessageHeader>();
+        var plans = new Dictionary<(string? Target, bool Read, bool Flag), List<MessageHeader>>();
+        foreach (var message in messages)
+        {
+            if (PlanFor(account, message) is not { } plan)
+            {
+                kept.Add(message);
+                continue;
+            }
+
+            if (!plans.TryGetValue(plan, out var group))
+            {
+                plans[plan] = group = [];
+            }
+
+            group.Add(message);
+        }
+
+        foreach (var ((target, read, flag), group) in plans)
+        {
+            var uids = group.Select(m => m.Uid).ToList();
+            try
+            {
+                if (read || flag)
+                {
+                    await _mail.SetFlagsAsync(account, "INBOX", uids, seen: read ? true : null, flagged: flag ? true : null);
+                }
+
+                if (target is null)
+                {
+                    kept.AddRange(group.Select(m => m with { IsRead = m.IsRead || read, IsFlagged = m.IsFlagged || flag }));
+                    continue;
+                }
+
+                await _mail.MoveAsync(account, "INBOX", uids, target);
+                if (!read && group.Count(m => !m.IsRead) is var unread and > 0)
+                {
+                    AdjustUnread(account.Id, target, unread);
+                }
+            }
+            catch (MailConnectionException ex)
+            {
+                _logger.LogInformation("Nouveaux mails non rangés ({Error})", ex.Error);
+                kept.AddRange(group);
+            }
+        }
+
+        return [.. kept.OrderByDescending(m => m.Uid)];
+    }
+
+    /// <summary>
+    /// Ce qui attend un nouveau mail : son dossier (<c>null</c> : il reste), marqué lu, étoile ; <c>null</c> s'il n'y a rien à
+    /// faire. Expéditeur bloqué sans dossier Indésirables : marqué lu, donc sans notification.
+    /// </summary>
+    private (string? Target, bool Read, bool Flag)? PlanFor(Account account, MessageHeader message)
+    {
+        if (_blocked?.IsBlocked(message.FromAddress) == true)
+        {
+            var junk = FolderOf(account.Id, FolderRole.Junk)?.Folder?.FullName;
+            return (junk, junk is null, false);
+        }
+
+        return null;
+    }
+
+    /// <summary>« Bloquer cet expéditeur » : proposé pour les mails d'une seule adresse, qui n'est ni la vôtre, ni déjà bloquée.</summary>
+    public bool CanBlock(IReadOnlyList<MessageItemViewModel> messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return _blocked is { } blocked && SenderOf(messages) is { } address && !blocked.IsBlocked(address)
+            && !_accounts.All.Any(a => Safety.TrustedSenders.NormalizeAddress(a.Address) == address);
+    }
+
+    private static string? SenderOf(IReadOnlyList<MessageItemViewModel> messages) =>
+        messages.Select(m => Safety.TrustedSenders.NormalizeAddress(m.Header.FromAddress)).Distinct().ToList() is [{ } address] ? address : null;
+
+    /// <summary>
+    /// Bloque l'expéditeur de ces mails, après confirmation : eux, et tous les suivants, vont dans les indésirables. Il quitte
+    /// aussi les expéditeurs sûrs.
+    /// </summary>
+    public async Task<bool> BlockSenderAsync(IReadOnlyList<MessageItemViewModel> messages)
+    {
+        if (!CanBlock(messages) || SenderOf(messages) is not { } address
+            || !await _dialogs.ConfirmAsync(_strings.Format("Block_Title", address), _strings.Get("Block_Message"), _strings.Get("Block_Confirm"), isDestructive: true))
+        {
+            return false;
+        }
+
+        _blocked!.Block(address);
+        _trusted?.Remove(address);
+        await MarkJunkAsync([.. messages.Where(m => !IsJunk(m))]);
+        return true;
     }
 
     /// <summary>Dossiers vers lesquels un mail peut être déplacé (même compte, sauf son dossier).</summary>

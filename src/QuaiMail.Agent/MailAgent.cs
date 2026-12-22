@@ -279,12 +279,16 @@ internal sealed class MailAgent : IDisposable
             return;
         }
 
-        if (NewMailSummary.For(e.Account.Title, e.Messages, AgentText.NoSubject) is { } summary)
+        // Expéditeurs bloqués dans Quai Mail : pas de notification (il les rangera à sa prochaine ouverture). Liste relue à
+        // chaque fois : elle a pu changer, et elle est minuscule.
+        var blocked = new QuaiMail.Core.Safety.BlockedSenders(new QuaiMail.Core.Storage.AppPaths());
+        var messages = e.Messages.Where(m => !blocked.IsBlocked(m.FromAddress)).ToList();
+        if (NewMailSummary.For(e.Account.Title, messages, AgentText.NoSubject) is { } summary)
         {
             _lastAccountId = e.Account.Id;
-            _lastUid = e.Messages.Count(m => !m.IsRead) == 1 ? e.Messages.First(m => !m.IsRead).Uid : 0;
+            _lastUid = messages.Count(m => !m.IsRead) == 1 ? messages.First(m => !m.IsRead).Uid : 0;
             _tray.ShowBalloon(summary.Title, summary.Text);
-            _logger.LogInformation("Notification affichée : {Count} nouveau(x) mail(s) non lu(s)", e.Messages.Count(m => !m.IsRead));
+            _logger.LogInformation("Notification affichée : {Count} nouveau(x) mail(s) non lu(s)", messages.Count(m => !m.IsRead));
         }
 
         ScheduleTrim(TrimAfterMail);

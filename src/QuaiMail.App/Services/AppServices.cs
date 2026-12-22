@@ -121,6 +121,8 @@ internal static class AppServices
         services.AddSingleton<TaskbarBadge>();
         services.AddSingleton(provider => new TrustedSenders(paths, provider.GetService<ILogger<TrustedSenders>>()));
         services.AddSingleton<TrustedSendersViewModel>();
+        services.AddSingleton(provider => new BlockedSenders(paths, provider.GetService<ILogger<BlockedSenders>>()));
+        services.AddSingleton<BlockedSendersViewModel>();
         services.AddSingleton<IAttachmentSafety>(provider => provider.GetRequiredService<AttachmentSafety>());
         services.AddSingleton(new ReaderTemplate(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets", "Mail", "reader.html"))));
         if (testing)

@@ -134,10 +134,10 @@ internal sealed class DialogService : IDialogService
         });
 
     /// <summary>Réglages (thème, mises à jour, images distantes, cache, carnet d'adresses, clés OpenPGP).</summary>
-    public Task ShowSettingsAsync(SettingsViewModel settings, MailboxViewModel mailbox, PgpKeysViewModel keys, TrustedSendersViewModel trusted, ContactsViewModel contacts) =>
+    public Task ShowSettingsAsync(IServiceProvider services) =>
         OnUiAsync(async () =>
         {
-            await ShowAsync(new SettingsDialog(settings, mailbox, keys, trusted, contacts));
+            await ShowAsync(new SettingsDialog(services));
             return true;
         });
 

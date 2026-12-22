@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -13,13 +14,14 @@ public sealed partial class SettingsDialog : ContentDialog
 {
     private readonly MailboxViewModel _mailbox;
 
-    public SettingsDialog(SettingsViewModel settings, MailboxViewModel mailbox, PgpKeysViewModel keys, TrustedSendersViewModel trusted, ContactsViewModel contacts)
+    public SettingsDialog(IServiceProvider services)
     {
-        Contacts = contacts;
-        Settings = settings;
-        Keys = keys;
-        Trusted = trusted;
-        _mailbox = mailbox;
+        Settings = services.GetRequiredService<SettingsViewModel>();
+        Contacts = services.GetRequiredService<ContactsViewModel>();
+        Keys = services.GetRequiredService<PgpKeysViewModel>();
+        Trusted = services.GetRequiredService<TrustedSendersViewModel>();
+        Blocked = services.GetRequiredService<BlockedSendersViewModel>();
+        _mailbox = services.GetRequiredService<MailboxViewModel>();
         InitializeComponent();
 
         // Les view-models vivent plus longtemps que le dialogue : une fois fermé, il ne doit plus suivre leurs changements
@@ -29,6 +31,7 @@ public sealed partial class SettingsDialog : ContentDialog
             KeysRepeater.ItemsSource = null;
             GnuPgRepeater.ItemsSource = null;
             TrustedRepeater.ItemsSource = null;
+            BlockedRepeater.ItemsSource = null;
             ContactsRepeater.ItemsSource = null;
             Bindings.StopTracking();
         };
@@ -57,6 +60,17 @@ public sealed partial class SettingsDialog : ContentDialog
 
     /// <summary>Expéditeurs sûrs (lus sans le mode méfiant).</summary>
     public TrustedSendersViewModel Trusted { get; }
+
+    /// <summary>Expéditeurs bloqués.</summary>
+    public BlockedSendersViewModel Blocked { get; }
+
+    private void OnUnblockClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is TrustedSenderItem item)
+        {
+            Blocked.Remove(item);
+        }
+    }
 
     /// <summary>Carnet d'adresses.</summary>
     public ContactsViewModel Contacts { get; }

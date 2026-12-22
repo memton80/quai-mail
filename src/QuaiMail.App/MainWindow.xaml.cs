@@ -23,8 +23,6 @@ public sealed partial class MainWindow : Window
     private readonly IServiceProvider _services;
     private readonly ILogger<MainWindow> _logger;
     private readonly DialogService _dialogs;
-    private readonly SettingsViewModel _settings;
-
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _autoSave;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _synchronize;
     private readonly IMailWatcher _watcher;
@@ -47,7 +45,6 @@ public sealed partial class MainWindow : Window
         Composer = _services.GetRequiredService<ComposerViewModel>();
         Drafts = _services.GetRequiredService<DraftsViewModel>();
         Outbox = _services.GetRequiredService<OutboxViewModel>();
-        _settings = _services.GetRequiredService<SettingsViewModel>();
         _dialogs = _services.GetRequiredService<DialogService>();
         _logger = _services.GetRequiredService<ILogger<MainWindow>>();
         InitializeComponent();
@@ -456,8 +453,7 @@ public sealed partial class MainWindow : Window
     internal object? NavSelection => NavList.SelectedItem;
 
     /// <summary>Ouvre les réglages (bouton du volet de gauche, test de fumée).</summary>
-    internal Task ShowSettingsAsync() => _dialogs.ShowSettingsAsync(
-        _settings, Mailbox, _services.GetRequiredService<PgpKeysViewModel>(), _services.GetRequiredService<TrustedSendersViewModel>(), _services.GetRequiredService<ContactsViewModel>());
+    internal Task ShowSettingsAsync() => _dialogs.ShowSettingsAsync(_services);
 
     /// <summary>Démarre la réception en direct (après le premier chargement des comptes), et ouvre le mail d'une notification qui attendait.</summary>
     internal void StartWatching()
@@ -486,12 +482,19 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnNewMail(NewMailEventArgs e)
+    private async void OnNewMail(NewMailEventArgs e)
     {
-        var unread = Mailbox.OnNewMail(e.Account, e.Messages);
-        if (unread.Count > 0 && !_isActive && _services.GetRequiredService<Core.Storage.ISettingsService>().Current.ShowNotifications)
+        try
         {
-            _notifier.Show(e.Account, unread);
+            var unread = await Mailbox.ReceiveAsync(e.Account, e.Messages);
+            if (unread.Count > 0 && !_isActive && _appSettings.Current.ShowNotifications)
+            {
+                _notifier.Show(e.Account, unread);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Nouveaux mails non montrés");
         }
     }
 
@@ -1087,6 +1090,8 @@ public sealed partial class MainWindow : Window
 
     private async void OnNotJunkClick(object sender, RoutedEventArgs e) => await ActAsync(() => Mailbox.NotJunkAsync(_menuTargets), "Retour en boîte de réception impossible");
 
+    private async void OnBlockSenderClick(object sender, RoutedEventArgs e) => await ActAsync(() => Mailbox.BlockSenderAsync(_menuTargets), "Expéditeur non bloqué");
+
     /// <summary>Action d'un menu : les erreurs de connexion sont déjà montrées par le view-model, le reste est journalisé.</summary>
     private async Task ActAsync(Func<Task> action, string failure)
     {
@@ -1262,6 +1267,9 @@ public sealed partial class MainWindow : Window
                 case MenuFlyoutItem { Tag: "NotJunk" } notJunk:
                     notJunk.Text = count > 1 ? Loc.Format("Messages_NotJunkMany", count) : Loc.Get("Messages_NotJunk");
                     notJunk.Visibility = UiHelpers.VisibleIf(targets.All(m => Mailbox.IsJunk(m)));
+                    break;
+                case MenuFlyoutItem { Tag: "Block" } block:
+                    block.Visibility = UiHelpers.VisibleIf(Mailbox.CanBlock(targets));
                     break;
                 case MenuFlyoutItem { Tag: "Delete" } delete:
                     delete.Text = count > 1 ? Loc.Format("Messages_DeleteMany", count) : Loc.Get("Messages_Delete");

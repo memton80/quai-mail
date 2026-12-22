@@ -28,6 +28,9 @@ public sealed class AppPaths
     /// <summary>Expéditeurs sûrs (adresses et domaines), sur cet ordinateur seulement.</summary>
     public string TrustedSendersFile => Path.Combine(Root, "trusted-senders.json");
 
+    /// <summary>Expéditeurs bloqués, sur cet ordinateur seulement.</summary>
+    public string BlockedSendersFile => Path.Combine(Root, "blocked-senders.json");
+
     /// <summary>Carnet d'adresses, sur cet ordinateur seulement.</summary>
     public string ContactsFile => Path.Combine(Root, "contacts.json");
 
