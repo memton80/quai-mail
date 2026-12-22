@@ -1,0 +1,113 @@
+# Suivi de la mission « terminer Quai Mail »
+
+Mission : [`MISSION.md`](../MISSION.md). Branche : `travail/finition`. À relire en premier après un résumé de contexte ou une reprise.
+
+**Légende** : `[x]` fait (tests de la logique compris) · `[ ]` à faire · `[!]` bloqué après 3 essais, raison notée.
+Ce qui touche à l'interface Windows n'est jamais « vérifié » ici : voir [`A-TESTER.md`](A-TESTER.md).
+
+## Point de départ
+
+- 22/12/2026, `main` = `09149cf` (0.14.0) : 406 tests, 402 réussis, 0 échec, 4 ignorés sous Linux (3 du registre Windows, 1 en direct sur l'API GitHub). CI vert.
+
+## Lot 1 : les 9 bugs
+
+- [ ] 1.1 Pièces jointes envoyées « dans le corps » (PDF, photos) invisibles
+- [ ] 1.2 Répondre à un mail envoyé par soi-même : « À » vide
+- [ ] 1.3 Cliquer sur un mail pendant la rédaction le marque lu alors qu'il reste caché
+- [ ] 1.4 F5 / Actualiser ne relit pas la liste affichée
+- [ ] 1.5 La recherche montre des mails supprimés depuis un autre appareil
+- [ ] 1.6 Mail chiffré reçu : page blanche
+- [ ] 1.7 Faux mail venant de sa propre adresse jugé sûr sans aucun résultat d'authentification
+- [ ] 1.8 Serveurs sans UIDPLUS : brouillons empilés, mail supprimé définitivement encore dans la liste
+- [ ] 1.9 Serveurs qui n'annoncent pas le rôle des dossiers
+
+## Lot 2 : l'essentiel
+
+- [ ] 2.1 Modifier un compte
+- [ ] 2.2 Liste des brouillons et reprise (locaux et dossier Brouillons)
+- [ ] 2.3 Synchronisation lu / supprimé / étoile et actualisation des autres dossiers
+
+## Lot 3 : finir le reste
+
+- [ ] 3.1 Relire hors connexion un mail déjà lu
+- [ ] 3.2 Boîte d'envoi en attente
+- [ ] 3.3 Recherche : filtres date, expéditeur, pièce jointe
+- [ ] 3.4 Recherche serveur sur plusieurs dossiers et depuis la boîte unifiée
+- [ ] 3.5 Notifications : ouvrir le bon mail
+- [ ] 3.6 Notifications : boutons « Répondre » et « Marquer lu »
+- [ ] 3.7 Étoile depuis la liste, avec filtre et action sur la sélection
+- [ ] 3.8 Transfert qui garde la mise en forme et les images
+- [ ] 3.9 « Tout enregistrer » pour les pièces jointes
+- [ ] 3.10 Ajouter un expéditeur sûr depuis les Réglages
+- [ ] 3.11 Liens `mailto:` ouverts dans la rédaction de Quai Mail
+- [ ] 3.12 Vérification des mises à jour aussi pendant l'utilisation
+- [ ] 3.13 Taille et position de la fenêtre mémorisées
+- [ ] 3.14 Volets redimensionnables
+
+## Lot 4 : confort du quotidien
+
+- [ ] 4.1 Signature de texte
+- [ ] 4.2 Carnet d'adresses et autocomplétion
+- [ ] 4.3 Boutons Archiver et Indésirable
+- [ ] 4.4 Trombone et aperçu dans la liste
+- [ ] 4.5 Alertes « objet vide » et « pièce jointe oubliée »
+- [ ] 4.6 Annulation d'envoi
+- [ ] 4.7 Raccourcis répondre / transférer
+
+## Lot 5 : le reste
+
+Écrire
+- [ ] 5.1 Gras, listes, images
+- [ ] 5.2 Glisser-déposer (pièces jointes)
+- [ ] 5.3 Envoi programmé
+- [ ] 5.4 Alias
+
+Lire
+- [ ] 5.5 Conversations groupées
+- [ ] 5.6 Tri
+- [ ] 5.7 Marque répondu / transféré
+- [ ] 5.8 Impression
+- [ ] 5.9 Export .eml
+- [ ] 5.10 En-têtes complets
+- [ ] 5.11 Recherche dans le mail
+- [ ] 5.12 Taille du texte
+- [ ] 5.13 Désabonnement en un clic (jamais automatique)
+- [ ] 5.14 Invitations d'agenda
+- [ ] 5.15 Fenêtre séparée
+
+Ranger
+- [ ] 5.16 Créer, renommer, supprimer un dossier
+- [ ] 5.17 Vider la corbeille
+- [ ] 5.18 Tout marquer lu
+- [ ] 5.19 Glisser vers un dossier
+- [ ] 5.20 Règles de tri
+- [ ] 5.21 Blocage d'expéditeur
+- [ ] 5.22 Annuler suppression ou déplacement
+
+Général et docs
+- [ ] 5.23 Sauvegarde des réglages (sans mots de passe)
+- [ ] 5.24 README et guide à jour
+- [ ] 5.25 Numéro de version
+
+## État du CI
+
+| Lot | Commit | Run | Résultat |
+|---|---|---|---|
+
+## Décisions
+
+Choix faits seul, l'option la plus sûre et la plus simple à chaque fois (les choix techniques durables vont aussi dans [`DECISIONS.md`](DECISIONS.md)).
+
+- Branche : `travail/finition`, demandée par la mission, à la place de la branche de session imposée par défaut à l'outil. Rien n'est poussé ailleurs.
+
+## Dépendances ajoutées
+
+Aucune pour l'instant.
+
+## Hors périmètre (à lister à la fin, pas à faire)
+
+- Activation OAuth Google / Microsoft (inscription d'Alexandre, `docs/OAUTH.md`)
+- Signature de l'installateur
+- Chiffrement OpenPGP et S/MIME
+- POP3 / Exchange
+- Traduction
