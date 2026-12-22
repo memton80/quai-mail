@@ -11,15 +11,15 @@ Ce qui touche à l'interface Windows n'est jamais « vérifié » ici : voir [`A
 
 ## Lot 1 : les 9 bugs
 
-- [ ] 1.1 Pièces jointes envoyées « dans le corps » (PDF, photos) invisibles
-- [ ] 1.2 Répondre à un mail envoyé par soi-même : « À » vide
-- [ ] 1.3 Cliquer sur un mail pendant la rédaction le marque lu alors qu'il reste caché
-- [ ] 1.4 F5 / Actualiser ne relit pas la liste affichée
-- [ ] 1.5 La recherche montre des mails supprimés depuis un autre appareil
-- [ ] 1.6 Mail chiffré reçu : page blanche
-- [ ] 1.7 Faux mail venant de sa propre adresse jugé sûr sans aucun résultat d'authentification
-- [ ] 1.8 Serveurs sans UIDPLUS : brouillons empilés, mail supprimé définitivement encore dans la liste
-- [ ] 1.9 Serveurs qui n'annoncent pas le rôle des dossiers
+- [x] 1.1 Pièces jointes envoyées « dans le corps » (PDF, photos) invisibles
+- [x] 1.2 Répondre à un mail envoyé par soi-même : « À » vide
+- [x] 1.3 Cliquer sur un mail pendant la rédaction le marque lu alors qu'il reste caché
+- [x] 1.4 F5 / Actualiser ne relit pas la liste affichée
+- [x] 1.5 La recherche montre des mails supprimés depuis un autre appareil
+- [x] 1.6 Mail chiffré reçu : page blanche
+- [x] 1.7 Faux mail venant de sa propre adresse jugé sûr sans aucun résultat d'authentification
+- [x] 1.8 Serveurs sans UIDPLUS : brouillons empilés, mail supprimé définitivement encore dans la liste
+- [x] 1.9 Serveurs qui n'annoncent pas le rôle des dossiers
 
 ## Lot 2 : l'essentiel
 
@@ -99,6 +99,13 @@ Général et docs
 Choix faits seul, l'option la plus sûre et la plus simple à chaque fois (les choix techniques durables vont aussi dans [`DECISIONS.md`](DECISIONS.md)).
 
 - Branche : `travail/finition`, demandée par la mission, à la place de la branche de session imposée par défaut à l'outil. Rien n'est poussé ailleurs.
+- 1.1 : le texte placé après une pièce jointe « dans le corps » (Apple Mail) est montré aussi ; il était perdu de la même façon que la pièce jointe.
+- 1.3 : cliquer sur un mail pendant la rédaction l'affiche vraiment ; le message en cours passe « de côté » (enregistré aussitôt, bandeau « Reprendre »). Plus sûr que d'ignorer le clic, et rien n'est jamais fermé.
+- 1.5 : deux corrections : la page relue nettoie le cache, et les résultats d'une recherche sont confirmés auprès des serveurs joignables.
+- 1.6 : un mail signé S/MIME « opaque » (texte enfermé dans la signature) donnait aussi une page blanche : expliqué de la même façon.
+- 1.7 : le test existant `Mails_from_the_account_itself_are_trusted…` supposait qu'un mail à sa propre adresse est sûr **sans** résultat d'authentification, c'est-à-dire le bug : son mail porte maintenant une réussite DMARC, et sept tests nouveaux couvrent l'absence de résultat, un résultat d'un autre domaine et une réussite écrite par l'expéditeur. Pour les expéditeurs de la liste (choix explicite de l'utilisateur), la règle d'avant reste : seul un échec suspend la confiance.
+- 1.8 : sans UIDPLUS, `EXPUNGE` (général) n'est demandé que si tous les mails marqués supprimés du dossier l'ont été par Quai Mail ; sinon ils restent marqués et cachés jusqu'à la fois suivante. Aucun mail d'un autre logiciel n'est purgé ni démarqué.
+- 1.9 : le rôle n'est deviné que pour un dossier à la racine (ou juste sous INBOX / [Gmail]) : « Clients/Corbeille » reste un dossier ordinaire.
 
 ## Dépendances ajoutées
 
