@@ -66,7 +66,11 @@ public static class MessageComposer
         return message;
     }
 
-    private static string Lines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
+    /// <summary>Retours à la ligne d'un texte saisi, ramenés à « \n » (les champs de Windows ne mettent qu'un « \r »).</summary>
+    public static string Normalize(string? text) =>
+        (text ?? string.Empty).Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+
+    private static string Lines(string text) => Normalize(text).Replace("\n", "\r\n", StringComparison.Ordinal);
 
     private static string Page(string body) => $"<!DOCTYPE html>\r\n<html>\r\n<head><meta charset=\"utf-8\"></head>\r\n<body>\r\n{body}\r\n</body>\r\n</html>\r\n";
 

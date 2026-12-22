@@ -249,6 +249,22 @@ public sealed class ComposerViewModelTests : IDisposable
         Assert.Equal("Suite", composer.Body);
     }
 
+    /// <summary>Les champs de texte de Windows séparent les lignes par un simple retour chariot (« \r »).</summary>
+    [Fact]
+    public async Task Text_typed_in_the_window_keeps_its_lines_once_sent()
+    {
+        var composer = Composer();
+        await composer.NewAsync(null);
+        composer.To = "lea@example.org";
+        composer.Subject = "Lignes";
+        composer.Body = "Bonjour,\rdeuxième ligne\r\rfin";
+
+        await composer.SendCommand.ExecuteAsync(null);
+
+        // MimeKit rend le texte avec les fins de ligne du système ; un « \r » seul resterait tel quel.
+        Assert.Equal("Bonjour,\ndeuxième ligne\n\nfin", Assert.Single(_mail.Sent).TextBody!.Replace("\r\n", "\n", StringComparison.Ordinal));
+    }
+
     private ComposerViewModel Composer() => new(_accounts, _drafts, _mail, _shell, _dialogs, _files, new KeyStrings(), _time);
 
     private sealed class StepTime : TimeProvider

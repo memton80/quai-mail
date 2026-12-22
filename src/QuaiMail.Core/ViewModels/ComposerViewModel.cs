@@ -758,7 +758,7 @@ public sealed partial class ComposerViewModel : ObservableObject
 
     partial void OnSubjectChanged(string value) => Edit(d => d.Subject = value);
 
-    partial void OnBodyChanged(string value) => Edit(d => d.Body = value);
+    partial void OnBodyChanged(string value) => Edit(d => d.Body = MessageComposer.Normalize(value));
 
     private bool CanSend() => !IsSending;
 
