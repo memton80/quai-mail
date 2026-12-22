@@ -531,7 +531,7 @@ public sealed partial class ReaderView : UserControl
                 }
                 catch (Exception)
                 {
-                    DispatcherQueue.TryEnqueue(deferral.Complete);
+                    DispatcherQueue.TryEnqueue(() => deferral.Complete());
                 }
             });
             return;

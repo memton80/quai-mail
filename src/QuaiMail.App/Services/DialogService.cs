@@ -171,7 +171,8 @@ internal sealed class DialogService : IDialogService
         _opened = true;
         if (_chosen is not null)
         {
-            sender.DispatcherQueue.TryEnqueue(sender.Hide);
+            // Par une fonction : la méthode d'un objet Windows, donnée telle quelle, serait refusée par C#/WinRT.
+            sender.DispatcherQueue.TryEnqueue(() => sender.Hide());
         }
     }
 
