@@ -14,6 +14,7 @@ namespace QuaiMail.App.Views;
 public sealed partial class PaneSplitter : UserControl
 {
     private const double KeyStep = 16;
+    private InputCursor? _cursor;
     private double _start;
     private bool _dragging;
 
@@ -22,7 +23,14 @@ public sealed partial class PaneSplitter : UserControl
         Content = new Border { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
         IsTabStop = true;
         UseSystemFocusVisuals = true;
-        ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast);
+        PointerEntered += (_, _) => ProtectedCursor = _cursor ??= InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast);
+        PointerExited += (_, _) =>
+        {
+            if (!_dragging)
+            {
+                ProtectedCursor = null;
+            }
+        };
         PointerPressed += OnPressed;
         PointerMoved += OnMoved;
         PointerReleased += (_, e) => ReleasePointerCapture(e.Pointer);
@@ -46,6 +54,14 @@ public sealed partial class PaneSplitter : UserControl
 
     /// <summary>Double-clic : largeur d'origine.</summary>
     public event EventHandler? ResetRequested;
+
+    /// <summary>Fermeture de la fenêtre : le curseur « ↔ » est rendu à Windows avant elle.</summary>
+    internal void ReleaseCursor()
+    {
+        ProtectedCursor = null;
+        _cursor?.Dispose();
+        _cursor = null;
+    }
 
     private void OnPressed(object sender, PointerRoutedEventArgs e)
     {

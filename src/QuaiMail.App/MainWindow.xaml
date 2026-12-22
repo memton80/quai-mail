@@ -758,6 +758,7 @@
                     </Grid>
 
                     <views:PaneSplitter
+                        x:Name="ListSplitter"
                         Grid.Column="1"
                         AutomationProperties.Name="{l:Str Key=Pane_ListSplitter}"
                         Completed="OnSplitterCompleted"
@@ -769,6 +770,7 @@
             </Border>
 
             <views:PaneSplitter
+                x:Name="NavSplitter"
                 Grid.Column="1"
                 AutomationProperties.Name="{l:Str Key=Pane_NavSplitter}"
                 Completed="OnSplitterCompleted"

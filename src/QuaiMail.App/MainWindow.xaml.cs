@@ -210,8 +210,54 @@ public sealed partial class MainWindow : Window
             }
         };
         RestorePlacement();
-        AppWindow.Changed += (_, _) => RememberPlacement();
-        Closed += (_, _) => SavePlacement();
+        AppWindow.Changed += OnWindowChanged;
+    }
+
+    private bool _leaving;
+
+    /// <summary>
+    /// Dernier moment où la fenêtre existe encore, juste avant sa fermeture : sa place est notée, et plus rien ne la suit.
+    /// Pendant sa destruction, Windows signale encore des changements ; l'interroger alors arrêterait Quai Mail brutalement.
+    /// </summary>
+    private void Leave()
+    {
+        if (_leaving)
+        {
+            return;
+        }
+
+        SavePlacement();
+        _leaving = true;
+        try
+        {
+            AppWindow.Changed -= OnWindowChanged;
+            NavSplitter.ReleaseCursor();
+            ListSplitter.ReleaseCursor();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Fermeture de la fenêtre ({Error})", ex.GetType().Name);
+        }
+    }
+
+    private void OnWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (_leaving || !(args.DidPositionChange || args.DidSizeChange || args.DidPresenterChange))
+        {
+            return;
+        }
+
+        try
+        {
+            if (sender.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
+            {
+                _normalBounds = new RectInt32(sender.Position.X, sender.Position.Y, sender.Size.Width, sender.Size.Height);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Place de la fenêtre non suivie ({Error})", ex.GetType().Name);
+        }
     }
 
     /// <summary>Place de la fenêtre quand elle n'est ni agrandie ni réduite (la seule qui vaille d'être notée).</summary>
@@ -258,15 +304,7 @@ public sealed partial class MainWindow : Window
         return screens;
     }
 
-    private void RememberPlacement()
-    {
-        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Restored })
-        {
-            _normalBounds = new RectInt32(AppWindow.Position.X, AppWindow.Position.Y, AppWindow.Size.Width, AppWindow.Size.Height);
-        }
-    }
-
-    /// <summary>Taille et position notées à la fermeture (test de fumée compris).</summary>
+    /// <summary>Taille et position notées juste avant la fermeture (test de fumée compris).</summary>
     internal void SavePlacement()
     {
         try
@@ -486,6 +524,7 @@ public sealed partial class MainWindow : Window
     {
         if (_closeAllowed || !(Shell.HasDraft || Outbox.HasItems || Outbox.CanUndo))
         {
+            Leave();
             return;
         }
 
@@ -526,6 +565,7 @@ public sealed partial class MainWindow : Window
         }
 
         _closeAllowed = true;
+        Leave();
         Close();
     }
 
@@ -542,6 +582,7 @@ public sealed partial class MainWindow : Window
         }
 
         _closeAllowed = true;
+        Leave();
         Close();
     }
 
