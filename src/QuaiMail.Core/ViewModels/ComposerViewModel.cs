@@ -69,6 +69,7 @@ public sealed partial class ComposerViewModel : ObservableObject
         _time = time ?? TimeProvider.System;
         _logger = logger ?? (ILogger)NullLogger.Instance;
         Attachments.CollectionChanged += (_, _) => HasAttachments = Attachments.Count > 0;
+        QuotedTitle = string.Empty;
         To = string.Empty;
         Cc = string.Empty;
         Bcc = string.Empty;
@@ -124,6 +125,54 @@ public sealed partial class ComposerViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Body { get; set; }
+
+    /// <summary>Mail transféré avec sa mise en forme, ajouté sous le texte à l'envoi.</summary>
+    [ObservableProperty]
+    public partial bool HasQuoted { get; set; }
+
+    /// <summary>« Message d'origine de Léa : … », pour savoir ce qui partira avec le texte.</summary>
+    [ObservableProperty]
+    public partial string QuotedTitle { get; set; }
+
+    /// <summary>« En texte » : le mail transféré passe dans le corps, modifiable, sans sa mise en forme ni ses images.</summary>
+    [RelayCommand]
+    public void QuoteAsText()
+    {
+        if (Draft is { Quoted: { } quoted })
+        {
+            var text = Body.TrimEnd() + "\n\n" + ReplyBuilder.QuotedText(quoted.Header, quoted.Text);
+            RemoveQuoted();
+            Body = text;
+            SaveLocal();
+        }
+    }
+
+    /// <summary>« Retirer » : le mail transféré ne part pas (ses pièces jointes restent).</summary>
+    [RelayCommand]
+    public void RemoveQuoted()
+    {
+        if (Draft is not { Quoted: not null } draft)
+        {
+            return;
+        }
+
+        draft.Quoted = null;
+        foreach (var image in draft.Attachments.Where(a => a.ContentId is not null).ToList())
+        {
+            _drafts.RemoveAttachment(draft, image);
+        }
+
+        ShowQuoted(draft);
+        MarkDirty();
+        SaveLocal();
+    }
+
+    private void ShowQuoted(Draft? draft)
+    {
+        HasQuoted = draft?.Quoted is not null;
+        var from = draft?.Quoted?.Header.Split('\n')[0] ?? string.Empty;
+        QuotedTitle = HasQuoted ? _strings.Format("Composer_Quoted", from) : string.Empty;
+    }
 
     /// <summary>Champs Cc et Cci affichés.</summary>
     [ObservableProperty]
@@ -326,6 +375,19 @@ public sealed partial class ComposerViewModel : ObservableObject
         foreach (var attachment in original.Attachments)
         {
             await _drafts.AddAttachmentAsync(draft, attachment.FileName, (stream, ct) => original.WriteAttachmentAsync(attachment.Index, stream, ct));
+        }
+
+        // Images montrées dans le corps : elles suivent, sous leur identifiant d'origine.
+        if (draft.Quoted is { } quoted)
+        {
+            var shown = MessageParts.ReferencedImages(quoted.Html);
+            foreach (var id in original.ContentIds.Where(id => shown.Contains(MessageParts.TrimId(id))))
+            {
+                if (await original.GetImageAsync(id) is { } image)
+                {
+                    await _drafts.AddAttachmentAsync(draft, AttachmentRules.AttachmentFileName("image", image.ContentType), (stream, ct) => stream.WriteAsync(image.Data, ct).AsTask(), contentId: id);
+                }
+            }
         }
 
         _shell.OpenDraft(draft);
@@ -791,6 +853,7 @@ public sealed partial class ComposerViewModel : ObservableObject
                 To = Cc = Bcc = Subject = Body = string.Empty;
                 SigningKey = null;
                 Sign = false;
+                ShowQuoted(null);
                 Status = null;
                 _dirty = false;
                 _needsServerSync = false;
@@ -809,11 +872,12 @@ public sealed partial class ComposerViewModel : ObservableObject
             Subject = draft.Subject;
             Body = draft.Body;
             ShowCopies = !string.IsNullOrEmpty(draft.Cc) || !string.IsNullOrEmpty(draft.Bcc);
-            foreach (var attachment in draft.Attachments)
+            foreach (var attachment in draft.Attachments.Where(a => a.ContentId is null))
             {
                 Attachments.Add(attachment);
             }
 
+            ShowQuoted(draft);
             UpdateSigningKey();
             Status = null;
             _dirty = false;

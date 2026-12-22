@@ -5,7 +5,10 @@ using QuaiMail.Core.Drafts;
 
 namespace QuaiMail.Core.Compose;
 
-/// <summary>Le mail MIME d'un brouillon (envoi, copie dans Brouillons) : texte brut UTF-8, pièces jointes copiées.</summary>
+/// <summary>
+/// Le mail MIME d'un brouillon (envoi, copie dans Brouillons) : texte brut UTF-8, pièces jointes copiées ; transfert avec
+/// mise en forme : une version HTML en plus, avec ses images jointes. Aucun style ajouté par Quai Mail.
+/// </summary>
 public static class MessageComposer
 {
     /// <param name="forSending">Vrai pour l'envoi : au moins un destinataire, et toutes les adresses valides.</param>
@@ -39,16 +42,37 @@ public static class MessageComposer
             message.References.Add(reference);
         }
 
-        var builder = new BodyBuilder { TextBody = draft.Body.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal) };
+        var builder = new BodyBuilder { TextBody = Lines(draft.Body) };
+        if (draft.Quoted is { } quoted)
+        {
+            builder.TextBody = Lines((draft.Body.TrimEnd() + "\n\n" + ReplyBuilder.QuotedText(quoted.Header, quoted.Text)).TrimStart('\n'));
+            builder.HtmlBody = Page(Fragment(draft.Body.TrimEnd()) + "<hr>" + Fragment(quoted.Header) + $"<div>{quoted.Html}</div>");
+        }
+
         foreach (var attachment in draft.Attachments)
         {
             var path = store.AttachmentPath(draft, attachment) ?? throw new InvalidOperationException("Pièce jointe introuvable.");
-            builder.Attachments.Add(attachment.FileName, File.ReadAllBytes(path));
+            if (attachment.ContentId is not { } id)
+            {
+                builder.Attachments.Add(attachment.FileName, File.ReadAllBytes(path));
+            }
+            else if (builder.HtmlBody is not null)
+            {
+                builder.LinkedResources.Add(attachment.FileName, File.ReadAllBytes(path)).ContentId = id;
+            }
         }
 
         message.Body = builder.ToMessageBody();
         return message;
     }
+
+    private static string Lines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace("\n", "\r\n", StringComparison.Ordinal);
+
+    private static string Page(string body) => $"<!DOCTYPE html>\r\n<html>\r\n<head><meta charset=\"utf-8\"></head>\r\n<body>\r\n{body}\r\n</body>\r\n</html>\r\n";
+
+    /// <summary>Texte brut en HTML : caractères spéciaux protégés, lignes gardées, liens cliquables.</summary>
+    private static string Fragment(string text) =>
+        text.Length == 0 ? string.Empty : $"<div>{new MimeKit.Text.TextToHtml { OutputHtmlFragment = true }.Convert(text)}</div>";
 }
 
 /// <summary>Destinataires manquants ou invalides : rien n'est envoyé.</summary>

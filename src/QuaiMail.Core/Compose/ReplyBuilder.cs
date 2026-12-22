@@ -48,21 +48,34 @@ public static class ReplyBuilder
         };
     }
 
-    /// <summary>Transfert : objet « TR: », en-têtes et texte du mail d'origine (ses pièces jointes sont copiées à part).</summary>
-    public static Draft Forward(MessageContent original, Account account) => new()
+    /// <summary>
+    /// Transfert : objet « TR: », en-têtes et contenu du mail d'origine (ses pièces jointes et ses images sont copiées à
+    /// part). Mail HTML : gardé à part avec sa mise en forme, nettoyée (<see cref="Draft.Quoted"/>) ; mail en texte : repris
+    /// dans le corps, modifiable.
+    /// </summary>
+    public static Draft Forward(MessageContent original, Account account)
     {
-        AccountId = account.Id,
-        Kind = DraftKind.Forward,
-        Subject = ForwardSubject(original.Subject),
-        Body = "\n\n---------- Message transféré ----------\n"
-            + $"De : {original.From}\n"
+        var header = $"De : {original.From}\n"
             + $"Date : {FormatDate(original.Date)}\n"
             + $"Objet : {original.Subject}\n"
-            + $"À : {original.To}\n"
-            + (string.IsNullOrEmpty(original.Cc) ? string.Empty : $"Cc : {original.Cc}\n")
-            + "\n" + PlainText(original),
-        References = Thread(original),
-    };
+            + $"À : {original.To}"
+            + (string.IsNullOrEmpty(original.Cc) ? string.Empty : $"\nCc : {original.Cc}");
+        var quoted = string.IsNullOrWhiteSpace(original.Html)
+            ? null
+            : new QuotedMail(header, HtmlCleaner.CleanForSending(original.Html, original.ContentIds), PlainText(original));
+        return new Draft
+        {
+            AccountId = account.Id,
+            Kind = DraftKind.Forward,
+            Subject = ForwardSubject(original.Subject),
+            Body = quoted is null ? "\n\n" + QuotedText(header, PlainText(original)) : string.Empty,
+            Quoted = quoted,
+            References = Thread(original),
+        };
+    }
+
+    /// <summary>« ---------- Message transféré ---------- », ses en-têtes, puis son texte.</summary>
+    public static string QuotedText(string header, string text) => $"---------- Message transféré ----------\n{header}\n\n{text}";
 
     /// <summary>Texte du mail : sa version texte, sinon le texte de sa version HTML.</summary>
     public static string PlainText(MessageContent original) =>

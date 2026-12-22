@@ -15,6 +15,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- Actions : Envoyer (le seul chemin d'envoi), joindre, signer, fermer. -->
@@ -135,9 +136,28 @@
             Style="{StaticResource ComposerBodyStyle}"
             Text="{x:Bind Composer.Body, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
+        <!-- Mail transféré avec sa mise en forme : ajouté sous le texte à l'envoi. -->
+        <InfoBar
+            Grid.Row="4"
+            IsClosable="False"
+            IsOpen="{x:Bind Composer.HasQuoted, Mode=OneWay}"
+            Message="{x:Bind Composer.QuotedTitle, Mode=OneWay}"
+            Severity="Informational">
+            <InfoBar.ActionButton>
+                <DropDownButton Content="{l:Str Key=Composer_QuotedOptions}">
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="Top">
+                            <MenuFlyoutItem Command="{x:Bind Composer.QuoteAsTextCommand}" Text="{l:Str Key=Composer_QuoteAsText}" />
+                            <MenuFlyoutItem Command="{x:Bind Composer.RemoveQuotedCommand}" Text="{l:Str Key=Composer_RemoveQuoted}" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+            </InfoBar.ActionButton>
+        </InfoBar>
+
         <!-- Pièces jointes (copiées dans le brouillon). -->
         <ScrollViewer
-            Grid.Row="4"
+            Grid.Row="5"
             Style="{StaticResource AttachmentsScrollerStyle}"
             Visibility="{x:Bind ui:UiHelpers.VisibleIf(Composer.HasAttachments), Mode=OneWay}">
             <ItemsRepeater ItemsSource="{x:Bind Composer.Attachments}">

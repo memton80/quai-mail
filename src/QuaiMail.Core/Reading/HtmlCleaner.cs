@@ -33,7 +33,17 @@ public static class HtmlCleaner
     public static string ContentIdUrl(string contentId) => $"{MessageOrigin}/cid/{Uri.EscapeDataString(contentId)}";
 
     /// <param name="contentIds">Identifiants des images jointes au mail (sans chevrons) : les autres <c>cid:</c> sont retirés.</param>
-    public static CleanedHtml Clean(string html, bool allowRemoteImages, IReadOnlyCollection<string> contentIds)
+    public static CleanedHtml Clean(string html, bool allowRemoteImages, IReadOnlyCollection<string> contentIds) =>
+        Clean(html, allowRemoteImages, contentIds, ContentIdUrl);
+
+    /// <summary>
+    /// HTML à renvoyer (mail transféré) : même nettoyage (ni script, ni cadre, ni formulaire), images jointes laissées en
+    /// <c>cid:</c> et images distantes gardées comme dans l'original. Rien n'est chargé ici.
+    /// </summary>
+    public static string CleanForSending(string html, IReadOnlyCollection<string> contentIds) =>
+        Clean(html, allowRemoteImages: true, contentIds, id => "cid:" + id).Html;
+
+    private static CleanedHtml Clean(string html, bool allowRemoteImages, IReadOnlyCollection<string> contentIds, Func<string, string> contentIdUrl)
     {
         ArgumentNullException.ThrowIfNull(html);
         var known = new HashSet<string>(contentIds, StringComparer.OrdinalIgnoreCase);
@@ -72,7 +82,7 @@ public static class HtmlCleaner
         {
             var url = (e.OriginalUrl ?? string.Empty).Trim();
             var isLink = e.Tag is { LocalName: "a" or "area" } tag && string.Equals(tag.GetAttribute("href")?.Trim(), url, StringComparison.Ordinal);
-            e.SanitizedUrl = isLink ? FilterLink(url) : FilterResource(url, allowRemoteImages, known, ref blocked);
+            e.SanitizedUrl = isLink ? FilterLink(url) : FilterResource(url, allowRemoteImages, known, contentIdUrl, ref blocked);
         };
 
         sanitizer.PostProcessNode += (_, e) =>
@@ -99,12 +109,12 @@ public static class HtmlCleaner
         return Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "mailto" ? uri.AbsoluteUri : null;
     }
 
-    private static string? FilterResource(string url, bool allowRemoteImages, HashSet<string> known, ref int blocked)
+    private static string? FilterResource(string url, bool allowRemoteImages, HashSet<string> known, Func<string, string> contentIdUrl, ref int blocked)
     {
         if (url.StartsWith("cid:", StringComparison.OrdinalIgnoreCase))
         {
             var id = Uri.UnescapeDataString(url[4..]).Trim('<', '>', ' ');
-            return known.Contains(id) ? ContentIdUrl(id) : null;
+            return known.Contains(id) ? contentIdUrl(id) : null;
         }
 
         if (url.StartsWith("data:", StringComparison.OrdinalIgnoreCase))

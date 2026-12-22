@@ -848,6 +848,18 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Composer_MayHaveBeenSent" xml:space="preserve">
     <value>La connexion a été coupée pendant l'envoi : ce message est peut-être parti. Regardez dans Envoyés, ou demandez à votre correspondant, avant de l'envoyer de nouveau.</value>
   </data>
+  <data name="Composer_Quoted" xml:space="preserve">
+    <value>Le message d'origine sera ajouté sous votre texte, avec sa mise en forme et ses images. {0}</value>
+  </data>
+  <data name="Composer_QuotedOptions" xml:space="preserve">
+    <value>Message d'origine</value>
+  </data>
+  <data name="Composer_QuoteAsText" xml:space="preserve">
+    <value>Le mettre dans le texte, modifiable (sans mise en forme)</value>
+  </data>
+  <data name="Composer_RemoveQuoted" xml:space="preserve">
+    <value>Ne pas l'ajouter</value>
+  </data>
   <data name="Passphrase_Title" xml:space="preserve">
     <value>Phrase de passe OpenPGP</value>
   </data>

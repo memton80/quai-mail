@@ -578,6 +578,9 @@ internal static class SmokeTest
         // Transfert : les pièces jointes suivent.
         Check(await WithTimeout(composer.ForwardAsync(reader.Content!, account), "transfert"), "transfert non préparé");
         Check(composer is { Subject: "TR: Votre facture de novembre", To: "" } && composer.Attachments.Count == 2, $"transfert : « {composer.Subject} », {composer.Attachments.Count} pièce(s) jointe(s)");
+        Check(composer.HasQuoted && !composer.Draft!.Quoted!.Html.Contains("<script", StringComparison.OrdinalIgnoreCase) && composer.Draft.Attachments.Count(a => a.ContentId == "logo@example.org") == 1, "transfert sans mise en forme, sans son image, ou non nettoyé");
+        await Task.Delay(600);
+        await CaptureAsync(hwnd, directory, "13-transfert.png", report);
         await DiscardAsync(composer, dialogs);
         Check(mail.Sent.Count == 0, "rien ne doit être envoyé sans le bouton Envoyer");
         report.Add("Réponse et transfert : préparés (destinataire, objet, citation, pièces jointes), supprimés sans rien envoyer");

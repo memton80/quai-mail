@@ -104,7 +104,8 @@ public sealed class DraftStore
     /// Joint un fichier au brouillon : son contenu est copié d'un bloc dans le dossier du brouillon (le brouillon ne
     /// dépend plus du fichier d'origine, qui peut être déplacé ou effacé).
     /// </summary>
-    public async Task<DraftAttachment> AddAttachmentAsync(Draft draft, string fileName, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken = default)
+    /// <param name="contentId">Image du texte (<c>cid:</c>) plutôt que pièce jointe.</param>
+    public async Task<DraftAttachment> AddAttachmentAsync(Draft draft, string fileName, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken = default, string? contentId = null)
     {
         ArgumentNullException.ThrowIfNull(draft);
         if (!Draft.IsValidId(draft.Id))
@@ -117,7 +118,7 @@ public sealed class DraftStore
         var stored = Guid.NewGuid().ToString("N");
         var path = Path.Combine(files, stored);
         await AtomicFile.WriteAsync(path, write, cancellationToken).ConfigureAwait(false);
-        var attachment = new DraftAttachment(Reading.AttachmentRules.SafeFileName(fileName), stored, new FileInfo(path).Length);
+        var attachment = new DraftAttachment(Reading.AttachmentRules.SafeFileName(fileName), stored, new FileInfo(path).Length) { ContentId = contentId };
         draft.Attachments.Add(attachment);
         return attachment;
     }

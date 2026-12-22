@@ -13,7 +13,18 @@ public enum DraftKind
 
 /// <summary>Pièce jointe d'un brouillon : copiée dans le dossier du brouillon (rien ne dépend du fichier d'origine).</summary>
 /// <param name="StoredName">Nom du fichier dans <c>drafts/&lt;id&gt;.files</c> (fabriqué par Quai Mail).</param>
-public sealed record DraftAttachment(string FileName, string StoredName, long Size);
+public sealed record DraftAttachment(string FileName, string StoredName, long Size)
+{
+    /// <summary>Image montrée dans le texte (<c>cid:</c>), et non pièce jointe : son identifiant, sans chevrons.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ContentId { get; init; }
+}
+
+/// <summary>Mail transféré avec sa mise en forme, ajouté sous le texte écrit par l'utilisateur.</summary>
+/// <param name="Header">« De : …, Date : … » (une information par ligne).</param>
+/// <param name="Html">Corps HTML nettoyé ; ses images jointes sont dans les pièces du brouillon.</param>
+/// <param name="Text">Le même corps en texte brut.</param>
+public sealed record QuotedMail(string Header, string Html, string Text);
 
 /// <summary>
 /// Message en cours d'écriture, enregistré en local (<c>drafts/&lt;id&gt;.json</c>, pièces jointes dans
@@ -47,6 +58,10 @@ public sealed class Draft
 
     public List<DraftAttachment> Attachments { get; set; } = [];
 
+    /// <summary>Mail transféré avec sa mise en forme (<c>null</c> : aucun, ou repris en texte dans le corps).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public QuotedMail? Quoted { get; set; }
+
     /// <summary>Signer avec OpenPGP à l'envoi ; <c>null</c> = selon qu'une clé existe pour l'adresse d'envoi.</summary>
     public bool? Sign { get; set; }
 
@@ -73,6 +88,7 @@ public sealed class Draft
         && string.IsNullOrWhiteSpace(Bcc)
         && string.IsNullOrWhiteSpace(Subject)
         && string.IsNullOrWhiteSpace(Body)
+        && Quoted is null
         && Attachments.Count == 0;
 
     public static string NewId() => Guid.NewGuid().ToString("N");
