@@ -132,7 +132,7 @@ internal static class AppServices
             services.AddSingleton<ILauncher, Launcher>();
         }
 
-        services.AddSingleton(provider => new ReaderViewModel(
+        static ReaderViewModel CreateReader(IServiceProvider provider) => new(
             provider.GetRequiredService<IMailService>(),
             provider.GetRequiredService<ISettingsService>(),
             provider.GetRequiredService<IDialogService>(),
@@ -144,7 +144,12 @@ internal static class AppServices
             provider.GetRequiredService<MailCache>(),
             provider.GetRequiredService<IAttachmentSafety>(),
             provider.GetRequiredService<TrustedSenders>(),
-            provider.GetRequiredService<SignatureChecker>()));
+            provider.GetRequiredService<SignatureChecker>());
+
+        // Le volet de lecture, et un view-model de plus par mail ouvert dans sa propre fenêtre.
+        services.AddSingleton(CreateReader);
+        services.AddSingleton<Func<ReaderViewModel>>(provider => () => CreateReader(provider));
+
         // Signature OpenPGP : trousseau de Quai Mail (clés importées), phrases de passe en mémoire seulement.
         services.AddSingleton(provider => new PgpKeyStore(paths, provider.GetService<ILogger<PgpKeyStore>>()));
         // GnuPG (Kleopatra) de l'ordinateur, pour copier ses clés dans Quai Mail ; jamais pendant les tests de fumée.

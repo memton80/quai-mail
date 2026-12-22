@@ -9,8 +9,7 @@ namespace QuaiMail.App.Services;
 internal sealed class ThemeService
 {
     private readonly ISettingsService _settings;
-    private Window? _window;
-    private FrameworkElement? _root;
+    private readonly List<(Window Window, FrameworkElement Root)> _windows = [];
 
     public ThemeService(ISettingsService settings)
     {
@@ -19,27 +18,27 @@ internal sealed class ThemeService
 
     public void Attach(Window window, FrameworkElement root)
     {
-        _window = window;
-        _root = root;
-        Apply();
-        _settings.Changed += (_, _) => root.DispatcherQueue.TryEnqueue(Apply);
-    }
-
-    private void Apply()
-    {
-        if (_window is null || _root is null)
+        if (_windows.Count == 0)
         {
-            return;
+            // La première est la fenêtre principale : elle vit autant que l'application.
+            _settings.Changed += (_, _) => root.DispatcherQueue.TryEnqueue(() => _windows.ForEach(w => Apply(w.Window, w.Root)));
         }
 
+        _windows.Add((window, root));
+        window.Closed += (_, _) => _windows.RemoveAll(w => ReferenceEquals(w.Window, window));
+        Apply(window, root);
+    }
+
+    private void Apply(Window window, FrameworkElement root)
+    {
         var theme = _settings.Current.Theme;
-        _root.RequestedTheme = theme switch
+        root.RequestedTheme = theme switch
         {
             AppTheme.Light => ElementTheme.Light,
             AppTheme.Dark => ElementTheme.Dark,
             _ => ElementTheme.Default,
         };
-        _window.AppWindow.TitleBar.PreferredTheme = theme switch
+        window.AppWindow.TitleBar.PreferredTheme = theme switch
         {
             AppTheme.Light => TitleBarTheme.Light,
             AppTheme.Dark => TitleBarTheme.Dark,

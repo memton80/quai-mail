@@ -88,7 +88,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         EncryptionMessage = string.Empty;
         if (trusted is not null)
         {
-            trusted.Changed += (_, _) => OnTrustChanged();
+            trusted.Changed += OnTrustChanged;
         }
     }
 
@@ -133,6 +133,19 @@ public sealed partial class ReaderViewModel : ObservableObject
 
     /// <summary>UID du mail affiché.</summary>
     public uint? Uid => _header?.Uid;
+
+    /// <summary>En-tête du mail affiché.</summary>
+    internal MessageHeader? Header => _header;
+
+    /// <summary>Fenêtre de mail refermée : plus rien ne tient ce view-model (celui du volet de lecture vit autant que Quai Mail).</summary>
+    public void Detach()
+    {
+        Clear();
+        if (_trusted is not null)
+        {
+            _trusted.Changed -= OnTrustChanged;
+        }
+    }
 
     /// <summary>Mail affiché (pour servir ses images jointes à la WebView2, et y répondre).</summary>
     public MessageContent? Content
@@ -920,7 +933,7 @@ public sealed partial class ReaderViewModel : ObservableObject
     }
 
     /// <summary>Liste des expéditeurs sûrs changée (ici ou dans les Réglages) : le mail affiché est réévalué.</summary>
-    private void OnTrustChanged()
+    private void OnTrustChanged(object? sender, EventArgs e)
     {
         if (Content is null)
         {

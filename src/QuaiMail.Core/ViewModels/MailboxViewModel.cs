@@ -83,7 +83,7 @@ public sealed partial class MailboxViewModel : ObservableObject
                 OnMessageSelected(Messages.SelectedMessage);
             }
         };
-        Reader.HeaderChanged += (_, change) => OnHeaderChanged(change);
+        Follow(Reader);
         Reader.IsCovered = _shell.ShowsDraft;
         _shell.PropertyChanged += (_, e) =>
         {
@@ -92,6 +92,45 @@ public sealed partial class MailboxViewModel : ObservableObject
                 Reader.IsCovered = _shell.ShowsDraft;
             }
         };
+    }
+
+    private readonly List<ReaderViewModel> _readers = [];
+
+    /// <summary>Volet de lecture, ou mail ouvert dans sa propre fenêtre : lu et étoile suivent, dans les deux sens.</summary>
+    public void Follow(ReaderViewModel reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        _readers.Add(reader);
+        reader.HeaderChanged += OnHeaderChanged;
+    }
+
+    /// <summary>Fenêtre de mail refermée.</summary>
+    public void Unfollow(ReaderViewModel reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        _readers.Remove(reader);
+        reader.HeaderChanged -= OnHeaderChanged;
+    }
+
+    /// <summary>Des mails ont quitté leur dossier (supprimés, déplacés, ici ou ailleurs) : leur fenêtre, s'ils en ont une, se ferme.</summary>
+    public event EventHandler<IReadOnlyList<MessageItemViewModel>>? MessagesGone;
+
+    /// <summary>Le mail montré par ce volet ou cette fenêtre, qu'il soit ou non dans la liste affichée.</summary>
+    public MessageItemViewModel? RowOf(ReaderViewModel reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        return reader is { HasMessage: true, Account.Id: { } accountId, Folder: { } folder, Header: { } header }
+            ? Messages.Find(accountId, folder, header.Uid) ?? new MessageItemViewModel(accountId, folder, header, _strings.Get("Draft_NoSubject"), _time.GetUtcNow())
+            : null;
+    }
+
+    /// <summary>Lu ou étoile changé hors de la lecture : le mail affiché suit, et celui d'une fenêtre aussi.</summary>
+    private void SyncReaders(string accountId, string folder, MessageHeader header)
+    {
+        foreach (var reader in _readers)
+        {
+            reader.SyncHeader(accountId, folder, header);
+        }
     }
 
     /// <summary>Lignes affichées : la boîte unifiée, chaque compte, et les dossiers des comptes dépliés.</summary>
@@ -340,6 +379,19 @@ public sealed partial class MailboxViewModel : ObservableObject
     /// <summary>Le mail ouvert suit la liste relue : lu / étoile à jour, ou fermé s'il a été supprimé depuis un autre appareil.</summary>
     private void FollowServer(IReadOnlyList<MessageItemViewModel> gone)
     {
+        if (gone.Count > 0)
+        {
+            MessagesGone?.Invoke(this, gone);
+        }
+
+        foreach (var window in _readers.Where(r => !ReferenceEquals(r, Reader)))
+        {
+            if (window is { Account.Id: { } shownAccount, Folder: { } shownFolder, Uid: { } shownUid } && Messages.Find(shownAccount, shownFolder, shownUid) is { } shown)
+            {
+                window.SyncHeader(shownAccount, shownFolder, shown.Header);
+            }
+        }
+
         if (Reader is not { HasMessage: true, Account.Id: { } accountId, Folder: { } folder, Uid: { } uid })
         {
             return;
@@ -718,8 +770,13 @@ public sealed partial class MailboxViewModel : ObservableObject
     }
 
     /// <summary>Lu / non lu changé : ligne de la liste, cache et compteur du dossier.</summary>
-    private void OnHeaderChanged(MessageChange change)
+    private void OnHeaderChanged(object? sender, MessageChange change)
     {
+        foreach (var other in _readers.Where(r => !ReferenceEquals(r, sender)))
+        {
+            other.SyncHeader(change.AccountId, change.Folder, change.Header);
+        }
+
         if (Messages.UpdateHeader(change.AccountId, change.Folder, change.Header) is not { } previous || previous.IsRead == change.Header.IsRead)
         {
             return;
@@ -1218,7 +1275,7 @@ public sealed partial class MailboxViewModel : ObservableObject
                 Messages.UpdateHeaders(account.Id, folder, headers);
                 foreach (var header in headers)
                 {
-                    Reader.SyncHeader(account.Id, folder, header);
+                    SyncReaders(account.Id, folder, header);
                 }
 
                 SetUnread(account.Id, folder, 0);
@@ -1335,7 +1392,7 @@ public sealed partial class MailboxViewModel : ObservableObject
 
             foreach (var header in headers)
             {
-                Reader.SyncHeader(account.Id, folder, header);
+                SyncReaders(account.Id, folder, header);
             }
 
             changed += items.Count;
@@ -1368,7 +1425,7 @@ public sealed partial class MailboxViewModel : ObservableObject
             Messages.UpdateHeaders(account.Id, folder, headers);
             foreach (var header in headers)
             {
-                Reader.SyncHeader(account.Id, folder, header);
+                SyncReaders(account.Id, folder, header);
             }
 
             changed += items.Count;
@@ -1405,6 +1462,7 @@ public sealed partial class MailboxViewModel : ObservableObject
         }
 
         Messages.Remove(items);
+        MessagesGone?.Invoke(this, items);
     }
 
     private bool CanRefresh() => !IsRefreshing;

@@ -78,6 +78,23 @@ public sealed partial class MainWindow : Window
         ApplyPaneMode();
         Mailbox.Reader.Compose = Composer.NewFromLinkAsync;
         Mailbox.Reader.Contacts = _services.GetRequiredService<Core.Contacts.ContactBook>();
+        ReaderPane.WindowRequested += async (_, _) =>
+        {
+            if (Mailbox.RowOf(Mailbox.Reader) is { } message)
+            {
+                await ActAsync(() => OpenInWindowAsync(message), "Fenêtre de mail impossible à ouvrir");
+            }
+        };
+        Mailbox.MessagesGone += (_, gone) =>
+        {
+            foreach (var message in gone)
+            {
+                if (_messageWindows.TryGetValue((message.AccountId, message.Folder, message.Uid), out var window))
+                {
+                    window.Close();
+                }
+            }
+        };
         Composer.Closed += OnMessageClosed;
         Composer.OriginalAnswered += (_, mail) => Mailbox.OnAnswered(mail);
         Outbox.Sent += OnMessageClosed;
@@ -195,6 +212,7 @@ public sealed partial class MainWindow : Window
         {
             if (e.WindowActivationState != WindowActivationState.Deactivated)
             {
+                UseForDialogs(RootGrid, AppWindow);
                 _ = SynchronizeAsync(() => Mailbox.SynchronizeIfOlderThanAsync(TimeSpan.FromMinutes(2)));
             }
         };
@@ -245,6 +263,11 @@ public sealed partial class MainWindow : Window
         }
 
         SavePlacement();
+        foreach (var window in _messageWindows.Values.ToList())
+        {
+            window.Close();
+        }
+
         _leaving = true;
         try
         {
@@ -255,6 +278,66 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             _logger.LogWarning("Fermeture de la fenêtre ({Error})", ex.GetType().Name);
+        }
+    }
+
+    /// <summary>Mails ouverts dans leur propre fenêtre.</summary>
+    private readonly Dictionary<(string AccountId, string Folder, uint Uid), Views.MessageWindow> _messageWindows = [];
+
+    /// <summary>Nombre de fenêtres de mail ouvertes (test de fumée).</summary>
+    internal int MessageWindowCount => _messageWindows.Count;
+
+    /// <summary>Ouvre un mail dans sa propre fenêtre (déjà ouverte : elle revient devant).</summary>
+    internal async Task<Views.MessageWindow?> OpenInWindowAsync(MessageItemViewModel message)
+    {
+        var key = (message.AccountId, message.Folder, message.Uid);
+        if (_messageWindows.TryGetValue(key, out var open))
+        {
+            open.Activate();
+            return open;
+        }
+
+        if (_services.GetRequiredService<AccountStore>().Find(message.AccountId) is not { } account)
+        {
+            return null;
+        }
+
+        var reader = _services.GetRequiredService<Func<ReaderViewModel>>()();
+        reader.Contacts = Mailbox.Reader.Contacts;
+        reader.Compose = async (link, accountId) =>
+        {
+            Activate();
+            return await Composer.NewFromLinkAsync(link, accountId);
+        };
+        var window = _messageWindows[key] = new Views.MessageWindow(reader, _services);
+        Mailbox.Follow(reader);
+        window.Reader.ComposerOpened += (_, _) => Activate();
+        window.Activated += (_, e) =>
+        {
+            if (e.WindowActivationState != WindowActivationState.Deactivated)
+            {
+                UseForDialogs(window.Root, window.AppWindow);
+            }
+        };
+        window.Closed += (_, _) =>
+        {
+            _messageWindows.Remove(key);
+            UseForDialogs(RootGrid, AppWindow);
+            Mailbox.Unfollow(reader);
+            reader.Detach();
+        };
+        window.Activate();
+        await reader.ShowAsync(account, message.Folder, message.Header);
+        return window;
+    }
+
+    /// <summary>Questions et sélecteurs de fichiers s'affichent dans la fenêtre où l'on travaille.</summary>
+    private void UseForDialogs(FrameworkElement root, AppWindow window)
+    {
+        if (!_leaving)
+        {
+            _dialogs.Root = root;
+            _services.GetRequiredService<FileDialogs>().WindowId = window.Id;
         }
     }
 
@@ -1374,21 +1457,29 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>Double-clic sur un mail du dossier Brouillons : reprendre l'écriture.</summary>
+    /// <summary>Double-clic sur un mail : dans sa propre fenêtre ; sur un brouillon : reprendre l'écriture.</summary>
     private async void OnMessageDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         try
         {
-            if ((e.OriginalSource as FrameworkElement)?.DataContext is MessageItemViewModel message && !IsInButton(e.OriginalSource) && Mailbox.IsDraft(message)
-                && _services.GetRequiredService<AccountStore>().Find(message.AccountId) is { } account)
+            if ((e.OriginalSource as FrameworkElement)?.DataContext is not MessageItemViewModel message || IsInButton(e.OriginalSource))
             {
-                e.Handled = true;
+                return;
+            }
+
+            e.Handled = true;
+            if (!Mailbox.IsDraft(message))
+            {
+                await OpenInWindowAsync(message);
+            }
+            else if (_services.GetRequiredService<AccountStore>().Find(message.AccountId) is { } account)
+            {
                 await Composer.ResumeFromServerAsync(account, message.Folder, message.Uid);
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Brouillon du serveur non repris");
+            _logger.LogError(ex, "Mail non ouvert");
         }
     }
 

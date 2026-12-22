@@ -143,6 +143,14 @@
                         </AppBarButton.Icon>
                     </AppBarButton>
                     <AppBarSeparator />
+                    <AppBarButton
+                        Click="OnOpenWindowClick"
+                        Label="{l:Str Key=Reader_OpenWindow}"
+                        Visibility="{x:Bind ui:UiHelpers.CollapsedIf(IsDetached)}">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE8A7;" />
+                        </AppBarButton.Icon>
+                    </AppBarButton>
                     <AppBarButton Command="{x:Bind Reader.ExportCommand}" Label="{l:Str Key=Reader_Export}">
                         <AppBarButton.Icon>
                             <FontIcon Glyph="&#xE792;" />

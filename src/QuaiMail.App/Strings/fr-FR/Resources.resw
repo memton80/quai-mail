@@ -686,6 +686,9 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Reader_FindUnavailable" xml:space="preserve">
     <value>Indisponible</value>
   </data>
+  <data name="Reader_OpenWindow" xml:space="preserve">
+    <value>Ouvrir dans une fenêtre</value>
+  </data>
   <data name="Composer_Send" xml:space="preserve">
     <value>Envoyer</value>
   </data>

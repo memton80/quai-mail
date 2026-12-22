@@ -524,6 +524,20 @@ internal static class SmokeTest
         view.CloseFind();
         report.Add($"Recherche dans le mail : « facture » trouvé {matches} fois");
 
+        // Un mail dans sa propre fenêtre : même lecture verrouillée ; le volet ne bouge pas ; refermée, tout continue.
+        var other = messages.Messages.First(m => m.Uid == 113);
+        var detached = await WithTimeout(window.OpenInWindowAsync(other), "fenêtre de mail") ?? throw new InvalidOperationException("Fenêtre de mail non ouverte.");
+        await WaitForAsync(() => detached.Reader.LoadedPage is not null && detached.Reader.Reader.Content?.Uid == 113, "mail affiché dans sa fenêtre");
+        Check(detached.Reader.Settings is { IsScriptEnabled: false, AreDevToolsEnabled: false } && other.IsRead, "fenêtre de mail non verrouillée, ou mail resté non lu");
+        Check(reader.Uid == SmokeMailService.TrappedUid && window.MessageWindowCount == 1, "le volet de lecture a changé");
+        await Task.Delay(800);
+        await CaptureAsync(WinRT.Interop.WindowNative.GetWindowHandle(detached), directory, "12-fenetre-de-mail.png", report);
+        detached.Close();
+        await WaitForAsync(() => window.MessageWindowCount == 0, "fenêtre de mail refermée");
+        await Task.Delay(300);
+        Check(view.IsReady, "volet de lecture arrêté avec la fenêtre de mail");
+        report.Add("Mail dans sa propre fenêtre : affiché, verrouillé, refermé");
+
         // Expéditeur sûr : « Faire confiance » depuis un mail ordinaire, puis retiré dans les Réglages.
         var trusted = services.GetRequiredService<TrustedSenders>();
         var ordinary = messages.Messages.First(m => m.Uid != SmokeMailService.TrappedUid);

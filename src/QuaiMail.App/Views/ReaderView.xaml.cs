@@ -32,10 +32,18 @@ public sealed partial class ReaderView : UserControl
     private string? _expectedPage;
     private bool _initializing;
 
+    /// <summary>Volet de lecture de la fenêtre principale.</summary>
     public ReaderView()
+        : this(App.Current.Services.GetRequiredService<ReaderViewModel>(), isDetached: false)
+    {
+    }
+
+    /// <param name="isDetached">Lecture dans une fenêtre à part.</param>
+    internal ReaderView(ReaderViewModel reader, bool isDetached)
     {
         var services = App.Current.Services;
-        Reader = services.GetRequiredService<ReaderViewModel>();
+        Reader = reader;
+        IsDetached = isDetached;
         _logger = services.GetRequiredService<ILogger<ReaderView>>();
         _dataFolder = services.GetRequiredService<AppPaths>().WebViewDirectory;
         InitializeComponent();
@@ -246,6 +254,40 @@ public sealed partial class ReaderView : UserControl
 
     public ReaderViewModel Reader { get; }
 
+    /// <summary>Lecture dans une fenêtre à part, et non dans le volet de la fenêtre principale.</summary>
+    internal bool IsDetached { get; }
+
+    /// <summary>Réponse ou transfert ouvert : la rédaction est dans la fenêtre principale, qui doit revenir devant.</summary>
+    internal event EventHandler? ComposerOpened;
+
+    /// <summary>« Ouvrir dans une fenêtre ».</summary>
+    internal event EventHandler? WindowRequested;
+
+    private void OnOpenWindowClick(object sender, RoutedEventArgs e) => WindowRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>
+    /// Le moteur WebView2, partagé par le volet de lecture et les fenêtres de mail : un seul dossier de données, vidé avant sa
+    /// création et à la fermeture de Quai Mail.
+    /// </summary>
+    private static Task<CoreWebView2Environment>? _shared;
+
+    private Task<CoreWebView2Environment> SharedEnvironmentAsync()
+    {
+        if (_shared is null or { IsFaulted: true } or { IsCanceled: true })
+        {
+            ClearDataFolder();
+            var options = new CoreWebView2EnvironmentOptions
+            {
+                AllowSingleSignOnUsingOSPrimaryAccount = false,
+                AreBrowserExtensionsEnabled = false,
+                IsCustomCrashReportingEnabled = true,
+            };
+            _shared = CoreWebView2Environment.CreateWithOptionsAsync(string.Empty, _dataFolder, options).AsTask();
+        }
+
+        return _shared;
+    }
+
     /// <summary>WebView2 prête (moteur trouvé, réglages verrouillés).</summary>
     public bool IsReady => Body.CoreWebView2 is not null && !_initializing;
 
@@ -281,7 +323,10 @@ public sealed partial class ReaderView : UserControl
             // Déjà fermée.
         }
 
-        ClearDataFolder();
+        if (!IsDetached)
+        {
+            ClearDataFolder();
+        }
     }
 
     /// <summary>Test de fumée : demande une navigation vers une adresse quelconque (elle doit être annulée).</summary>
@@ -309,14 +354,7 @@ public sealed partial class ReaderView : UserControl
                 return;
             }
 
-            ClearDataFolder();
-            var options = new CoreWebView2EnvironmentOptions
-            {
-                AllowSingleSignOnUsingOSPrimaryAccount = false,
-                AreBrowserExtensionsEnabled = false,
-                IsCustomCrashReportingEnabled = true,
-            };
-            var environment = await CoreWebView2Environment.CreateWithOptionsAsync(string.Empty, _dataFolder, options);
+            var environment = await SharedEnvironmentAsync();
             await Body.EnsureCoreWebView2Async(environment);
             Lock(Body.CoreWebView2!, environment);
             _logger.LogInformation("Lecture : WebView2 {Version} prête, verrouillée", environment.BrowserVersionString);
@@ -589,7 +627,7 @@ public sealed partial class ReaderView : UserControl
         try
         {
             var mailbox = App.Current.Services.GetRequiredService<MailboxViewModel>();
-            if (mailbox.Messages.SelectedMessage is { } message && message.Uid == Reader.Uid)
+            if (mailbox.RowOf(Reader) is { } message)
             {
                 await action(mailbox, message);
             }
@@ -631,7 +669,10 @@ public sealed partial class ReaderView : UserControl
         {
             if (CanAct && Reader.Account is not null)
             {
-                await action(App.Current.Services.GetRequiredService<ComposerViewModel>());
+                if (await action(App.Current.Services.GetRequiredService<ComposerViewModel>()))
+                {
+                    ComposerOpened?.Invoke(this, EventArgs.Empty);
+                }
             }
         }
         catch (Exception ex)
