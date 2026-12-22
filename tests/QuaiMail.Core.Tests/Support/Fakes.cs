@@ -74,6 +74,15 @@ public sealed class FakeDialogService : QuaiMail.Core.Services.IDialogService
         return Task.FromResult(DraftAnswers.Count > 0 ? DraftAnswers.Dequeue() : QuaiMail.Core.Services.DraftChoice.Cancel);
     }
 
+    /// <summary>Longs textes montrés (en-têtes d'un mail).</summary>
+    public List<(string Title, string Text)> ShownTexts { get; } = [];
+
+    public Task ShowTextAsync(string title, string text)
+    {
+        ShownTexts.Add((title, text));
+        return Task.CompletedTask;
+    }
+
     /// <summary>Textes saisis à l'avance (<c>null</c> = Annuler), et ce qui a été demandé.</summary>
     public Queue<string?> Texts { get; } = new();
 

@@ -44,6 +44,18 @@ public sealed partial class MailViewModelsTests
     }
 
     [Fact]
+    public async Task The_complete_headers_are_shown_as_received_without_the_body()
+    {
+        var reader = await ShowAsync(Raw("Received: from a by b;\n\tTue, 1 Dec 2026 08:00:00 +0000\nAuthentication-Results: mx.example.org; dkim=pass\nFrom: lea@example.org\nSubject: =?utf-8?Q?=C3=89t=C3=A9?=\nContent-Type: text/plain\n\nLe corps.\n"));
+
+        await reader.ShowHeadersAsync();
+
+        var (title, text) = Assert.Single(_dialogs.ShownTexts);
+        Assert.Equal("Reader_Headers", title);
+        Assert.Equal("Received: from a by b;\r\n\tTue, 1 Dec 2026 08:00:00 +0000\r\nAuthentication-Results: mx.example.org; dkim=pass\r\nFrom: lea@example.org\r\nSubject: =?utf-8?Q?=C3=89t=C3=A9?=\r\nContent-Type: text/plain", text);
+    }
+
+    [Fact]
     public async Task An_exported_mail_without_subject_still_has_a_name()
     {
         var reader = await ShowAsync(Raw("From: lea@example.org\n\nBonjour.\n"));

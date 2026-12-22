@@ -202,6 +202,14 @@ public sealed class MessageContent
     public Task WriteMessageAsync(Stream destination, CancellationToken cancellationToken = default) =>
         _message.WriteToAsync(AsReceived, destination, cancellationToken);
 
+    /// <summary>En-têtes complets, tels que reçus : serveurs traversés, contrôles d'authentification, logiciel d'envoi…</summary>
+    public string RawHeaders()
+    {
+        using var buffer = new MemoryStream();
+        _message.WriteTo(AsReceived, buffer, headersOnly: true);
+        return System.Text.Encoding.UTF8.GetString(buffer.ToArray()).TrimEnd();
+    }
+
     private static FormatOptions CreateAsReceived()
     {
         var options = FormatOptions.Default.Clone();

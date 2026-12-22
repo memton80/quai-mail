@@ -18,6 +18,9 @@
   <data name="Common_Close" xml:space="preserve">
     <value>Fermer</value>
   </data>
+  <data name="Common_Copy" xml:space="preserve">
+    <value>Copier</value>
+  </data>
   <data name="App_Title" xml:space="preserve">
     <value>Quai Mail</value>
   </data>
@@ -643,6 +646,12 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="Reader_Exported" xml:space="preserve">
     <value>Mail enregistré : {0}</value>
+  </data>
+  <data name="Reader_ShowHeaders" xml:space="preserve">
+    <value>En-têtes complets…</value>
+  </data>
+  <data name="Reader_Headers" xml:space="preserve">
+    <value>En-têtes complets</value>
   </data>
   <data name="Composer_Send" xml:space="preserve">
     <value>Envoyer</value>

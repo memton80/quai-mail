@@ -491,6 +491,13 @@ internal static class SmokeTest
         var eml = await WithTimeout(reader.ExportAsync(), "mail enregistré en .eml");
         Check(eml is not null && File.ReadAllText(eml).Contains("Authentication-Results: mx.example.org", StringComparison.Ordinal), $"mail non enregistré : {eml}");
         report.Add("Mail enregistré en .eml, tel que reçu");
+        var headers = reader.ShowHeadersAsync();
+        await WaitForAsync(() => dialogs.Current is { Content: TextBox }, "en-têtes complets");
+        Check(((TextBox)dialogs.Current!.Content).Text.Contains("dmarc=fail", StringComparison.Ordinal), "en-têtes incomplets");
+        await Task.Delay(500);
+        await CaptureAsync(hwnd, directory, "12-en-tetes.png", report);
+        dialogs.Choose(ContentDialogResult.None);
+        await WithTimeout(headers, "en-têtes refermés");
 
         // Expéditeur sûr : « Faire confiance » depuis un mail ordinaire, puis retiré dans les Réglages.
         var trusted = services.GetRequiredService<TrustedSenders>();

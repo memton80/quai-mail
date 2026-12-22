@@ -32,6 +32,9 @@ public interface IDialogService
     /// <param name="retry">La phrase précédente a été refusée.</param>
     Task<string?> AskPassphraseAsync(string key, bool retry);
 
+    /// <summary>Un long texte technique à lire et à copier (en-têtes d'un mail).</summary>
+    Task ShowTextAsync(string title, string text);
+
     /// <summary>Un texte court (nom de dossier…), <c>null</c> si l'utilisateur annule.</summary>
     Task<string?> AskTextAsync(string title, string label, string initial, string confirmText);
 }

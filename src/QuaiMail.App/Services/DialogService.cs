@@ -91,6 +91,26 @@ internal sealed class DialogService : IDialogService
             return passphrase;
         });
 
+    public Task ShowTextAsync(string title, string text) =>
+        OnUiAsync(async () =>
+        {
+            var dialog = new ContentDialog
+            {
+                Title = title,
+                Content = new TextBox { Text = text, Style = (Style)Application.Current.Resources["RawTextBoxStyle"] },
+                PrimaryButtonText = Loc.Get("Common_Copy"),
+                CloseButtonText = Loc.Get("Common_Close"),
+                DefaultButton = ContentDialogButton.Close,
+            };
+            dialog.Resources["ContentDialogMaxWidth"] = 860.0;
+            if (await ShowAsync(dialog) == ContentDialogResult.Primary)
+            {
+                new ClipboardService().SetText(text);
+            }
+
+            return true;
+        });
+
     public Task<string?> AskTextAsync(string title, string label, string initial, string confirmText) =>
         OnUiAsync(async () =>
         {

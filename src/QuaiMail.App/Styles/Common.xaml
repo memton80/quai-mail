@@ -543,6 +543,19 @@
         <Setter Property="MaxHeight" Value="160" />
     </Style>
 
+    <!-- Texte technique à lire et à copier (en-têtes complets d'un mail). -->
+    <Style x:Key="RawTextBoxStyle" TargetType="TextBox">
+        <Setter Property="AcceptsReturn" Value="True" />
+        <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="IsReadOnly" Value="True" />
+        <Setter Property="IsSpellCheckEnabled" Value="False" />
+        <Setter Property="MaxHeight" Value="420" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+    </Style>
+
     <Style x:Key="PortBoxStyle" TargetType="NumberBox">
         <Setter Property="Width" Value="96" />
         <Setter Property="Minimum" Value="1" />

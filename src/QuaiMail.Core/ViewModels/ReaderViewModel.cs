@@ -520,6 +520,11 @@ public sealed partial class ReaderViewModel : ObservableObject
         return path;
     }
 
+    /// <summary>« En-têtes complets » du mail affiché.</summary>
+    [RelayCommand]
+    public Task ShowHeadersAsync() =>
+        Content is { } content ? _dialogs.ShowTextAsync(_strings.Get("Reader_Headers"), content.RawHeaders()) : Task.CompletedTask;
+
     /// <summary>Demande où enregistrer un fichier, puis l'écrit. Un échec est toujours dit ; un fichier bloqué par Windows est retiré.</summary>
     /// <returns>Le chemin du fichier, <c>null</c> s'il n'a pas été enregistré.</returns>
     private async Task<string?> SaveAsync(string fileName, long? size, Func<Stream, CancellationToken, Task> write)
