@@ -37,6 +37,27 @@ public sealed partial class MailViewModelsTests
     }
 
     [Fact]
+    public async Task Mails_can_only_be_dropped_on_another_folder_of_their_account()
+    {
+        var (mailbox, account) = await OpenInboxAsync();
+        var bob = AddAccount("bob@example.org");
+        _mail.Folders[account.Id].AddRange([new MailFolderInfo("Projets", "Projets", 0, FolderRole.None, true, 0, 0), new MailFolderInfo("Boîte", "Boîte", 0, FolderRole.None, false, 0, 0)]);
+        _mail.Folders[bob.Id] = [new MailFolderInfo("Projets", "Projets", 0, FolderRole.None, true, 0, 0)];
+        await mailbox.RefreshAsync();
+        var mails = mailbox.Messages.Messages.Take(2).ToList();
+        bool Accepts(Func<QuaiMail.Core.ViewModels.NavItemViewModel, bool> line) => mailbox.CanDrop(mails, mailbox.Items.Single(line));
+
+        Assert.True(Accepts(i => i.AccountId == account.Id && i.Folder?.FullName == "Projets"));
+        Assert.False(Accepts(i => i.AccountId == account.Id && i.Folder?.FullName == "INBOX"));
+        Assert.False(Accepts(i => i.AccountId == account.Id && i.Folder?.FullName == "Boîte"));
+        Assert.False(Accepts(i => i.AccountId == account.Id && i.IsAccount));
+        Assert.False(Accepts(i => i.AccountId == bob.Id && i.Folder?.FullName == "Projets"));
+        Assert.False(Accepts(i => i.IsUnified));
+        Assert.False(mailbox.CanDrop([], mailbox.Items.First(i => i.Folder?.FullName == "Projets")));
+        Assert.False(mailbox.CanDrop(mails, null));
+    }
+
+    [Fact]
     public async Task What_cannot_be_put_back_is_said()
     {
         var (mailbox, account) = await OpenInboxAsync();

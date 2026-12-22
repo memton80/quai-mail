@@ -1016,6 +1016,45 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>Mails en train d'être glissés vers un dossier. Rien n'est donné aux autres logiciels.</summary>
+    private IReadOnlyList<MessageItemViewModel> _dragged = [];
+
+    private void OnMessagesDragStarting(object sender, DragItemsStartingEventArgs e)
+    {
+        _dragged = [.. e.Items.OfType<MessageItemViewModel>()];
+        e.Cancel = _dragged.Count == 0;
+        e.Data.RequestedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Move;
+    }
+
+    private void OnNavDragOver(object sender, DragEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is NavItemViewModel item && Mailbox.CanDrop(_dragged, item))
+        {
+            e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Move;
+            e.DragUIOverride.Caption = Loc.Format("Messages_DropCaption", item.Title);
+            e.Handled = true;
+        }
+    }
+
+    private async void OnNavDrop(object sender, DragEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is NavItemViewModel item)
+        {
+            e.Handled = true;
+            await DropOnFolderAsync(item, _dragged);
+        }
+    }
+
+    /// <summary>Mails déposés sur un dossier (glisser-déposer, test de fumée).</summary>
+    internal async Task DropOnFolderAsync(NavItemViewModel folder, IReadOnlyList<MessageItemViewModel> messages)
+    {
+        _dragged = [];
+        if (Mailbox.CanDrop(messages, folder))
+        {
+            await ActAsync(() => Mailbox.MoveAsync(messages, folder), "Déplacement impossible");
+        }
+    }
+
     /// <summary>Clic sur l'étoile d'un mail : ce mail-là seulement, sans l'ouvrir.</summary>
     private async void OnStarClick(object sender, RoutedEventArgs e)
     {

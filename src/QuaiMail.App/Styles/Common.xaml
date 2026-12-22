@@ -173,7 +173,10 @@
         <Setter Property="Margin" Value="-12,0,-12,0" />
     </Style>
 
+    <!-- Fond transparent (et non absent) : toute la ligne reçoit les mails que l'on y dépose. -->
     <Style x:Key="NavItemStyle" TargetType="Grid">
+        <Setter Property="AllowDrop" Value="True" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="ColumnSpacing" Value="10" />
         <Setter Property="MinHeight" Value="36" />
     </Style>
@@ -372,6 +375,7 @@
     <!-- Extended : un clic choisit un mail, Ctrl / Maj + clic et Ctrl+A en choisissent plusieurs. -->
     <Style x:Key="MessageListStyle" TargetType="ListView">
         <Setter Property="SelectionMode" Value="Extended" />
+        <Setter Property="CanDragItems" Value="True" />
         <Setter Property="Padding" Value="0,0,0,12" />
     </Style>
 

@@ -288,6 +288,8 @@
                         <DataTemplate x:DataType="vm:NavItemViewModel">
                             <Grid
                                 AutomationProperties.Name="{x:Bind ui:UiHelpers.NavItemName(Title, IsAccount, IsExpanded, Unread), Mode=OneWay}"
+                                DragOver="OnNavDragOver"
+                                Drop="OnNavDrop"
                                 Margin="{x:Bind ui:UiHelpers.Indent(Depth, IsAccount)}"
                                 Style="{StaticResource NavItemStyle}">
                                 <Grid.ColumnDefinitions>
@@ -606,6 +608,7 @@
                             Grid.Row="4"
                             AutomationProperties.Name="{l:Str Key=Pane_Messages}"
                             DoubleTapped="OnMessageDoubleTapped"
+                            DragItemsStarting="OnMessagesDragStarting"
                             ItemsSource="{x:Bind Messages.Messages}"
                             SelectedItem="{x:Bind Messages.SelectedMessage, Mode=OneWay}"
                             SelectionChanged="OnMessageSelectionChanged"

@@ -795,6 +795,13 @@ public sealed partial class MailboxViewModel : ObservableObject
         return [.. _all.Where(i => i.AccountId == messages[0].AccountId && i.CanSelect && !(folders.Count == 1 && i.Folder!.FullName == folders[0]))];
     }
 
+    /// <summary>Ces mails peuvent être déposés sur cette ligne du volet (glisser-déposer) : mêmes règles que « Déplacer vers ».</summary>
+    public bool CanDrop(IReadOnlyList<MessageItemViewModel> messages, NavItemViewModel? target)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return target?.Folder is not null && !target.IsUnified && MoveTargets(messages).Any(i => i.AccountId == target.AccountId && i.Folder!.FullName == target.Folder.FullName);
+    }
+
     /// <summary>
     /// Supprimer : vers la corbeille du serveur ; s'il n'y en a pas, ou si le mail y est déjà, suppression définitive
     /// seulement après confirmation (« Annuler » par défaut).
