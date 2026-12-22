@@ -700,6 +700,10 @@ public sealed partial class MainWindow : Window
                     entry.Text = Loc.Get(item.IsAccount ? "Nav_NewFolder" : "Nav_NewSubfolder");
                     entry.Visibility = UiHelpers.CollapsedIf(item.IsUnified);
                     break;
+                case "EmptyFolder":
+                    entry.Text = Loc.Get(item.Role == FolderRole.Junk ? "Nav_EmptyJunk" : "Nav_EmptyTrash");
+                    entry.Visibility = UiHelpers.VisibleIf(MailboxViewModel.CanEmpty(item));
+                    break;
                 case "ChangeFolder":
                     entry.Visibility = UiHelpers.VisibleIf(MailboxViewModel.CanChange(item));
                     break;
@@ -718,6 +722,8 @@ public sealed partial class MainWindow : Window
     private async void OnRenameFolderClick(object sender, RoutedEventArgs e) => await OnNavTargetAsync(Mailbox.RenameFolderAsync, "Dossier non renommé");
 
     private async void OnDeleteFolderClick(object sender, RoutedEventArgs e) => await OnNavTargetAsync(Mailbox.DeleteFolderAsync, "Dossier non supprimé");
+
+    private async void OnEmptyFolderClick(object sender, RoutedEventArgs e) => await OnNavTargetAsync(Mailbox.EmptyFolderAsync, "Dossier non vidé");
 
     private Task OnNavTargetAsync(Func<NavItemViewModel, Task> action, string failure) =>
         _navTarget is { } item ? ActAsync(() => action(item), failure) : Task.CompletedTask;

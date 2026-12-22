@@ -1073,6 +1073,57 @@ public sealed partial class MailboxViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>« Vider » n'est proposé que pour la corbeille et les indésirables.</summary>
+    public static bool CanEmpty(NavItemViewModel item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item is { CanSelect: true, Role: FolderRole.Trash or FolderRole.Junk };
+    }
+
+    /// <summary>
+    /// « Vider la corbeille » (ou les indésirables), après confirmation : les mails comptés par la question sont supprimés pour
+    /// de bon ; ceux qui arrivent entre-temps ne sont pas touchés.
+    /// </summary>
+    /// <returns>Le nombre de mails supprimés.</returns>
+    public async Task<int> EmptyFolderAsync(NavItemViewModel item)
+    {
+        if (!CanEmpty(item) || _accounts.Find(item.AccountId) is not { } account)
+        {
+            return 0;
+        }
+
+        var folder = item.Folder!.FullName;
+        try
+        {
+            var uids = await _mail.GetUidsAsync(account, folder, ReadFilter.All);
+            if (uids.Count > 0)
+            {
+                if (!await _dialogs.ConfirmAsync(_strings.Format("EmptyFolder_Title", item.Title), _strings.Format("EmptyFolder_Message", uids.Count), _strings.Get("EmptyFolder_Confirm"), isDestructive: true))
+                {
+                    return 0;
+                }
+
+                await _mail.DeletePermanentlyAsync(account, folder, uids);
+                var gone = uids.ToHashSet();
+                Removed([.. Messages.Messages.Where(m => m.AccountId == account.Id && m.Folder == folder && gone.Contains(m.Uid))]);
+                _cache.RemoveMessages(account.Id, folder, uids);
+            }
+
+            ShowFolders(account.Id, await _mail.GetFoldersAsync(account));
+            if (Messages.Shows(account.Id, folder))
+            {
+                FollowServer(await Messages.RefreshAsync(quiet: true));
+            }
+
+            return uids.Count;
+        }
+        catch (MailConnectionException ex)
+        {
+            ShowError(account, ex);
+            return 0;
+        }
+    }
+
     /// <summary>Change les dossiers d'un compte sur son serveur, puis relit leur liste.</summary>
     /// <returns>Le chemin rendu par le serveur, <c>null</c> en cas d'échec (affiché).</returns>
     private async Task<string?> ChangeFoldersAsync(Account account, Func<Task<string>> change)

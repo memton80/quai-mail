@@ -294,6 +294,14 @@
                                             </MenuFlyoutItem.Icon>
                                         </MenuFlyoutItem>
                                         <MenuFlyoutItem
+                                            Click="OnEmptyFolderClick"
+                                            Tag="EmptyFolder"
+                                            Text="{l:Str Key=Nav_EmptyTrash}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE75C;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem
                                             Click="OnRenameFolderClick"
                                             Tag="ChangeFolder"
                                             Text="{l:Str Key=Nav_RenameFolder}">

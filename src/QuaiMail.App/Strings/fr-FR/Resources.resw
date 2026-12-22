@@ -57,6 +57,12 @@
   <data name="Nav_DeleteFolder" xml:space="preserve">
     <value>Supprimer ce dossier…</value>
   </data>
+  <data name="Nav_EmptyTrash" xml:space="preserve">
+    <value>Vider la corbeille…</value>
+  </data>
+  <data name="Nav_EmptyJunk" xml:space="preserve">
+    <value>Vider les indésirables…</value>
+  </data>
   <data name="Pane_NoAccountTitle" xml:space="preserve">
     <value>Aucun compte</value>
   </data>
@@ -1367,5 +1373,14 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="DeleteFolder_NotEmpty" xml:space="preserve">
     <value>Des mails viennent d'arriver dans ce dossier : il n'a pas été supprimé.</value>
+  </data>
+  <data name="EmptyFolder_Title" xml:space="preserve">
+    <value>Vider « {0} » ?</value>
+  </data>
+  <data name="EmptyFolder_Message" xml:space="preserve">
+    <value>Tous ses mails ({0}) seront supprimés pour de bon, ici et sur vos autres appareils.</value>
+  </data>
+  <data name="EmptyFolder_Confirm" xml:space="preserve">
+    <value>Vider</value>
   </data>
 </root>

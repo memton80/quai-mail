@@ -92,6 +92,39 @@ public sealed partial class MailViewModelsTests
     }
 
     [Fact]
+    public async Task Emptying_the_trash_asks_first_and_only_touches_the_counted_mails()
+    {
+        var (mailbox, accountId) = await OpenWithFoldersAsync();
+        var trash = FolderLine(mailbox, "Corbeille");
+        mailbox.SelectedItem = trash;
+        await WaitForAsync(() => !mailbox.Messages.IsLoading && mailbox.Messages.Messages.Count == 2);
+        mailbox.Messages.SelectedMessage = mailbox.Messages.Messages[0];
+        await WaitForAsync(() => mailbox.Reader.Content is not null && !mailbox.Reader.IsLoading);
+
+        _dialogs.ConfirmAnswer = false;
+        Assert.Equal(0, await mailbox.EmptyFolderAsync(trash));
+        Assert.Equal(("EmptyFolder_Title(Folder_Trash)", "EmptyFolder_Message(2)", true), _dialogs.Confirmations[^1]);
+        Assert.Empty(_mail.PermanentlyDeleted);
+
+        _dialogs.ConfirmAnswer = true;
+        var emptying = mailbox.EmptyFolderAsync(trash);
+        Assert.Equal(2, await emptying);
+        Assert.Equal([("Corbeille", 31u), ("Corbeille", 32u)], _mail.PermanentlyDeleted);
+        Assert.False(mailbox.Reader.HasMessage);
+
+        // Pas la boîte de réception, ni un dossier ordinaire.
+        Assert.All(new[] { "INBOX", "Projets" }, path => Assert.False(MailboxViewModel.CanEmpty(FolderLine(mailbox, path))));
+        Assert.Equal(0, await mailbox.EmptyFolderAsync(FolderLine(mailbox, "Projets")));
+
+        // Déjà vide : aucune question.
+        _mail.Messages["Corbeille"].Clear();
+        var asked = _dialogs.Confirmations.Count;
+        Assert.Equal(0, await mailbox.EmptyFolderAsync(FolderLine(mailbox, "Corbeille")));
+        Assert.Equal(asked, _dialogs.Confirmations.Count);
+        Assert.Empty(_cache.GetMessages(accountId, "Corbeille", 0, 10));
+    }
+
+    [Fact]
     public async Task Without_a_trash_the_question_says_the_mails_are_deleted_for_good()
     {
         var (mailbox, accountId) = await OpenWithFoldersAsync();
