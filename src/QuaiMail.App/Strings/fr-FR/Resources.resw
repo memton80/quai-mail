@@ -930,6 +930,9 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Safety_Unknown" xml:space="preserve">
     <value>{0} n'est pas dans vos expéditeurs sûrs : images bloquées, chaque lien vérifié avant de s'ouvrir.</value>
   </data>
+  <data name="Safety_OwnUnverified" xml:space="preserve">
+    <value>Ce mail porte votre propre adresse ({0}), mais votre serveur n'a pas confirmé qu'il vient de vous : n'importe qui peut écrire cette adresse. Images bloquées, liens vérifiés avant de s'ouvrir.</value>
+  </data>
   <data name="Safety_TrustedFailed" xml:space="preserve">
     <value>{0} est dans vos expéditeurs sûrs, mais rien ne prouve que ce mail vienne vraiment de lui : la confiance est suspendue pour ce mail.</value>
   </data>

@@ -33,6 +33,19 @@ public enum SafetyWarningKind
     NumericLink,
 }
 
+/// <summary>Ce que le serveur de réception dit de l'expéditeur.</summary>
+public enum AuthenticationVerdict
+{
+    /// <summary>Rien de noté, ou rien de concluant : ni réussite, ni échec.</summary>
+    None,
+
+    /// <summary>Expéditeur confirmé (DMARC, ou à défaut DKIM ou SPF au nom de son domaine).</summary>
+    Passed,
+
+    /// <summary>Expéditeur non confirmé (DMARC, ou SPF sans DKIM valable, en échec).</summary>
+    Failed,
+}
+
 /// <param name="First">Premier détail (adresse, domaine…), affiché tel quel.</param>
 /// <param name="Second">Second détail, s'il y en a un.</param>
 public sealed record SafetyWarning(SafetyWarningKind Kind, string First, string? Second = null);
@@ -62,25 +75,59 @@ public static partial class MessageSafety
     /// par l'expéditeur lui-même plus bas dans le mail ne peut donc rien obtenir.
     /// </summary>
     /// <returns><c>true</c> si DMARC échoue, ou si SPF échoue sans aucune signature DKIM valable.</returns>
-    public static bool AuthenticationFailed(MimeMessage message)
+    public static bool AuthenticationFailed(MimeMessage message) => Authentication(message) == AuthenticationVerdict.Failed;
+
+    /// <summary>
+    /// Verdict du premier en-tête <c>Authentication-Results</c>. Une réussite n'est retenue que si elle porte sur le
+    /// domaine de l'expéditeur affiché : un DKIM valable au nom d'un autre domaine ne dit rien de lui. L'absence de
+    /// résultat n'est ni une réussite, ni un échec. Une réussite ne vaut que si l'en-tête vient bien du serveur de
+    /// réception (voir <see cref="ResultsAreOnTop"/>).
+    /// </summary>
+    public static AuthenticationVerdict Authentication(MimeMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
         var header = message.Headers.FirstOrDefault(h => h.Id == HeaderId.AuthenticationResults);
         if (header is null || !AuthenticationResults.TryParse(header.RawValue, out var results))
         {
-            return false;
+            return AuthenticationVerdict.None;
         }
 
-        bool Has(string method, string result) => results.Results.Any(r =>
+        IEnumerable<AuthenticationMethodResult> Of(string method, string result) => results.Results.Where(r =>
             string.Equals(r.Method, method, StringComparison.OrdinalIgnoreCase) && string.Equals(r.Result, result, StringComparison.OrdinalIgnoreCase));
 
         if (results.Results.Any(r => string.Equals(r.Method, "dmarc", StringComparison.OrdinalIgnoreCase)))
         {
-            return Has("dmarc", "fail");
+            return Of("dmarc", "fail").Any() ? AuthenticationVerdict.Failed
+                : Of("dmarc", "pass").Any() ? AuthenticationVerdict.Passed
+                : AuthenticationVerdict.None;
         }
 
-        return Has("spf", "fail") && !Has("dkim", "pass");
+        if (Of("spf", "fail").Any() && !Of("dkim", "pass").Any())
+        {
+            return AuthenticationVerdict.Failed;
+        }
+
+        var sender = message.From.Mailboxes.FirstOrDefault()?.Address;
+        return MailAddressRules.TryGetDomain(sender, out var domain)
+            && (Of("dkim", "pass").Any(r => Names(r, domain, "d", "i")) || Of("spf", "pass").Any(r => Names(r, domain, "mailfrom")))
+            ? AuthenticationVerdict.Passed
+            : AuthenticationVerdict.None;
     }
+
+    /// <summary>
+    /// Le premier <c>Authentication-Results</c> est au-dessus du premier <c>Received</c>, que le serveur de réception
+    /// ajoute toujours en tête : l'expéditeur n'a pas pu l'écrire lui-même.
+    /// </summary>
+    public static bool ResultsAreOnTop(MimeMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return message.Headers.FirstOrDefault(h => h.Id is HeaderId.AuthenticationResults or HeaderId.Received)?.Id == HeaderId.AuthenticationResults;
+    }
+
+    /// <summary>L'une de ces propriétés (« header.d », « smtp.mailfrom »…) porte ce domaine, ou un de ses sous-domaines.</summary>
+    private static bool Names(AuthenticationMethodResult result, string domain, params string[] properties) =>
+        result.Properties.Any(p => properties.Contains(p.Property, StringComparer.OrdinalIgnoreCase)
+            && SameSite(p.Value[(p.Value.LastIndexOf('@') + 1)..].Trim().ToLowerInvariant(), domain));
 
     /// <summary>Liens http et https du corps HTML, avec leur texte visible (le corps texte n'a pas de texte trompeur).</summary>
     public static IReadOnlyList<MailLink> Links(string? html)

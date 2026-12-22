@@ -610,7 +610,9 @@ public sealed partial class MailViewModelsTests : IDisposable
     {
         var (mailbox, _) = await OpenInboxAsync();
         var reader = mailbox.Reader;
+        // Confirmée par le serveur de réception (sans résultat, voir A_mail_from_ones_own_address_that_nothing_confirms…).
         _mail.Contents[3] = From("Alice <alice@example.org>", "<p>Note</p>");
+        _mail.Contents[3].Headers.Insert(0, "Authentication-Results", "mx.example.org; dmarc=pass header.from=example.org");
         mailbox.Messages.SelectedMessage = mailbox.Messages.Messages.Single(m => m.Uid == 3);
         await WaitForAsync(() => !reader.IsLoading && reader.Content is not null);
         Assert.Equal(SenderStatus.Trusted, reader.Sender);

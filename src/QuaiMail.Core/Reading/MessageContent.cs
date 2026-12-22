@@ -53,7 +53,8 @@ public sealed class MessageContent
         Html = MessageParts.JoinHtml(html);
         Text = MessageParts.JoinText(text);
         Encryption = MessageParts.DetectEncryption(message, Text);
-        AuthenticationFailed = Safety.MessageSafety.AuthenticationFailed(message);
+        Authentication = Safety.MessageSafety.Authentication(message);
+        AuthenticationOnTop = Safety.MessageSafety.ResultsAreOnTop(message);
         Links = Safety.MessageSafety.Links(Html);
 
         _images = message.BodyParts
@@ -133,8 +134,14 @@ public sealed class MessageContent
     /// <summary>Contenu que Quai Mail ne sait pas ouvrir (chiffré, ou signé S/MIME « opaque ») : à expliquer, pas à montrer vide.</summary>
     public MailEncryption Encryption { get; }
 
-    /// <summary>Le serveur de réception n'a pas pu confirmer l'expéditeur (voir <see cref="Safety.MessageSafety"/>).</summary>
-    public bool AuthenticationFailed { get; }
+    /// <summary>Verdict du serveur de réception sur l'expéditeur (voir <see cref="Safety.MessageSafety"/>).</summary>
+    public Safety.AuthenticationVerdict Authentication { get; }
+
+    /// <summary>Ce verdict n'a pas pu être écrit par l'expéditeur : seul compte alors une réussite.</summary>
+    public bool AuthenticationOnTop { get; }
+
+    /// <summary>Le serveur de réception n'a pas pu confirmer l'expéditeur.</summary>
+    public bool AuthenticationFailed => Authentication == Safety.AuthenticationVerdict.Failed;
 
     /// <summary>Liens http et https du corps HTML, avec leur texte visible.</summary>
     public IReadOnlyList<Safety.MailLink> Links { get; }

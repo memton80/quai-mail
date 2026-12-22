@@ -614,8 +614,9 @@ public sealed partial class ReaderViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Expéditeur sûr (liste, ou l'adresse du compte lui-même) et aucun échec d'authentification : affichage normal,
-    /// images comprises. Sinon mode méfiant : bandeau, raisons de se méfier, liens trompeurs notés pour la confirmation.
+    /// Expéditeur sûr (liste) et aucun échec d'authentification : affichage normal, images comprises. Sinon mode méfiant :
+    /// bandeau, raisons de se méfier, liens trompeurs notés pour la confirmation. L'adresse du compte lui-même n'est sûre
+    /// que confirmée (<see cref="IsConfirmedAsOwn"/>) : n'importe qui peut l'écrire dans « De ».
     /// </summary>
     private void EvaluateSender()
     {
@@ -628,7 +629,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         var address = content.FromAddress;
         var normalized = TrustedSenders.NormalizeAddress(address);
         var own = normalized is not null && _account is { } account && normalized == TrustedSenders.NormalizeAddress(account.Address);
-        var trusted = own || (_trusted?.IsTrusted(address) ?? false);
+        var trusted = own ? IsConfirmedAsOwn(content) : _trusted?.IsTrusted(address) ?? false;
         var failed = content.AuthenticationFailed;
         if (trusted && !failed)
         {
@@ -641,10 +642,10 @@ public sealed partial class ReaderViewModel : ObservableObject
         var warnings = MessageSafety.Analyze(content.FromName, address, content.ReplyToAddresses.Select(a => a.Address), failed, content.Links, KnownDomains());
         _deceptiveHosts = MessageSafety.DeceptiveHosts(content.Links);
         var shown = string.IsNullOrWhiteSpace(address) ? _strings.Get("Safety_NoAddress") : address;
-        var lines = new List<string> { _strings.Format(trusted ? "Safety_TrustedFailed" : "Safety_Unknown", shown) };
+        var lines = new List<string> { _strings.Format(own ? "Safety_OwnUnverified" : trusted ? "Safety_TrustedFailed" : "Safety_Unknown", shown) };
         lines.AddRange(warnings.Select(w => "• " + Describe(w)));
         SafetyMessage = string.Join("\n", lines);
-        Sender = failed ? SenderStatus.Spoofed : warnings.Count > 0 ? SenderStatus.Suspicious : SenderStatus.Unknown;
+        Sender = failed ? SenderStatus.Spoofed : own || warnings.Count > 0 ? SenderStatus.Suspicious : SenderStatus.Unknown;
         SafetyTitle = _strings.Get(Sender switch
         {
             SenderStatus.Spoofed => "Safety_SpoofedTitle",
@@ -653,10 +654,30 @@ public sealed partial class ReaderViewModel : ObservableObject
         });
 
         var domain = normalized?[(normalized.LastIndexOf('@') + 1)..];
-        CanTrustSender = !trusted && !failed && normalized is not null && _trusted is not null;
+        CanTrustSender = !trusted && !failed && !own && normalized is not null && _trusted is not null;
         CanTrustDomain = CanTrustSender && TrustedSenders.CanTrustDomain(domain);
         TrustAddressText = _strings.Format("Safety_TrustAddress", normalized ?? string.Empty);
         TrustDomainText = _strings.Format("Safety_TrustDomain", domain ?? string.Empty);
+    }
+
+    /// <summary>
+    /// Mail à sa propre adresse : écrit ici (Envoyés, Brouillons), ou confirmé par le serveur de réception (DMARC, DKIM ou
+    /// SPF réussi, noté par lui et pas par l'expéditeur). Aucun résultat ne vaut pas réussite.
+    /// </summary>
+    private bool IsConfirmedAsOwn(MessageContent content)
+    {
+        if (_account is not { } account)
+        {
+            return false;
+        }
+
+        if (_cache?.GetFolders(account.Id).FirstOrDefault(f => f.FullName == _folder)?.Role is FolderRole.Sent or FolderRole.Drafts)
+        {
+            return true;
+        }
+
+        return content.Authentication == AuthenticationVerdict.Passed
+            && (content.AuthenticationOnTop || KnownProviders.AlwaysNotesAuthentication(account.Imap.Host));
     }
 
     private void ResetSender()

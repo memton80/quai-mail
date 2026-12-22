@@ -23,6 +23,26 @@ public sealed class MessageSafetyTests
         Assert.Equal(failed, MessageSafety.AuthenticationFailed(message));
     }
 
+    [Theory]
+    [InlineData(null, AuthenticationVerdict.None)]
+    [InlineData("mx.example.org; none", AuthenticationVerdict.None)]
+    [InlineData("mx.example.org; dmarc=none header.from=example.org; dkim=pass header.d=example.org", AuthenticationVerdict.None)]
+    [InlineData("mx.example.org; dmarc=pass header.from=example.org", AuthenticationVerdict.Passed)]
+    [InlineData("mx.example.org; dkim=pass header.i=@mail.example.org", AuthenticationVerdict.Passed)]
+    [InlineData("mx.example.org; dkim=pass header.d=example.com; spf=pass smtp.mailfrom=bounce.example.com", AuthenticationVerdict.None)]
+    [InlineData("mx.example.org; spf=pass smtp.mailfrom=example.org", AuthenticationVerdict.Passed)]
+    [InlineData("mx.example.org; spf=fail smtp.mailfrom=example.org; dkim=none", AuthenticationVerdict.Failed)]
+    public void No_result_is_neither_a_success_nor_a_failure(string? results, AuthenticationVerdict expected)
+    {
+        var message = Message();
+        if (results is not null)
+        {
+            message.Headers.Add("Authentication-Results", results);
+        }
+
+        Assert.Equal(expected, MessageSafety.Authentication(message));
+    }
+
     [Fact]
     public void Only_the_topmost_results_count_and_a_missing_header_proves_nothing()
     {

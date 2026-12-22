@@ -51,6 +51,15 @@ public static class KnownProviders
         "gmail.fr", "icloud.fr", "mail.ru", "qq.com", "163.com",
     };
 
+    /// <summary>
+    /// Ce serveur note toujours lui-même les contrôles d'authentification des mails reçus (et retire ceux qu'un expéditeur
+    /// aurait écrits à son nom) : une réussite y est fiable où qu'elle soit dans les en-têtes (Gmail la met sous son
+    /// <c>Received</c>).
+    /// </summary>
+    public static bool AlwaysNotesAuthentication(string imapHost) =>
+        imapHost.ToLowerInvariant() is "imap.gmail.com" or "imap.googlemail.com" or "outlook.office365.com" or "imap-mail.outlook.com"
+            or "imap.mail.yahoo.com" or "imap.mail.me.com" or "imap.aol.com" or "imap.fastmail.com";
+
     /// <summary>Domaines des messageries ouvertes à tous (sosies signalés en mode méfiant).</summary>
     public static IEnumerable<string> PublicDomains => Providers.SelectMany(p => p.Domains).Concat(OtherPublicDomains);
 
