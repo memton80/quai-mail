@@ -12,6 +12,7 @@
     <!-- Comparaison des versions pour les mises à jour (règles SemVer), comme Quai. -->
     <PackageReference Include="Semver" />
     <!-- IMAP / SMTP et format des mails. -->
+    <PackageReference Include="Ical.Net" />
     <PackageReference Include="MailKit" />
     <!-- Signature des mails OpenPGP (GPG), sans GnuPG à installer. -->
     <PackageReference Include="MimeKit.Cryptography" />

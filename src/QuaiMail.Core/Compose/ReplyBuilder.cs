@@ -94,7 +94,7 @@ public static class ReplyBuilder
     private static string FormatDate(DateTimeOffset date) =>
         date.ToLocalTime().ToString("dddd d MMMM yyyy 'à' HH:mm", CultureInfo.GetCultureInfo("fr-FR"));
 
-    private static List<string> Thread(MessageContent original)
+    internal static List<string> Thread(MessageContent original)
     {
         var references = original.References.ToList();
         if (original.MessageId is { Length: > 0 } id && !references.Contains(id))
@@ -106,7 +106,7 @@ public static class ReplyBuilder
     }
 
     /// <summary>Alias auquel le mail était adressé (ou depuis lequel il a été écrit) : la suite de l'échange part de lui.</summary>
-    private static string? AliasOf(MessageContent original, Account account)
+    internal static string? AliasOf(MessageContent original, Account account)
     {
         var used = original.ToAddresses.Concat(original.CcAddresses).Select(a => a.Address).Prepend(original.FromAddress).Where(account.Owns).ToList();
         return used.Count == 0 || used.Contains(account.Address, StringComparer.OrdinalIgnoreCase) ? null : account.WritingFrom(used[0]).Address;

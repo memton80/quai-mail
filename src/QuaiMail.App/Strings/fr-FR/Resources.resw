@@ -1734,4 +1734,76 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Format_Image" xml:space="preserve">
     <value>Placer une image dans le texte</value>
   </data>
+  <data name="Invitation_RequestTitle" xml:space="preserve">
+    <value>Invitation : {0}</value>
+  </data>
+  <data name="Invitation_CancelTitle" xml:space="preserve">
+    <value>Annulé : {0}</value>
+  </data>
+  <data name="Invitation_ReplyTitle" xml:space="preserve">
+    <value>Réponse à votre invitation : {0}</value>
+  </data>
+  <data name="Invitation_GuestAccepted" xml:space="preserve">
+    <value>{0} participera.</value>
+  </data>
+  <data name="Invitation_GuestTentative" xml:space="preserve">
+    <value>{0} participera peut-être.</value>
+  </data>
+  <data name="Invitation_GuestDeclined" xml:space="preserve">
+    <value>{0} ne participera pas.</value>
+  </data>
+  <data name="Invitation_AllDay" xml:space="preserve">
+    <value>{0}, toute la journée</value>
+  </data>
+  <data name="Invitation_Hours" xml:space="preserve">
+    <value>{0}, de {1} à {2}</value>
+  </data>
+  <data name="Invitation_Span" xml:space="preserve">
+    <value>Du {0} au {1}</value>
+  </data>
+  <data name="Invitation_Repeats" xml:space="preserve">
+    <value>Cet évènement se répète.</value>
+  </data>
+  <data name="Invitation_Where" xml:space="preserve">
+    <value>Lieu : {0}</value>
+  </data>
+  <data name="Invitation_Who" xml:space="preserve">
+    <value>Organisé par {0}</value>
+  </data>
+  <data name="Invitation_Accept" xml:space="preserve">
+    <value>Accepter</value>
+  </data>
+  <data name="Invitation_Maybe" xml:space="preserve">
+    <value>Peut-être</value>
+  </data>
+  <data name="Invitation_Decline" xml:space="preserve">
+    <value>Refuser</value>
+  </data>
+  <data name="Invitation_SubjectAccepted" xml:space="preserve">
+    <value>Accepté : {0}</value>
+  </data>
+  <data name="Invitation_SubjectTentative" xml:space="preserve">
+    <value>Peut-être : {0}</value>
+  </data>
+  <data name="Invitation_SubjectDeclined" xml:space="preserve">
+    <value>Refusé : {0}</value>
+  </data>
+  <data name="Invitation_BodyAccepted" xml:space="preserve">
+    <value>Bonjour,
+
+Je participerai à « {0} ».</value>
+  </data>
+  <data name="Invitation_BodyTentative" xml:space="preserve">
+    <value>Bonjour,
+
+Je participerai peut-être à « {0} ».</value>
+  </data>
+  <data name="Invitation_BodyDeclined" xml:space="preserve">
+    <value>Bonjour,
+
+Je ne pourrai pas participer à « {0} ».</value>
+  </data>
+  <data name="Invitation_Attached" xml:space="preserve">
+    <value>Votre réponse à l'invitation est jointe pour l'agenda de l'organisateur. Rien ne part avant Envoyer.</value>
+  </data>
 </root>

@@ -63,6 +63,7 @@ public sealed class MessageContent
         AuthenticationOnTop = Safety.MessageSafety.ResultsAreOnTop(message);
         Links = Safety.MessageSafety.Links(Html);
         Unsubscribe = UnsubscribeInfo.From(message);
+        Invitation = Invitations.Invitation.From(message);
 
         _images = message.BodyParts
             .OfType<MimePart>()
@@ -155,6 +156,9 @@ public sealed class MessageContent
 
     /// <summary>Le serveur de réception n'a pas pu confirmer l'expéditeur.</summary>
     public bool AuthenticationFailed => Authentication == Safety.AuthenticationVerdict.Failed;
+
+    /// <summary>Invitation d'agenda (<c>null</c> : aucune).</summary>
+    public Invitations.Invitation? Invitation { get; }
 
     /// <summary>Façons de se désabonner de la liste d'où vient ce mail (<c>null</c> : ce n'est pas une liste, ou elle ne le dit pas).</summary>
     public UnsubscribeInfo? Unsubscribe { get; }

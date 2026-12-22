@@ -245,6 +245,14 @@
             </InfoBar.ActionButton>
         </InfoBar>
 
+        <!-- Réponse à une invitation : elle part avec le message. -->
+        <InfoBar
+            Grid.Row="4"
+            IsClosable="False"
+            IsOpen="{x:Bind Composer.HasCalendar, Mode=OneWay}"
+            Message="{l:Str Key=Invitation_Attached}"
+            Severity="Informational" />
+
         <!-- Pièces jointes (copiées dans le brouillon). -->
         <ScrollViewer
             Grid.Row="5"

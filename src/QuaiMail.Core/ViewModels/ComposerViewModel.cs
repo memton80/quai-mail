@@ -178,9 +178,57 @@ public sealed partial class ComposerViewModel : ObservableObject
 
     private void ShowQuoted(Draft? draft)
     {
+        HasCalendar = draft?.Calendar is not null;
         HasQuoted = draft?.Quoted is not null;
         var from = draft?.Quoted?.Header.Split('\n')[0] ?? string.Empty;
         QuotedTitle = HasQuoted ? _strings.Format("Composer_Quoted", from) : string.Empty;
+    }
+
+    /// <summary>Le message porte la réponse à une invitation : dit au-dessus du texte.</summary>
+    [ObservableProperty]
+    public partial bool HasCalendar { get; set; }
+
+    /// <summary>
+    /// Accepter, Peut-être ou Refuser une invitation : un message prêt pour l'organisateur, avec la réponse que son agenda
+    /// comprend. Rien ne part sans le bouton Envoyer.
+    /// </summary>
+    public async Task<bool> AnswerInvitationAsync(MessageContent original, Account account, Invitations.InvitationAnswer answer, string? folder = null)
+    {
+        ArgumentNullException.ThrowIfNull(original);
+        ArgumentNullException.ThrowIfNull(account);
+        if (original.Invitation is not { } invitation || !await CloseCurrentAsync())
+        {
+            return false;
+        }
+
+        // L'adresse invitée, si c'est l'une des siennes : l'agenda de l'organisateur ne connaît qu'elle.
+        var invited = invitation.Invited.FirstOrDefault(account.Owns);
+        var sender = account.WritingFrom(invited ?? ReplyBuilder.AliasOf(original, account));
+        var (subject, body) = answer switch
+        {
+            Invitations.InvitationAnswer.Accepted => ("Invitation_SubjectAccepted", "Invitation_BodyAccepted"),
+            Invitations.InvitationAnswer.Tentative => ("Invitation_SubjectTentative", "Invitation_BodyTentative"),
+            _ => ("Invitation_SubjectDeclined", "Invitation_BodyDeclined"),
+        };
+        var title = invitation.Title.Length > 0 ? invitation.Title : original.Subject;
+        _shell.OpenDraft(Signed(
+            new Draft
+            {
+                AccountId = account.Id,
+                From = sender.Address == account.Address ? null : sender.Address,
+                Kind = DraftKind.Reply,
+                To = Recipients.Format([new MimeKit.MailboxAddress(invitation.OrganizerName, invitation.OrganizerAddress)]),
+                Subject = _strings.Format(subject, title),
+                Body = _strings.Format(body, title),
+                InReplyTo = original.MessageId,
+                References = ReplyBuilder.Thread(original),
+                Origin = folder is null ? null : new DraftOrigin(account.Id, folder, original.Uid),
+                Calendar = invitation.Answer(answer, sender.Address, sender.DisplayName, _time.GetUtcNow()),
+            },
+            account));
+        MarkDirty();
+        SaveLocal();
+        return true;
     }
 
     /// <summary>Destinataires proposés pour ce champ (À, Cc ou Cci) pendant la frappe.</summary>

@@ -16,6 +16,8 @@
     <PackageVersion Include="MimeKit.Cryptography" Version="5.0.0" />
     <!-- Nettoyage du HTML des mails (MIT), avec AngleSharp et AngleSharp.Css (MIT). -->
     <PackageVersion Include="HtmlSanitizer" Version="11.0.26" />
+    <!-- Invitations d'agenda (iCalendar, MIT), avec NodaTime (Apache-2.0) pour les fuseaux horaires. -->
+    <PackageVersion Include="Ical.Net" Version="5.2.4" />
     <!-- Cache local (MIT) ; SQLite natif par SQLitePCLRaw (Apache-2.0) et SQLite (domaine public). -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
     <!-- Comparaison des versions pour les mises à jour (règles SemVer), comme Quai. -->

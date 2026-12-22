@@ -61,6 +61,10 @@ public sealed class Draft
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? BodyHtml { get; set; }
 
+    /// <summary>Réponse à une invitation (iCalendar), jointe au message pour l'agenda de l'organisateur.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Calendar { get; set; }
+
     /// <summary>En réponse à ce mail (Message-Id, sans chevrons).</summary>
     public string? InReplyTo { get; set; }
 

@@ -230,6 +230,92 @@ public sealed partial class ReaderViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsDraft { get; set; }
 
+    /// <summary>Mail avec une invitation d'agenda : un bandeau dit quoi, quand, où et par qui.</summary>
+    [ObservableProperty]
+    public partial bool HasInvitation { get; set; }
+
+    [ObservableProperty]
+    public partial string? InvitationTitle { get; set; }
+
+    [ObservableProperty]
+    public partial string? InvitationMessage { get; set; }
+
+    /// <summary>Accepter, Peut-être, Refuser : pas pour sa propre invitation, ni pour une annulation ou une réponse.</summary>
+    [ObservableProperty]
+    public partial bool CanAnswerInvitation { get; set; }
+
+    /// <summary>Prépare la réponse à l'invitation affichée (posé par la fenêtre : la rédaction de Quai Mail).</summary>
+    public Func<Invitations.InvitationAnswer, Task>? AnswerInvitation { get; set; }
+
+    [RelayCommand]
+    private Task AcceptInvitationAsync() => AnswerInvitation?.Invoke(Invitations.InvitationAnswer.Accepted) ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private Task MaybeInvitationAsync() => AnswerInvitation?.Invoke(Invitations.InvitationAnswer.Tentative) ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private Task DeclineInvitationAsync() => AnswerInvitation?.Invoke(Invitations.InvitationAnswer.Declined) ?? Task.CompletedTask;
+
+    private void ShowInvitation(MessageContent? content, Account? account)
+    {
+        var invitation = content?.Invitation;
+        HasInvitation = invitation is not null;
+        CanAnswerInvitation = invitation is { Kind: Invitations.InvitationKind.Request } && account is not null
+            && MailAddressRules.IsValidAddress(invitation.OrganizerAddress) && !account.Owns(invitation.OrganizerAddress);
+        if (invitation is null)
+        {
+            InvitationTitle = InvitationMessage = null;
+            return;
+        }
+
+        var title = invitation.Title.Length > 0 ? invitation.Title : _strings.Get("Draft_NoSubject");
+        InvitationTitle = _strings.Format(
+            invitation.Kind switch
+            {
+                Invitations.InvitationKind.Cancel => "Invitation_CancelTitle",
+                Invitations.InvitationKind.Reply => "Invitation_ReplyTitle",
+                _ => "Invitation_RequestTitle",
+            },
+            title);
+        var lines = new List<string?>
+        {
+            invitation.GuestAnswer switch
+            {
+                Invitations.InvitationAnswer.Accepted => _strings.Format("Invitation_GuestAccepted", invitation.Guest),
+                Invitations.InvitationAnswer.Tentative => _strings.Format("Invitation_GuestTentative", invitation.Guest),
+                Invitations.InvitationAnswer.Declined => _strings.Format("Invitation_GuestDeclined", invitation.Guest),
+                _ => null,
+            },
+            When(invitation),
+            invitation.IsRecurring ? _strings.Get("Invitation_Repeats") : null,
+            invitation.Location.Length > 0 ? _strings.Format("Invitation_Where", invitation.Location) : null,
+            invitation.Kind != Invitations.InvitationKind.Reply && invitation.OrganizerAddress.Length > 0
+                ? _strings.Format("Invitation_Who", invitation.OrganizerName.Length > 0 ? $"{invitation.OrganizerName} <{invitation.OrganizerAddress}>" : invitation.OrganizerAddress)
+                : null,
+        };
+        InvitationMessage = string.Join("\n", lines.OfType<string>());
+    }
+
+    /// <summary>« mardi 22 décembre 2026, de 14:00 à 15:00 », à l'heure de cet ordinateur.</summary>
+    private string? When(Invitations.Invitation invitation)
+    {
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        if (invitation.Start is not { } start)
+        {
+            return null;
+        }
+
+        var sameDay = invitation.End is not { } end || end.Date == start.Date;
+        if (invitation.IsAllDay)
+        {
+            return sameDay ? _strings.Format("Invitation_AllDay", start.ToString("D", culture)) : _strings.Format("Invitation_Span", start.ToString("D", culture), invitation.End!.Value.ToString("D", culture));
+        }
+
+        return invitation.End is not { } stop ? start.ToString("f", culture)
+            : sameDay ? _strings.Format("Invitation_Hours", start.ToString("D", culture), start.ToString("t", culture), stop.ToString("t", culture))
+            : _strings.Format("Invitation_Span", start.ToString("f", culture), stop.ToString("f", culture));
+    }
+
     /// <summary>Mail d'une liste de diffusion : « Se désabonner » est proposé.</summary>
     [ObservableProperty]
     public partial bool CanUnsubscribe { get; set; }
@@ -333,6 +419,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         ResetSignature();
         ExplainEncryption(null);
         CanUnsubscribe = false;
+        ShowInvitation(null, null);
         SetPage(string.Empty);
 
         IsLoading = true;
@@ -369,6 +456,7 @@ public sealed partial class ReaderViewModel : ObservableObject
             ExplainEncryption(content);
             EvaluateSender();
             CanUnsubscribe = content.Unsubscribe is not null && RoleOf(account, folder) is not (FolderRole.Sent or FolderRole.Drafts);
+            ShowInvitation(content, account);
             Render();
 
             // Signature OpenPGP : vérifiée à part (la clé peut devoir être demandée au serveur de clés).
@@ -809,6 +897,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         IsDraft = false;
         IsJunk = false;
         CanUnsubscribe = false;
+        ShowInvitation(null, null);
         IsLoading = false;
         ErrorMessage = null;
         BlockedImages = 0;

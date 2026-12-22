@@ -538,6 +538,22 @@ internal static class SmokeTest
         Check(view.IsReady, "volet de lecture arrêté avec la fenêtre de mail");
         report.Add("Mail dans sa propre fenêtre : affiché, verrouillé, refermé");
 
+        // Invitation d'agenda : lue (la bibliothèque iCalendar survit à la publication réduite), réponse préparée, jamais envoyée.
+        messages.SelectedMessage = messages.Messages.First(m => m.Uid == SmokeMailService.InvitationUid);
+        await WaitForAsync(() => reader.Content?.Uid == SmokeMailService.InvitationUid && !reader.IsLoading, "mail avec une invitation");
+        Check(reader is { HasInvitation: true, CanAnswerInvitation: true } && reader.InvitationMessage!.Contains("Salle 2", StringComparison.Ordinal), $"invitation non lue : {reader.InvitationMessage}");
+        await Task.Delay(600);
+        await CaptureAsync(hwnd, directory, "12-invitation.png", report);
+        await WithTimeout(reader.AcceptInvitationCommand.ExecuteAsync(null), "réponse à l'invitation");
+        Check(window.Composer is { IsOpen: true, HasCalendar: true } && window.Composer.Draft!.Calendar!.Contains("PARTSTAT=ACCEPTED", StringComparison.Ordinal), "réponse à l'invitation non préparée");
+        await Task.Delay(500);
+        await CaptureAsync(hwnd, directory, "12-reponse-invitation.png", report);
+        await DiscardAsync(window.Composer, dialogs);
+        Check(mail.Sent.Count == 0, "réponse à une invitation partie toute seule");
+        report.Add("Invitation d'agenda : lue, réponse préparée, rien d'envoyé");
+        messages.SelectedMessage = messages.Messages.First(m => m.Uid == SmokeMailService.TrappedUid);
+        await WaitForAsync(() => reader.Content?.Uid == SmokeMailService.TrappedUid && !reader.IsLoading, "retour au mail piégé après l'invitation");
+
         // Expéditeur sûr : « Faire confiance » depuis un mail ordinaire, puis retiré dans les Réglages.
         var trusted = services.GetRequiredService<TrustedSenders>();
         var ordinary = messages.Messages.First(m => m.Uid != SmokeMailService.TrappedUid);

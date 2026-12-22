@@ -72,8 +72,29 @@ public static class MessageComposer
             }
         }
 
-        message.Body = builder.ToMessageBody();
+        message.Body = draft.Calendar is { } calendar ? WithCalendar(builder.ToMessageBody(), calendar) : builder.ToMessageBody();
         return message;
+    }
+
+    /// <summary>Réponse à une invitation : une version « agenda » du message, à côté du texte (RFC 6047).</summary>
+    private static MimeEntity WithCalendar(MimeEntity body, string calendar)
+    {
+        var answer = new TextPart("calendar") { Text = calendar };
+        answer.ContentType.Parameters.Add("method", "REPLY");
+        if (body is Multipart { ContentType.MediaSubtype: "mixed", Count: > 0 } mixed)
+        {
+            mixed[0] = Alternative(mixed[0]);
+            return mixed;
+        }
+
+        return Alternative(body);
+
+        MultipartAlternative Alternative(MimeEntity text)
+        {
+            var versions = text as MultipartAlternative ?? new MultipartAlternative { text };
+            versions.Add(answer);
+            return versions;
+        }
     }
 
     /// <summary>Retours à la ligne d'un texte saisi, ramenés à « \n » (les champs de Windows ne mettent qu'un « \r »).</summary>

@@ -74,6 +74,7 @@ public sealed partial class MainWindow : Window
         };
         ApplyPaneMode();
         Mailbox.Reader.Compose = Composer.NewFromLinkAsync;
+        Mailbox.Reader.AnswerInvitation = answer => AnswerInvitationAsync(Mailbox.Reader, answer);
         Mailbox.Reader.Contacts = _services.GetRequiredService<Core.Contacts.ContactBook>();
         ReaderPane.WindowRequested += async (_, _) =>
         {
@@ -307,6 +308,7 @@ public sealed partial class MainWindow : Window
             Activate();
             return await Composer.NewFromLinkAsync(link, accountId);
         };
+        reader.AnswerInvitation = answer => AnswerInvitationAsync(reader, answer);
         var window = _messageWindows[key] = new Views.MessageWindow(reader, _services);
         Mailbox.Follow(reader);
         window.Reader.ComposerOpened += (_, _) => Activate();
@@ -327,6 +329,15 @@ public sealed partial class MainWindow : Window
         window.Activate();
         await reader.ShowAsync(account, message.Folder, message.Header);
         return window;
+    }
+
+    /// <summary>Accepter, Peut-être, Refuser : la réponse s'ouvre dans la rédaction, prête à envoyer.</summary>
+    private async Task AnswerInvitationAsync(ReaderViewModel reader, Core.Invitations.InvitationAnswer answer)
+    {
+        if (reader is { Content: { } content, Account: { } account } && await Composer.AnswerInvitationAsync(content, account, answer, reader.Folder))
+        {
+            Activate();
+        }
     }
 
     /// <summary>Questions et sélecteurs de fichiers s'affichent dans la fenêtre où l'on travaille.</summary>

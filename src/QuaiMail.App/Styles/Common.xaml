@@ -632,6 +632,12 @@
         <Setter Property="IsTextSelectionEnabled" Value="True" />
     </Style>
 
+    <Style x:Key="InvitationButtonsStyle" TargetType="StackPanel">
+        <Setter Property="Orientation" Value="Horizontal" />
+        <Setter Property="Spacing" Value="8" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+
     <Style x:Key="ReaderLinkStyle" TargetType="HyperlinkButton">
         <Setter Property="Padding" Value="0,4" />
     </Style>

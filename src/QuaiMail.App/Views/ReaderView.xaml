@@ -255,6 +255,25 @@
                     <Button Click="OnResumeDraftClick" Content="{l:Str Key=Draft_Resume}" />
                 </InfoBar.ActionButton>
             </InfoBar>
+            <!-- Invitation d'agenda : répondre prépare un message, que l'utilisateur envoie lui-même. -->
+            <InfoBar
+                IsOpen="{x:Bind Reader.HasInvitation, Mode=OneWay}"
+                Message="{x:Bind Reader.InvitationMessage, Mode=OneWay}"
+                Severity="Informational"
+                Style="{StaticResource ListInfoBarStyle}"
+                Title="{x:Bind Reader.InvitationTitle, Mode=OneWay}">
+                <InfoBar.IconSource>
+                    <FontIconSource Glyph="&#xE787;" />
+                </InfoBar.IconSource>
+                <StackPanel Style="{StaticResource InvitationButtonsStyle}" Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.CanAnswerInvitation), Mode=OneWay}">
+                    <Button
+                        Command="{x:Bind Reader.AcceptInvitationCommand}"
+                        Content="{l:Str Key=Invitation_Accept}"
+                        Style="{StaticResource AccentButtonStyle}" />
+                    <Button Command="{x:Bind Reader.MaybeInvitationCommand}" Content="{l:Str Key=Invitation_Maybe}" />
+                    <Button Command="{x:Bind Reader.DeclineInvitationCommand}" Content="{l:Str Key=Invitation_Decline}" />
+                </StackPanel>
+            </InfoBar>
             <!-- Mail chiffré (OpenPGP, S/MIME) : pourquoi rien ne s'affiche, et avec quoi le lire. -->
             <InfoBar
                 IsOpen="{x:Bind Reader.IsEncrypted, Mode=OneWay}"

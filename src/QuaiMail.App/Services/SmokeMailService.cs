@@ -137,6 +137,42 @@ internal sealed class SmokeMailService : IMailService
         --MIX--
         """);
 
+    /// <summary>UID d'une invitation d'agenda.</summary>
+    public const uint InvitationUid = 111;
+
+    private static MimeMessage Invited() => Raw("""
+        From: Léa Dubois <contact2@example.org>
+        To: Camille <camille@example.org>
+        Subject: Invitation
+        MIME-Version: 1.0
+        Content-Type: multipart/alternative; boundary=ALT
+
+        --ALT
+        Content-Type: text/plain; charset=utf-8
+
+        Vous êtes invitée.
+        --ALT
+        Content-Type: text/calendar; charset=utf-8; method=REQUEST
+
+        BEGIN:VCALENDAR
+        PRODID:-//Test//FR
+        VERSION:2.0
+        METHOD:REQUEST
+        BEGIN:VEVENT
+        UID:reunion-1@example.org
+        SEQUENCE:2
+        DTSTAMP:20261201T080000Z
+        DTSTART;TZID=Europe/Paris:20261224T140000
+        DTEND;TZID=Europe/Paris:20261224T153000
+        SUMMARY:Point sur la cuisine
+        LOCATION:Salle 2
+        ORGANIZER;CN=Léa Dubois:mailto:contact2@example.org
+        ATTENDEE;CN=Camille;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:camille@example.org
+        END:VEVENT
+        END:VCALENDAR
+        --ALT--
+        """);
+
     private static MimeMessage Raw(string text) =>
         MimeMessage.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\r\n"))));
 
@@ -162,6 +198,7 @@ internal sealed class SmokeMailService : IMailService
         var message = uid == TrappedUid && folder == "INBOX" ? Trapped()
             : uid == EncryptedUid && folder == "INBOX" ? Encrypted()
             : uid == InlineUid && folder == "INBOX" ? Inline()
+            : uid == InvitationUid && folder == "INBOX" ? Invited()
             : folder == SignedFolder ? SmokePgp.SignedByCorrespondent(Simple(uid))
             : Simple(uid);
         return Task.FromResult(MessageContent.FromMime(uid, message));
