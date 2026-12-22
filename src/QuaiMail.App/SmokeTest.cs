@@ -790,6 +790,15 @@ internal static class SmokeTest
         Check(mail.Moves.Contains((moved.Uid, "INBOX", "Archives/2026")), "déplacement non demandé au serveur");
         report.Add("Supprimer : corbeille d'abord ; définitif seulement après confirmation (refusée) ; déplacer : OK");
 
+        // Archiver sans dossier Archives sur le serveur : sa création est proposée ; refusée, rien ne bouge.
+        var archiving = mailbox.ArchiveAsync([messages.Messages[0]]);
+        await WaitForAsync(() => dialogs.Current is not null, "création du dossier Archives proposée");
+        await Task.Delay(500);
+        await CaptureAsync(hwnd, directory, "17-archiver.png", report);
+        dialogs.Choose(ContentDialogResult.None);
+        Check(await WithTimeout(archiving, "archivage refusé") == 0 && mail.CreatedFolders.Count == 0, "dossier créé sans accord");
+        report.Add("Archiver : dossier manquant proposé, jamais créé sans accord");
+
         // Ctrl+A dans la vraie liste : tout est choisi et rien de neuf ne s'ouvre (donc rien n'est marqué lu) ; le clic
         // droit vise toute la sélection : « Marquer comme lu » en une commande, puis non lu pour ceux qui l'étaient.
         var reader = mailbox.Reader;

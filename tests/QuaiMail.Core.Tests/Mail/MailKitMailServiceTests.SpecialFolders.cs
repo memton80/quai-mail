@@ -7,6 +7,28 @@ namespace QuaiMail.Core.Tests.Mail;
 public sealed partial class MailKitMailServiceTests
 {
     [Fact]
+    public async Task Gmail_archives_to_all_mail_and_a_created_archive_folder_gets_its_role()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var account = Account();
+        _credentials.SetPassword(account.Id, _imap.Password);
+        Assert.Equal("Archives perso", await _service.CreateFolderAsync(account, null, "Archives perso", ct));
+        Assert.Equal("Archives/2027", await _service.CreateFolderAsync(account, "Archives", "2027", ct));
+        Assert.Contains(await _service.GetFoldersAsync(account, ct), f => f is { FullName: "Archives/2027", Depth: 1, CanSelect: true });
+
+        // Déjà créé (depuis un autre appareil) : c'est celui-là, sans doublon.
+        Assert.Equal("Archives perso", await _service.CreateFolderAsync(account, null, "Archives perso", ct));
+        Assert.Single(_imap.Folders, f => f.Name == "Archives perso");
+
+        _imap.Folders.Add(new FakeFolder("[Gmail]", @"\Noselect"));
+        _imap.Folders.Add(new FakeFolder("[Gmail]/Tous les messages", @"\All"));
+        _imap.Folders.Add(new FakeFolder("virtuel", @"\All"));
+        var folders = await _service.GetFoldersAsync(account, ct);
+        Assert.Equal(FolderRole.Archive, folders.Single(f => f.FullName == "[Gmail]/Tous les messages").Role);
+        Assert.Equal(FolderRole.None, folders.Single(f => f.FullName == "virtuel").Role);
+    }
+
+    [Fact]
     public async Task Without_announced_roles_trash_and_sent_are_still_recognised()
     {
         _imap.Folders.RemoveAll(f => f.Name != "INBOX");

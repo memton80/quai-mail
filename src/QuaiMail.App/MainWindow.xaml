@@ -596,6 +596,30 @@
                                                         <FontIcon Glyph="&#xE8D9;" />
                                                     </MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
+                                                <MenuFlyoutItem
+                                                    Click="OnArchiveClick"
+                                                    Tag="Archive"
+                                                    Text="{l:Str Key=Messages_Archive}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE7B8;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem
+                                                    Click="OnJunkClick"
+                                                    Tag="Junk"
+                                                    Text="{l:Str Key=Messages_Junk}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE8F8;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
+                                                <MenuFlyoutItem
+                                                    Click="OnNotJunkClick"
+                                                    Tag="NotJunk"
+                                                    Text="{l:Str Key=Messages_NotJunk}">
+                                                    <MenuFlyoutItem.Icon>
+                                                        <FontIcon Glyph="&#xE715;" />
+                                                    </MenuFlyoutItem.Icon>
+                                                </MenuFlyoutItem>
                                                 <MenuFlyoutSubItem Text="{l:Str Key=Messages_MoveTo}">
                                                     <MenuFlyoutSubItem.Icon>
                                                         <FontIcon Glyph="&#xE8DE;" />

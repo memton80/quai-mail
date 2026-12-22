@@ -904,6 +904,64 @@ public sealed partial class MailboxViewModel : ObservableObject
         return moved;
     }
 
+    /// <summary>« Archiver » : hors de la boîte de réception, dans le dossier Archives de chaque compte.</summary>
+    /// <returns>Le nombre de mails archivés.</returns>
+    public Task<int> ArchiveAsync(IReadOnlyList<MessageItemViewModel> messages) => MoveToRoleAsync(messages, FolderRole.Archive);
+
+    /// <summary>« Indésirable » : vers le dossier Indésirables (le filtre du fournisseur en tient compte).</summary>
+    public Task<int> MarkJunkAsync(IReadOnlyList<MessageItemViewModel> messages) => MoveToRoleAsync(messages, FolderRole.Junk);
+
+    /// <summary>« Ce n'est pas un indésirable » : retour en boîte de réception.</summary>
+    public Task<int> NotJunkAsync(IReadOnlyList<MessageItemViewModel> messages) => MoveToRoleAsync(messages, FolderRole.Inbox);
+
+    /// <summary>Ce mail est déjà dans les indésirables.</summary>
+    public bool IsJunk(MessageItemViewModel message) =>
+        _all.Any(i => i.AccountId == message.AccountId && i.Role == FolderRole.Junk && i.Folder?.FullName == message.Folder);
+
+    private async Task<int> MoveToRoleAsync(IReadOnlyList<MessageItemViewModel> messages, FolderRole role)
+    {
+        var moved = 0;
+        foreach (var group in messages.GroupBy(m => m.AccountId).ToList())
+        {
+            if (_accounts.Find(group.Key) is { } account && (FolderOf(account.Id, role) ?? await OfferFolderAsync(account, role)) is { } target)
+            {
+                moved += await MoveAsync([.. group], target);
+            }
+        }
+
+        return moved;
+    }
+
+    private NavItemViewModel? FolderOf(string accountId, FolderRole role) =>
+        _all.FirstOrDefault(i => i.AccountId == accountId && i.Role == role && i.CanSelect);
+
+    /// <summary>Compte sans dossier Archives (ou Indésirables) : le créer sur le serveur, seulement avec l'accord de l'utilisateur.</summary>
+    private async Task<NavItemViewModel?> OfferFolderAsync(Account account, FolderRole role)
+    {
+        if (role is not (FolderRole.Archive or FolderRole.Junk))
+        {
+            return null;
+        }
+
+        var name = _strings.Get("Folder_" + role);
+        if (!await _dialogs.ConfirmAsync(_strings.Format("CreateFolder_Title", name), _strings.Format("CreateFolder_Message", account.Title, name), _strings.Get("CreateFolder_Confirm")))
+        {
+            return null;
+        }
+
+        try
+        {
+            await _mail.CreateFolderAsync(account, null, name);
+            ShowFolders(account.Id, await _mail.GetFoldersAsync(account));
+        }
+        catch (MailConnectionException ex)
+        {
+            ShowError(account, ex);
+        }
+
+        return FolderOf(account.Id, role);
+    }
+
     /// <summary>
     /// Marque lus (ou non lus) plusieurs mails d'un coup (clic droit sur une sélection) : une commande par dossier,
     /// puis les lignes, le cache, les compteurs et le mail ouvert suivent.

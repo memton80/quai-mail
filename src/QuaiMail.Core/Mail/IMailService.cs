@@ -54,6 +54,11 @@ public interface IMailService
     /// <summary>Retire un brouillon du serveur (envoyé ou abandonné), par son UID seulement.</summary>
     Task DeleteDraftAsync(Account account, ServerCopy copy, CancellationToken cancellationToken = default);
 
+    /// <summary>Crée un dossier (et l'abonne : d'autres logiciels ne montrent que ceux-là).</summary>
+    /// <param name="parent">Dossier parent, ou <c>null</c> pour la racine du compte.</param>
+    /// <returns>Son chemin complet.</returns>
+    Task<string> CreateFolderAsync(Account account, string? parent, string name, CancellationToken cancellationToken = default);
+
     /// <summary>Déplace un mail vers un autre dossier du même compte.</summary>
     Task MoveAsync(Account account, string folder, uint uid, string target, CancellationToken cancellationToken = default);
 

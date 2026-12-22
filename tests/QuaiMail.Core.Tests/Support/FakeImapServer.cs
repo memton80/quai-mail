@@ -253,6 +253,20 @@ public sealed partial class FakeImapServer : FakeServer
                     await connection.WriteAsync($"{tag} OK {(SupportsUidPlus ? $"[APPENDUID {target.UidValidity} {appended}] " : string.Empty)}APPEND terminé\r\n", cancellationToken);
                     break;
 
+                case "CREATE" when authenticated && args.Count >= 2:
+                    var exists = Find(args[1]) is not null;
+                    if (!exists)
+                    {
+                        Folders.Add(new FakeFolder(args[1]));
+                    }
+
+                    await connection.WriteAsync(exists ? $"{tag} NO [ALREADYEXISTS] Ce dossier existe déjà\r\n" : $"{tag} OK CREATE terminé\r\n", cancellationToken);
+                    break;
+
+                case "SUBSCRIBE" or "UNSUBSCRIBE" when authenticated && args.Count >= 2:
+                    await connection.WriteAsync($"{tag} OK {command} terminé\r\n", cancellationToken);
+                    break;
+
                 case "SEARCH" when selected is not null && args.Count >= 2:
                     // Sans « UID » : numéros d'ordre dans le dossier.
                     var byNumber = Criteria(args.Skip(1).ToList(), selected);

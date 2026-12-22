@@ -250,6 +250,20 @@ public sealed class FakeMailService : QuaiMail.Core.Mail.IMailService
         return Task.CompletedTask;
     }
 
+    public Task<string> CreateFolderAsync(QuaiMail.Core.Accounts.Account account, string? parent, string name, CancellationToken cancellationToken = default)
+    {
+        Calls.Add($"create {parent}>{name}");
+        if (Failure is not null)
+        {
+            return Task.FromException<string>(Failure);
+        }
+
+        var path = parent is null ? name : $"{parent}/{name}";
+        var role = name switch { "Folder_Archive" => QuaiMail.Core.Mail.FolderRole.Archive, "Folder_Junk" => QuaiMail.Core.Mail.FolderRole.Junk, _ => QuaiMail.Core.Mail.FolderRole.None };
+        Folders[account.Id].Add(new QuaiMail.Core.Mail.MailFolderInfo(path, name, path.Count(c => c == '/'), role, true, 0, 0));
+        return Task.FromResult(path);
+    }
+
     /// <summary>Dossier corbeille du faux serveur (<c>null</c> : pas de corbeille).</summary>
     public string? Trash { get; set; } = "Corbeille";
 

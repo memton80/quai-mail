@@ -380,6 +380,20 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             return true;
         }, cancellationToken);
 
+    public Task<string> CreateFolderAsync(Account account, string? parent, string name, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return WithImapAsync(account, async (client, ct) =>
+        {
+            var root = parent is null
+                ? client.GetFolder(client.PersonalNamespaces.Count > 0 ? client.PersonalNamespaces[0] : new FolderNamespace('/', string.Empty))
+                : await FolderAsync(client, parent, ct).ConfigureAwait(false);
+            var created = await root.CreateAsync(name, true, ct).ConfigureAwait(false) ?? throw new FolderNotFoundException(name);
+            await created.SubscribeAsync(ct).ConfigureAwait(false);
+            return created.FullName;
+        }, cancellationToken);
+    }
+
     public Task MoveAsync(Account account, string folder, uint uid, string target, CancellationToken cancellationToken = default) =>
         MoveAsync(account, folder, [uid], target, cancellationToken);
 
@@ -636,6 +650,9 @@ public sealed class MailKitMailService : IMailService, IAsyncDisposable
             var a when a.HasFlag(FolderAttributes.Archive) => FolderRole.Archive,
             var a when a.HasFlag(FolderAttributes.Junk) => FolderRole.Junk,
             var a when a.HasFlag(FolderAttributes.Trash) => FolderRole.Trash,
+
+            // Gmail n'a pas de dossier Archives : archiver, c'est quitter la boîte de réception pour « Tous les messages ».
+            var a when a.HasFlag(FolderAttributes.All) && folder.FullName.StartsWith("[G", StringComparison.Ordinal) => FolderRole.Archive,
             _ => string.Equals(folder.FullName, "INBOX", StringComparison.OrdinalIgnoreCase) ? FolderRole.Inbox : FolderRole.None,
         };
 

@@ -214,6 +214,10 @@ public sealed partial class ReaderViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsDraft { get; set; }
 
+    /// <summary>Mail du dossier Indésirables : « Ce n'est pas un indésirable » remplace « Indésirable ».</summary>
+    [ObservableProperty]
+    public partial bool IsJunk { get; set; }
+
     /// <summary>Mail chiffré (OpenPGP, S/MIME) : un bandeau explique pourquoi rien ne s'affiche et quoi faire.</summary>
     [ObservableProperty]
     public partial bool IsEncrypted { get; set; }
@@ -302,6 +306,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         IsRead = header.IsRead;
         IsFlagged = header.IsFlagged;
         IsDraft = RoleOf(account, folder) == FolderRole.Drafts;
+        IsJunk = RoleOf(account, folder) == FolderRole.Junk;
         BlockedImages = 0;
         ResetAttachments();
         ResetSender();
@@ -658,6 +663,7 @@ public sealed partial class ReaderViewModel : ObservableObject
         Content = null;
         HasMessage = false;
         IsDraft = false;
+        IsJunk = false;
         IsLoading = false;
         ErrorMessage = null;
         BlockedImages = 0;

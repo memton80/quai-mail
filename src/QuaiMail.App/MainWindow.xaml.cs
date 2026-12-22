@@ -875,6 +875,25 @@ public sealed partial class MainWindow : Window
 
     private async void OnUnflagClick(object sender, RoutedEventArgs e) => await SetFlaggedAsync(_menuTargets, flagged: false);
 
+    private async void OnArchiveClick(object sender, RoutedEventArgs e) => await ActAsync(() => Mailbox.ArchiveAsync(_menuTargets), "Archivage impossible");
+
+    private async void OnJunkClick(object sender, RoutedEventArgs e) => await ActAsync(() => Mailbox.MarkJunkAsync(_menuTargets), "Indésirable impossible");
+
+    private async void OnNotJunkClick(object sender, RoutedEventArgs e) => await ActAsync(() => Mailbox.NotJunkAsync(_menuTargets), "Retour en boîte de réception impossible");
+
+    /// <summary>Action d'un menu : les erreurs de connexion sont déjà montrées par le view-model, le reste est journalisé.</summary>
+    private async Task ActAsync(Func<Task> action, string failure)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "{Failure}", failure);
+        }
+    }
+
     /// <summary>Clic sur l'étoile d'un mail : ce mail-là seulement, sans l'ouvrir.</summary>
     private async void OnStarClick(object sender, RoutedEventArgs e)
     {
@@ -987,6 +1006,17 @@ public sealed partial class MainWindow : Window
                 case MenuFlyoutItem { Tag: "Unflag" } unflag:
                     unflag.Text = count > 1 ? Loc.Format("Messages_UnflagMany", count) : Loc.Get("Reader_Unflag");
                     unflag.Visibility = UiHelpers.VisibleIf(targets.Any(m => m.IsFlagged));
+                    break;
+                case MenuFlyoutItem { Tag: "Archive" } archive:
+                    archive.Text = count > 1 ? Loc.Format("Messages_ArchiveMany", count) : Loc.Get("Messages_Archive");
+                    break;
+                case MenuFlyoutItem { Tag: "Junk" } junk:
+                    junk.Text = count > 1 ? Loc.Format("Messages_JunkMany", count) : Loc.Get("Messages_Junk");
+                    junk.Visibility = UiHelpers.VisibleIf(targets.Any(m => !Mailbox.IsJunk(m)));
+                    break;
+                case MenuFlyoutItem { Tag: "NotJunk" } notJunk:
+                    notJunk.Text = count > 1 ? Loc.Format("Messages_NotJunkMany", count) : Loc.Get("Messages_NotJunk");
+                    notJunk.Visibility = UiHelpers.VisibleIf(targets.All(m => Mailbox.IsJunk(m)));
                     break;
                 case MenuFlyoutItem { Tag: "Delete" } delete:
                     delete.Text = count > 1 ? Loc.Format("Messages_DeleteMany", count) : Loc.Get("Messages_Delete");

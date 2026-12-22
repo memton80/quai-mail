@@ -211,6 +211,16 @@ internal sealed class SmokeMailService : IMailService
 
     public List<(string Folder, uint Uid)> PermanentlyDeleted { get; } = [];
 
+    /// <summary>Dossiers créés (notés seulement).</summary>
+    public List<string> CreatedFolders { get; } = [];
+
+    public Task<string> CreateFolderAsync(Account account, string? parent, string name, CancellationToken cancellationToken = default)
+    {
+        var path = parent is null ? name : $"{parent}/{name}";
+        CreatedFolders.Add(path);
+        return Task.FromResult(path);
+    }
+
     public Task MoveAsync(Account account, string folder, uint uid, string target, CancellationToken cancellationToken = default) =>
         MoveAsync(account, folder, [uid], target, cancellationToken);
 

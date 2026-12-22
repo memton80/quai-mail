@@ -108,6 +108,11 @@ public static class UiHelpers
 
     public static string FlagGlyph(bool isFlagged) => isFlagged ? "\uE735" : "\uE734";
 
+    /// <summary>« Indésirable », ou « Ce n'est pas un indésirable » dans le dossier des indésirables.</summary>
+    public static string JunkText(bool isJunk) => Loc.Get(isJunk ? "Messages_NotJunk" : "Messages_Junk");
+
+    public static string JunkGlyph(bool isJunk) => isJunk ? "\uE715" : "\uE8F8";
+
     public static string BlockedImagesText(int count) => Loc.Format("Reader_BlockedImages", count);
 
     public static string AttachmentGlyph(bool isExecutable) => isExecutable ? "\uE7BA" : "\uE723";

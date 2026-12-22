@@ -608,6 +608,9 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   <data name="Reader_ForwardTooltip" xml:space="preserve">
     <value>Transférer (Ctrl+L)</value>
   </data>
+  <data name="Reader_Actions" xml:space="preserve">
+    <value>Actions sur le mail</value>
+  </data>
   <data name="Composer_Send" xml:space="preserve">
     <value>Envoyer</value>
   </data>
@@ -802,6 +805,27 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="Messages_UnflagMany" xml:space="preserve">
     <value>Retirer l'étoile des {0} mails</value>
+  </data>
+  <data name="Messages_Archive" xml:space="preserve">
+    <value>Archiver</value>
+  </data>
+  <data name="Messages_ArchiveTooltip" xml:space="preserve">
+    <value>Archiver (hors de la boîte de réception, sans supprimer)</value>
+  </data>
+  <data name="Messages_ArchiveMany" xml:space="preserve">
+    <value>Archiver les {0} mails</value>
+  </data>
+  <data name="Messages_Junk" xml:space="preserve">
+    <value>Indésirable</value>
+  </data>
+  <data name="Messages_JunkMany" xml:space="preserve">
+    <value>Mettre les {0} mails dans les indésirables</value>
+  </data>
+  <data name="Messages_NotJunk" xml:space="preserve">
+    <value>Ce n'est pas un indésirable</value>
+  </data>
+  <data name="Messages_NotJunkMany" xml:space="preserve">
+    <value>Ces {0} mails ne sont pas des indésirables</value>
   </data>
   <data name="DeleteForever_Title" xml:space="preserve">
     <value>Supprimer définitivement ?</value>
@@ -1241,5 +1265,14 @@ Le texte d'un lien peut montrer une autre destination que la vraie : ouvrez-le s
   </data>
   <data name="Outbox_NotSent" xml:space="preserve">
     <value>« {0} » n'est pas parti (il attend dans la boîte d'envoi). {1}</value>
+  </data>
+  <data name="CreateFolder_Title" xml:space="preserve">
+    <value>Créer le dossier « {0} » ?</value>
+  </data>
+  <data name="CreateFolder_Message" xml:space="preserve">
+    <value>Le compte « {0} » n'a pas de dossier « {1} ». Quai Mail peut le créer sur le serveur ; il sera aussi visible depuis vos autres appareils.</value>
+  </data>
+  <data name="CreateFolder_Confirm" xml:space="preserve">
+    <value>Créer</value>
   </data>
 </root>

@@ -19,12 +19,90 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- En-têtes du mail : natifs (pas dans la page web), sélectionnables. -->
-        <Grid Style="{StaticResource ReaderHeaderStyle}" Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.HasMessage), Mode=OneWay}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <StackPanel Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.HasMessage), Mode=OneWay}">
+            <!-- Actions sur le mail : celles qui n'ont plus la place passent dans le menu « … ». -->
+            <CommandBar AutomationProperties.Name="{l:Str Key=Reader_Actions}" Style="{StaticResource ReaderBarStyle}">
+                <AppBarButton
+                    Click="OnReplyClick"
+                    IsEnabled="{x:Bind ui:UiHelpers.IsSet(Reader.Content), Mode=OneWay}"
+                    Label="{l:Str Key=Reader_Reply}"
+                    ToolTipService.ToolTip="{l:Str Key=Reader_ReplyTooltip}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE8CA;" />
+                    </AppBarButton.Icon>
+                    <AppBarButton.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="R" Modifiers="Control" />
+                    </AppBarButton.KeyboardAccelerators>
+                </AppBarButton>
+                <AppBarButton
+                    Click="OnReplyAllClick"
+                    IsEnabled="{x:Bind ui:UiHelpers.IsSet(Reader.Content), Mode=OneWay}"
+                    Label="{l:Str Key=Reader_ReplyAll}"
+                    ToolTipService.ToolTip="{l:Str Key=Reader_ReplyAllTooltip}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE8C2;" />
+                    </AppBarButton.Icon>
+                    <AppBarButton.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="R" Modifiers="Control,Shift" />
+                    </AppBarButton.KeyboardAccelerators>
+                </AppBarButton>
+                <AppBarButton
+                    Click="OnForwardClick"
+                    IsEnabled="{x:Bind ui:UiHelpers.IsSet(Reader.Content), Mode=OneWay}"
+                    Label="{l:Str Key=Reader_Forward}"
+                    ToolTipService.ToolTip="{l:Str Key=Reader_ForwardTooltip}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE89C;" />
+                    </AppBarButton.Icon>
+                    <AppBarButton.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="L" Modifiers="Control" />
+                    </AppBarButton.KeyboardAccelerators>
+                </AppBarButton>
+                <AppBarSeparator />
+                <AppBarButton
+                    Click="OnArchiveClick"
+                    Label="{l:Str Key=Messages_Archive}"
+                    ToolTipService.ToolTip="{l:Str Key=Messages_ArchiveTooltip}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE7B8;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton
+                    Click="OnJunkClick"
+                    Label="{x:Bind ui:UiHelpers.JunkText(Reader.IsJunk), Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind ui:UiHelpers.JunkText(Reader.IsJunk), Mode=OneWay}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="{x:Bind ui:UiHelpers.JunkGlyph(Reader.IsJunk), Mode=OneWay}" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton
+                    Click="OnDeleteClick"
+                    Label="{l:Str Key=Messages_Delete}"
+                    ToolTipService.ToolTip="{l:Str Key=Messages_DeleteTooltip}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE74D;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarSeparator />
+                <AppBarButton
+                    Command="{x:Bind Reader.ToggleReadCommand}"
+                    Label="{x:Bind ui:UiHelpers.ReadToggleText(Reader.IsRead), Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind ui:UiHelpers.ReadToggleText(Reader.IsRead), Mode=OneWay}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="{x:Bind ui:UiHelpers.ReadGlyph(Reader.IsRead), Mode=OneWay}" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+                <AppBarButton
+                    Command="{x:Bind Reader.ToggleFlagCommand}"
+                    Label="{x:Bind ui:UiHelpers.FlagToggleText(Reader.IsFlagged), Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind ui:UiHelpers.FlagToggleText(Reader.IsFlagged), Mode=OneWay}">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="{x:Bind ui:UiHelpers.FlagGlyph(Reader.IsFlagged), Mode=OneWay}" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
+            </CommandBar>
+
+            <!-- En-têtes du mail : natifs (pas dans la page web), sélectionnables. -->
             <StackPanel Style="{StaticResource ReaderHeaderTextStyle}">
                 <TextBlock Style="{StaticResource ReaderSubjectStyle}" Text="{x:Bind Reader.Subject, Mode=OneWay}" />
                 <TextBlock Style="{StaticResource ReaderFromStyle}" Text="{x:Bind Reader.From, Mode=OneWay}" />
@@ -35,63 +113,7 @@
                     Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.HasCc), Mode=OneWay}" />
                 <TextBlock Style="{StaticResource ReaderMetaStyle}" Text="{x:Bind Reader.DateText, Mode=OneWay}" />
             </StackPanel>
-            <StackPanel Grid.Column="1" Style="{StaticResource ReaderActionsStyle}">
-                <Button
-                    AutomationProperties.Name="{l:Str Key=Reader_Reply}"
-                    Click="OnReplyClick"
-                    IsEnabled="{x:Bind ui:UiHelpers.IsSet(Reader.Content), Mode=OneWay}"
-                    Style="{StaticResource ReaderActionButtonStyle}"
-                    ToolTipService.ToolTip="{l:Str Key=Reader_ReplyTooltip}">
-                    <Button.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="R" Modifiers="Control" />
-                    </Button.KeyboardAccelerators>
-                    <FontIcon Glyph="&#xE8CA;" Style="{StaticResource ButtonIconStyle}" />
-                </Button>
-                <Button
-                    AutomationProperties.Name="{l:Str Key=Reader_ReplyAll}"
-                    Click="OnReplyAllClick"
-                    IsEnabled="{x:Bind ui:UiHelpers.IsSet(Reader.Content), Mode=OneWay}"
-                    Style="{StaticResource ReaderActionButtonStyle}"
-                    ToolTipService.ToolTip="{l:Str Key=Reader_ReplyAllTooltip}">
-                    <Button.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="R" Modifiers="Control,Shift" />
-                    </Button.KeyboardAccelerators>
-                    <FontIcon Glyph="&#xE8C2;" Style="{StaticResource ButtonIconStyle}" />
-                </Button>
-                <Button
-                    AutomationProperties.Name="{l:Str Key=Reader_Forward}"
-                    Click="OnForwardClick"
-                    IsEnabled="{x:Bind ui:UiHelpers.IsSet(Reader.Content), Mode=OneWay}"
-                    Style="{StaticResource ReaderActionButtonStyle}"
-                    ToolTipService.ToolTip="{l:Str Key=Reader_ForwardTooltip}">
-                    <Button.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="L" Modifiers="Control" />
-                    </Button.KeyboardAccelerators>
-                    <FontIcon Glyph="&#xE89C;" Style="{StaticResource ButtonIconStyle}" />
-                </Button>
-                <Button
-                    AutomationProperties.Name="{l:Str Key=Messages_Delete}"
-                    Click="OnDeleteClick"
-                    Style="{StaticResource ReaderActionButtonStyle}"
-                    ToolTipService.ToolTip="{l:Str Key=Messages_DeleteTooltip}">
-                    <FontIcon Glyph="&#xE74D;" Style="{StaticResource ButtonIconStyle}" />
-                </Button>
-                <Button
-                    AutomationProperties.Name="{x:Bind ui:UiHelpers.ReadToggleText(Reader.IsRead), Mode=OneWay}"
-                    Command="{x:Bind Reader.ToggleReadCommand}"
-                    Style="{StaticResource ReaderActionButtonStyle}"
-                    ToolTipService.ToolTip="{x:Bind ui:UiHelpers.ReadToggleText(Reader.IsRead), Mode=OneWay}">
-                    <FontIcon Glyph="{x:Bind ui:UiHelpers.ReadGlyph(Reader.IsRead), Mode=OneWay}" Style="{StaticResource ButtonIconStyle}" />
-                </Button>
-                <Button
-                    AutomationProperties.Name="{x:Bind ui:UiHelpers.FlagToggleText(Reader.IsFlagged), Mode=OneWay}"
-                    Command="{x:Bind Reader.ToggleFlagCommand}"
-                    Style="{StaticResource ReaderActionButtonStyle}"
-                    ToolTipService.ToolTip="{x:Bind ui:UiHelpers.FlagToggleText(Reader.IsFlagged), Mode=OneWay}">
-                    <FontIcon Glyph="{x:Bind ui:UiHelpers.FlagGlyph(Reader.IsFlagged), Mode=OneWay}" Style="{StaticResource ButtonIconStyle}" />
-                </Button>
-            </StackPanel>
-        </Grid>
+        </StackPanel>
 
         <ProgressBar
             Grid.Row="1"
@@ -204,29 +226,29 @@
                 Style="{StaticResource SaveStatusStyle}"
                 Text="{x:Bind Reader.SaveStatus, Mode=OneWay}"
                 Visibility="{x:Bind ui:UiHelpers.VisibleIf(Reader.HasSaveStatus), Mode=OneWay}" />
-        <ScrollViewer Style="{StaticResource AttachmentsScrollerStyle}">
-            <ItemsRepeater ItemsSource="{x:Bind Reader.Attachments}">
-                <ItemsRepeater.Layout>
-                    <StackLayout Orientation="Horizontal" Spacing="8" />
-                </ItemsRepeater.Layout>
-                <ItemsRepeater.ItemTemplate>
-                    <DataTemplate x:DataType="reading:AttachmentInfo">
-                        <Button
-                            AutomationProperties.Name="{x:Bind ui:UiHelpers.AttachmentName(FileName, Size, IsExecutable)}"
-                            Click="OnAttachmentClick"
-                            Style="{StaticResource AttachmentButtonStyle}"
-                            Tag="{x:Bind}"
-                            ToolTipService.ToolTip="{l:Str Key=Attachment_SaveTooltip}">
-                            <StackPanel Style="{StaticResource ButtonContentStyle}">
-                                <FontIcon Glyph="{x:Bind ui:UiHelpers.AttachmentGlyph(IsExecutable)}" Style="{StaticResource ButtonIconStyle}" />
-                                <TextBlock Style="{StaticResource AttachmentNameStyle}" Text="{x:Bind FileName}" />
-                                <TextBlock Style="{StaticResource AttachmentSizeStyle}" Text="{x:Bind ui:UiHelpers.FileSize(Size)}" />
-                            </StackPanel>
-                        </Button>
-                    </DataTemplate>
-                </ItemsRepeater.ItemTemplate>
-            </ItemsRepeater>
-        </ScrollViewer>
+            <ScrollViewer Style="{StaticResource AttachmentsScrollerStyle}">
+                <ItemsRepeater ItemsSource="{x:Bind Reader.Attachments}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Orientation="Horizontal" Spacing="8" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="reading:AttachmentInfo">
+                            <Button
+                                AutomationProperties.Name="{x:Bind ui:UiHelpers.AttachmentName(FileName, Size, IsExecutable)}"
+                                Click="OnAttachmentClick"
+                                Style="{StaticResource AttachmentButtonStyle}"
+                                Tag="{x:Bind}"
+                                ToolTipService.ToolTip="{l:Str Key=Attachment_SaveTooltip}">
+                                <StackPanel Style="{StaticResource ButtonContentStyle}">
+                                    <FontIcon Glyph="{x:Bind ui:UiHelpers.AttachmentGlyph(IsExecutable)}" Style="{StaticResource ButtonIconStyle}" />
+                                    <TextBlock Style="{StaticResource AttachmentNameStyle}" Text="{x:Bind FileName}" />
+                                    <TextBlock Style="{StaticResource AttachmentSizeStyle}" Text="{x:Bind ui:UiHelpers.FileSize(Size)}" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </ScrollViewer>
         </Grid>
 
         <!-- Corps du mail : WebView2 verrouillée (voir ReaderView.xaml.cs). -->

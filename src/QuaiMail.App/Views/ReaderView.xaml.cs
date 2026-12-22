@@ -373,19 +373,27 @@ public sealed partial class ReaderView : UserControl
         }
     }
 
-    private async void OnDeleteClick(object sender, RoutedEventArgs e)
+    private void OnDeleteClick(object sender, RoutedEventArgs e) => Act((mailbox, message) => mailbox.DeleteAsync(message));
+
+    private void OnArchiveClick(object sender, RoutedEventArgs e) => Act((mailbox, message) => mailbox.ArchiveAsync([message]));
+
+    private void OnJunkClick(object sender, RoutedEventArgs e) =>
+        Act((mailbox, message) => mailbox.IsJunk(message) ? mailbox.NotJunkAsync([message]) : mailbox.MarkJunkAsync([message]));
+
+    /// <summary>Action sur le mail affiché (supprimer, archiver, indésirable).</summary>
+    private async void Act(Func<MailboxViewModel, MessageItemViewModel, Task> action)
     {
         try
         {
             var mailbox = App.Current.Services.GetRequiredService<MailboxViewModel>();
             if (mailbox.Messages.SelectedMessage is { } message && message.Uid == Reader.Uid)
             {
-                await mailbox.DeleteAsync(message);
+                await action(mailbox, message);
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Suppression impossible");
+            _logger.LogError(ex, "Action impossible sur le mail affiché");
         }
     }
 
